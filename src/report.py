@@ -148,6 +148,33 @@ def causal_mask_table(finished):
                             "Holdout accuracy (%)", "Mean accuracy (%)", "Mean AP (%)"], rows), ""]
 
 
+def causal_clip_table(finished):
+    """Every setting tried for Model D v2, so the choice of the main-table row can be checked."""
+    tried = [r for r in finished if r["config"]["model"] == "causalclip"]
+    if not tried:
+        return []
+    chosen = main_run("causalclip", finished)
+    rows = []
+    for r in tried:
+        cfg, m = r["config"], r["metrics"]
+        mark = " **(main table)**" if chosen and cfg["run_name"] == chosen["config"]["run_name"] else ""
+        rows.append([f"`{cfg['run_name']}`{mark}", cfg["lr"], cfg["alpha"], cfg["beta"],
+                     cfg["sparsity_weight"], cfg["hsic_weight"], cfg["temperature"], cfg["drop_prob"],
+                     f"{m['mask']['mean_value']:.2f}", pct(m["adversary_holdout_accuracy"]),
+                     pct(m["holdout"]["accuracy"]), pct(m["mean"]["accuracy"]),
+                     pct(m["mean"]["average_precision"])])
+    return ["## Model D v2 (faithful): settings tried", "",
+            "The paper gives no loss weights, temperature or drop probability, so these are our "
+            "choices. alpha = adversarial term, beta = consistency term, p = drop probability of the "
+            "consistency term. Mask mean = average mask value on the holdout (1 = keep everything). "
+            "Adversary = how often the adversary gets the label right from the non-causal part "
+            "(holdout; 50% = it found nothing). Holdout = 4,000 SD v1.4 images (used to choose); the "
+            "mean columns are the test results over 8 generators (not used to choose).", "",
+            markdown_table(["Run", "lr", "alpha", "beta", "Sparsity weight", "HSIC weight",
+                            "Temperature", "p", "Mask mean", "Adversary (%)",
+                            "Holdout accuracy (%)", "Mean accuracy (%)", "Mean AP (%)"], rows), ""]
+
+
 def flatten(d, prefix=""):
     """{'a': {'b': 1}} -> {'a.b': 1}, so two configs can be compared key by key."""
     flat = {}
@@ -190,6 +217,7 @@ def write_results_md():
     out += main_table_notes(finished, published)
 
     out += causal_mask_table(finished)
+    out += causal_clip_table(finished)
 
     out += ["## Shortcut comparison: Model B on each preprocessing variant", ""]
     out += [f"- `{v}`: {VARIANT_NOTES[v]}" for v in config.VARIANTS]
