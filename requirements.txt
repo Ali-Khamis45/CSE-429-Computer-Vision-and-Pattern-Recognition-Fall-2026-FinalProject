@@ -1,0 +1,18 @@
+# Python 3.12. The versions below are the ones the project was built and tested with.
+
+# PyTorch with CUDA 12.1 (GPU build). Without the extra index pip installs the CPU build.
+--extra-index-url https://download.pytorch.org/whl/cu121
+torch==2.5.1+cu121
+torchvision==0.20.1+cu121
+
+# CLIP. Version 3.3.0 is the newest that works with torch 2.5.1;
+# open_clip_torch 4.x replaces torch with a newer CPU-only build.
+open_clip_torch==3.3.0
+
+scikit-learn==1.9.0
+pandas==2.3.3
+numpy==2.4.6
+pillow==12.3.0
+tqdm
+matplotlib==3.11.0
+pyyaml==6.0.3

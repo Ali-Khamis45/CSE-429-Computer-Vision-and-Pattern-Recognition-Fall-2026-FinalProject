@@ -1,0 +1,15 @@
+# data and features are large and can be rebuilt
+dataset/
+features/
+*.zip
+
+# model checkpoints (the rest of each run folder IS committed)
+runs/*/checkpoints/
+*.pt
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+*.tmp

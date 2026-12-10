@@ -1,0 +1,88 @@
+# Detecting AI-generated images with CLIP (CSE 429 final project)
+
+Ali Mohammed Abdelmgeed | Nadeen Hany Mohammed Ahmed
+
+We train a real-vs-fake detector on images from one generator (Stable Diffusion v1.4)
+and test how well it works on 8 generators (cross-generator generalisation).
+The main model follows UnivFD (Ojha et al., CVPR 2023): a frozen CLIP ViT-L/14 with a
+light classifier on its image features.
+
+## Setup (Windows, NVIDIA GPU)
+
+1. Install Python 3.12.
+2. In the project folder:
+   ```
+   python -m venv .venv
+   .venv\Scripts\python -m pip install -r requirements.txt
+   ```
+3. Check that PyTorch sees the GPU:
+   ```
+   .venv\Scripts\python scripts\check_env.py
+   ```
+4. Put the extracted GenImage subset in `dataset\` (not in git). Expected layout:
+   ```
+   dataset\imagenet_ai_0419_sdv4\train\ai, train\nature, val\ai, val\nature
+   dataset\<7 other generators>\val\ai, val\nature
+   ```
+   `ai` = fake (label 1), `nature` = real (label 0). The scripts only read this folder.
+
+Always run the scripts with `.venv\Scripts\python`, from the project folder.
+
+## Steps
+
+| Step | Command | Output |
+|---|---|---|
+| 1. Index the images, fix the split | `.venv\Scripts\python scripts\build_index.py` | `results\index.csv`, `results\split_sdv14.csv` |
+| 2. Extract CLIP features | `.venv\Scripts\python scripts\extract_clip.py` | `features\<variant>\<generator>\<split>\all.npy` + `all.csv` |
+| 3. Linear probe | `.venv\Scripts\python scripts\linear_probe.py` | a folder in `runs\`, `results\linear_probe.csv`, `results\RESULTS.md` |
+| Rebuild the report | `.venv\Scripts\python scripts\make_report.py` | `results\RESULTS.md` |
+
+Feature variants:
+- `orig`: the standard CLIP preprocess.
+- `jpeg`: every image, real and fake, is re-encoded to JPEG quality 95 in memory first.
+  Real GenImage images are JPEG files and fake ones are PNG, so this is our control for
+  a detector that only learns the file format.
+
+Data split:
+- train: SD v1.4 train minus the holdout (18,000 real + 18,000 fake)
+- holdout: 2,000 real + 2,000 fake from SD v1.4 train, used to pick the best epoch and for early stopping
+- test: the val images of all 8 generators (1,000 real + 1,000 fake each), never used for any decision
+
+## Two rules every script follows
+
+**Nothing heavy runs twice.**
+- Feature extraction saves a part every 2,000 images. After a crash, run the same command
+  again and it continues from the first missing part.
+- Training saves `checkpoints\last.pt` after every epoch and `checkpoints\best.pt` at the best epoch.
+  Ctrl+C saves `last.pt` before exiting.
+- Running a training script again with the same settings skips training and loads `best.pt`.
+  A stopped run is continued with `--resume`. If any setting changed, a new run starts.
+  `--force` always starts a new run.
+- Evaluation only loads saved checkpoints and features.
+- The seed is 42 everywhere.
+
+**Every number is documented automatically.** Each run has its own folder:
+```
+runs\<YYYYMMDD-HHMM>_<model>_<variant>\
+    config.yaml         every setting, the config hash and the git commit
+    train_log.csv       loss and holdout metrics per epoch
+    metrics.json        accuracy and average precision per generator, and the mean
+    per_generator.csv   the same table as CSV
+    checkpoints\        last.pt, best.pt (not in git)
+    figures\            accuracy_per_generator.png, loss_curve.png
+```
+`results\RESULTS.md` is rebuilt from these folders. `results\EXPERIMENTS_LOG.md` is written by hand.
+
+## Folders
+
+```
+src\        shared code: config.py, data.py, runs.py, metrics.py, plots.py, report.py
+scripts\    the commands in the table above
+dataset\    the images (read-only, not in git)
+features\   CLIP embeddings (not in git)
+runs\       one folder per training run
+results\    index, split, result tables
+notebooks\  notebooks for looking at results
+```
+
+`GenImage_subset_builder_fixed.ipynb` (project root) is the Colab notebook that built `dataset\` from GenImage.
