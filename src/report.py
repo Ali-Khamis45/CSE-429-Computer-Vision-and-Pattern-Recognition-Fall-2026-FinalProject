@@ -128,7 +128,7 @@ def variant_table(finished, model, metric, key=None, label=None):
 
 
 def causal_mask_table(finished):
-    """Every setting tried for Model D, so the choice of the main-table row can be checked."""
+    """Every setting tried for Model D v1, so the choice of the main-table row can be checked."""
     tried = [r for r in finished if r["config"]["model"] == "causalmask"]
     if not tried:
         return []
@@ -141,7 +141,7 @@ def causal_mask_table(finished):
                      f"{m['mask']['kept_dims']} / {m['mask']['total_dims']}",
                      pct(m["holdout"]["accuracy"]), pct(m["mean"]["accuracy"]),
                      pct(m["mean"]["average_precision"])])
-    return ["## Model D: settings tried", "",
+    return ["## Model D v1 (simplified): settings tried", "",
             "Kept dimensions = mask value above 0.5. Holdout = 4,000 SD v1.4 images (used to choose); "
             "the mean columns are the test results over 8 generators (not used to choose).", "",
             markdown_table(["Run", "Sparsity weight", "HSIC weight", "Kept dimensions",
