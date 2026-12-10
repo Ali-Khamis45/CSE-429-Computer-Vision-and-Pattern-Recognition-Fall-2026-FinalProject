@@ -56,6 +56,7 @@ MODEL_LABELS = {
 # A model that is not listed here is represented by its newest run.
 FROZEN_RUNS = {
     "linearprobe": "20261210-2114_linearprobe_jpeg",   # Model B, frozen on 2026-12-10
+    "linearprobe-aug": "20261210-2242_linearprobe-aug_jpeg",   # Model B + aug (one run, lr 1e-2)
     # Model D: picked from 18 settings by a rule that uses only the holdout
     # (see EXPERIMENTS_LOG): fewest kept dimensions among the runs whose holdout
     # accuracy is within 0.5 points of the best.
@@ -63,6 +64,9 @@ FROZEN_RUNS = {
     # Model D v2: picked from 15 settings by the same holdout-only rule: sparsest
     # mask among the runs whose holdout accuracy is within 0.5 points of the best.
     "causalclip": "20261210-2225_causalclip_jpeg",
+    # Model D v2 + aug: the same rule over the 6 settings run with augmentation.
+    # (The setting chosen for D v2 did not train with augmentation: holdout 79.6%.)
+    "causalclip-aug": "20261210-2245_causalclip-aug_jpeg",
 }
 
 # ---- feature extraction --------------------------------------------------

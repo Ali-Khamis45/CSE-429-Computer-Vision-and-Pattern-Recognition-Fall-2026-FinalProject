@@ -1,0 +1,43 @@
+model: linearprobe-aug
+variant: jpeg
+backbone: ViT-L-14 / openai (frozen)
+features: L2-normalised image embedding
+optimizer: adam
+lr: 0.01
+weight_decay: 0.0
+scheduler: cosine
+epochs: 100
+patience: 10
+batch_size: 256
+seed: 42
+selection_metric: holdout accuracy
+sklearn_C_grid:
+- 0.1
+- 1.0
+- 10.0
+- 100.0
+- 1000.0
+train_data:
+  generator: sdv14
+  split_file: results/split_sdv14.csv
+  split_sha1: c979eb3e52
+  n_train: 72000
+  n_holdout: 4000
+train_augmentation:
+  recipe: blur + JPEG of Wang et al., CVPR 2020 (our choice, not from the CausalCLIP
+    paper)
+  applied: after the jpeg protocol step; one augmented copy of every training image
+  blur_prob: 0.5
+  blur_sigma:
+  - 0.0
+  - 3.0
+  jpeg_prob: 0.5
+  jpeg_quality:
+  - 30
+  - 100
+  seed: 42
+  training_set: original + augmented features; the holdout is original features only
+run_name: 20261210-2242_linearprobe-aug_jpeg
+config_hash: 4bd83d309f
+git_commit: fc42710
+created: '2026-12-10T22:42:23'

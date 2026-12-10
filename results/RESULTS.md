@@ -11,8 +11,10 @@ All models are trained on Stable Diffusion v1.4 only and tested on the val image
 | Model | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean | mean w/o biggan |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | B: linear probe on frozen CLIP (UnivFD-style) | 85.5 | 97.2 | 97.0 | 59.6 | 79.9 | 90.8 | 56.5 | 56.5 | 77.9 | 80.9 |
+| B + aug: linear probe, trained with blur + JPEG augmentation | 83.9 | 96.9 | 96.2 | 59.8 | 69.2 | 90.0 | 57.6 | 58.3 | 76.5 | 79.1 |
 | D v1: CausalCLIP-style mask (simplified) | 85.9 | 96.8 | 96.5 | 60.4 | 79.8 | 90.0 | 56.5 | 53.9 | 77.5 | 80.8 |
 | D v2: CausalCLIP as in the paper (faithful) | 82.8 | 98.0 | 97.8 | 58.2 | 75.6 | 91.3 | 58.4 | 58.8 | 77.6 | 80.3 |
+| D v2 + aug: CausalCLIP, trained with blur + JPEG augmentation | 81.4 | 98.2 | 97.8 | 60.5 | 64.9 | 92.8 | 60.2 | 60.9 | 77.1 | 79.4 |
 | UnivFD (published) | 71.6 | 83.5 | 84.8 | 53.4 | 75.3 | 73.5 | 55.1 | n/a | n/a | 71.0 |
 | CausalCLIP (published) | 80.7 | 99.8 | 99.6 | 78.0 | 89.2 | 99.1 | 90.7 | n/a | n/a | 91.0 |
 | random guess | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 |
@@ -22,8 +24,10 @@ All models are trained on Stable Diffusion v1.4 only and tested on the val image
 | Model | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean | mean w/o biggan |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | B: linear probe on frozen CLIP (UnivFD-style) | 95.7 | 99.5 | 99.5 | 75.0 | 92.5 | 97.2 | 72.5 | 75.1 | 88.4 | 90.2 |
+| B + aug: linear probe, trained with blur + JPEG augmentation | 94.6 | 99.3 | 99.2 | 76.2 | 85.7 | 96.5 | 73.5 | 78.0 | 87.9 | 89.3 |
 | D v1: CausalCLIP-style mask (simplified) | 95.7 | 99.3 | 99.3 | 75.4 | 91.9 | 96.8 | 71.2 | 69.8 | 87.4 | 90.0 |
 | D v2: CausalCLIP as in the paper (faithful) | 90.4 | 99.0 | 99.2 | 74.5 | 87.1 | 95.4 | 74.5 | 74.6 | 86.9 | 88.6 |
+| D v2 + aug: CausalCLIP, trained with blur + JPEG augmentation | 91.3 | 99.7 | 99.6 | 77.3 | 83.1 | 98.1 | 80.6 | 78.6 | 88.6 | 90.0 |
 | UnivFD (published) | 91.1 | 96.0 | 96.3 | 66.3 | 93.7 | 91.0 | 74.5 | n/a | n/a | 87.0 |
 | CausalCLIP (published) | 98.2 | 100.0 | 100.0 | 95.4 | 99.5 | 100.0 | 98.8 | n/a | n/a | 98.8 |
 | random guess | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 |
@@ -33,9 +37,12 @@ Notes on the main tables:
 - `mean` is over all 8 generators. `mean w/o biggan` is over the 7 generators that the published rows also report; it is computed by us for every row.
 - `n/a`: the paper has no number for this cell.
 - B is run `20261210-2114_linearprobe_jpeg` (frozen).
+- B + aug is run `20261210-2242_linearprobe-aug_jpeg` (frozen).
 - D v1 is run `20261210-2140_causalmask_jpeg-2` (frozen).
 - D v2 is run `20261210-2225_causalclip_jpeg` (frozen).
-- Not run yet, so not in the tables: A: ResNet-50, fine-tuned; B + aug: linear probe, trained with blur + JPEG augmentation; C: CLIP ViT-L/14 + LoRA; D v2 + aug: CausalCLIP, trained with blur + JPEG augmentation.
+- D v2 + aug is run `20261210-2245_causalclip-aug_jpeg` (frozen).
+- Not run yet, so not in the tables: A: ResNet-50, fine-tuned; C: CLIP ViT-L/14 + LoRA.
+- `+ aug` rows: the same model, trained on the original training features plus one augmented copy of every training image. The test images and the holdout are not augmented. Augmentation, applied after the JPEG step of the protocol: Gaussian blur with probability 0.5 (sigma 0 to 3), then JPEG compression with probability 0.5 (quality 30 to 100). **This recipe is our choice** (Wang et al., CVPR 2020, "CNN-generated images are surprisingly easy to spot... for now"). It is not taken from the CausalCLIP paper, which shows augmented inputs in its Figure 2 but does not say which augmentation it uses.
 - Published rows are copied by hand into `results/published_baselines.csv`. Their setups differ from ours, so they are a rough reference, not a like-for-like comparison:
   - **UnivFD, accuracy**: CausalCLIP, arXiv:2512.13285v3, Table 2 (ACC), row Univfd, trained on GenImage SD v1.4. Their setup differs from ours: training on 32k SD v1.4 generated images paired with real images (ours: 18,000 + 18,000); the paper says inputs are center-cropped to 224 x 224 and its experimental setting does not mention a JPEG step. Their BigGAN column is the ForenSynths BigGAN test set and not GenImage BigGAN, so it is left empty. Their Avg (65.37) covers 15 test sets including GANs, so it is not copied.
   - **UnivFD, average_precision**: CausalCLIP, arXiv:2512.13285v3, Table 1 (AP), row Univfd, trained on GenImage SD v1.4. Same setup differences as the accuracy row. Their Avg (75.31) covers 15 test sets including GANs, so it is not copied.
@@ -69,25 +76,31 @@ Kept dimensions = mask value above 0.5. Holdout = 4,000 SD v1.4 images (used to 
 
 ## Model D v2 (faithful): settings tried
 
-The paper gives no loss weights, temperature or drop probability, so these are our choices. alpha = adversarial term, beta = consistency term, p = drop probability of the consistency term. Mask mean = average mask value on the holdout (1 = keep everything). Adversary = how often the adversary gets the label right from the non-causal part (holdout; 50% = it found nothing). Holdout = 4,000 SD v1.4 images (used to choose); the mean columns are the test results over 8 generators (not used to choose).
+The paper gives no loss weights, temperature or drop probability, so these are our choices. alpha = adversarial term, beta = consistency term, p = drop probability of the consistency term. Mask mean = average mask value on the holdout (1 = keep everything). Adversary = how often the adversary gets the label right from the non-causal part (holdout; 50% = it found nothing). Holdout = 4,000 SD v1.4 images, never augmented (used to choose); the mean columns are the test results over 8 generators (not used to choose). The main-table run of each kind is the sparsest mask among the runs within 0.5 points of the best holdout accuracy.
 
-| Run | lr | alpha | beta | Sparsity weight | HSIC weight | Temperature | p | Mask mean | Adversary (%) | Holdout accuracy (%) | Mean accuracy (%) | Mean AP (%) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `20261210-2214_causalclip_jpeg` | 0.0001 | 1.0 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.43 | 72.5 | 94.8 | 76.6 | 84.2 |
-| `20261210-2216_causalclip_jpeg` | 0.001 | 1.0 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.90 | 75.5 | 96.6 | 77.0 | 85.1 |
-| `20261210-2217_causalclip_jpeg` | 0.01 | 1.0 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.78 | 90.6 | 98.4 | 78.0 | 89.6 |
-| `20261210-2219_causalclip_jpeg` | 0.01 | 0.0 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.07 | 98.8 | 98.9 | 77.2 | 85.8 |
-| `20261210-2219_causalclip_jpeg-2` | 0.01 | 0.1 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.03 | 98.7 | 98.9 | 77.5 | 86.5 |
-| `20261210-2220_causalclip_jpeg` | 0.01 | 10.0 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.65 | 96.4 | 97.0 | 77.2 | 86.5 |
-| `20261210-2222_causalclip_jpeg` | 0.01 | 1.0 | 0.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.85 | 86.0 | 98.6 | 77.3 | 89.2 |
-| `20261210-2223_causalclip_jpeg` | 0.01 | 1.0 | 10.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.85 | 87.8 | 98.5 | 77.9 | 88.3 |
-| `20261210-2224_causalclip_jpeg` | 0.01 | 1.0 | 1.0 | 0.0 | 1.0 | 0.5 | 0.1 | 0.78 | 93.8 | 96.9 | 77.7 | 86.9 |
-| `20261210-2225_causalclip_jpeg` **(main table)** | 0.01 | 1.0 | 1.0 | 1.0 | 1.0 | 0.5 | 0.1 | 0.01 | 98.7 | 98.4 | 77.6 | 86.9 |
-| `20261210-2226_causalclip_jpeg` | 0.01 | 1.0 | 1.0 | 0.1 | 0.0 | 0.5 | 0.1 | 0.80 | 88.2 | 98.2 | 78.0 | 88.7 |
-| `20261210-2228_causalclip_jpeg` | 0.01 | 1.0 | 1.0 | 0.1 | 100.0 | 0.5 | 0.1 | 1.00 | 50.0 | 97.8 | 77.7 | 88.0 |
-| `20261210-2229_causalclip_jpeg` | 0.01 | 1.0 | 1.0 | 0.1 | 1.0 | 0.1 | 0.1 | 0.62 | 93.9 | 98.3 | 78.1 | 89.0 |
-| `20261210-2230_causalclip_jpeg` | 0.01 | 1.0 | 1.0 | 0.1 | 1.0 | 1.0 | 0.1 | 0.78 | 90.8 | 98.0 | 78.2 | 89.0 |
-| `20261210-2231_causalclip_jpeg` | 0.01 | 1.0 | 1.0 | 0.1 | 1.0 | 0.5 | 0.5 | 0.74 | 91.0 | 98.0 | 77.3 | 87.7 |
+| Run | Training features | lr | alpha | beta | Sparsity weight | HSIC weight | Temperature | p | Mask mean | Adversary (%) | Holdout accuracy (%) | Mean accuracy (%) | Mean AP (%) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `20261210-2214_causalclip_jpeg` | original | 0.0001 | 1.0 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.433 | 72.5 | 94.8 | 76.6 | 84.2 |
+| `20261210-2216_causalclip_jpeg` | original | 0.001 | 1.0 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.898 | 75.5 | 96.6 | 77.0 | 85.1 |
+| `20261210-2217_causalclip_jpeg` | original | 0.01 | 1.0 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.780 | 90.6 | 98.4 | 78.0 | 89.6 |
+| `20261210-2219_causalclip_jpeg` | original | 0.01 | 0.0 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.066 | 98.8 | 98.9 | 77.2 | 85.8 |
+| `20261210-2219_causalclip_jpeg-2` | original | 0.01 | 0.1 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.026 | 98.7 | 98.9 | 77.5 | 86.5 |
+| `20261210-2220_causalclip_jpeg` | original | 0.01 | 10.0 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.647 | 96.4 | 97.0 | 77.2 | 86.5 |
+| `20261210-2222_causalclip_jpeg` | original | 0.01 | 1.0 | 0.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.849 | 86.0 | 98.6 | 77.3 | 89.2 |
+| `20261210-2223_causalclip_jpeg` | original | 0.01 | 1.0 | 10.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.848 | 87.8 | 98.5 | 77.9 | 88.3 |
+| `20261210-2224_causalclip_jpeg` | original | 0.01 | 1.0 | 1.0 | 0.0 | 1.0 | 0.5 | 0.1 | 0.781 | 93.8 | 96.9 | 77.7 | 86.9 |
+| `20261210-2225_causalclip_jpeg` **(main table)** | original | 0.01 | 1.0 | 1.0 | 1.0 | 1.0 | 0.5 | 0.1 | 0.005 | 98.7 | 98.4 | 77.6 | 86.9 |
+| `20261210-2226_causalclip_jpeg` | original | 0.01 | 1.0 | 1.0 | 0.1 | 0.0 | 0.5 | 0.1 | 0.796 | 88.2 | 98.2 | 78.0 | 88.7 |
+| `20261210-2228_causalclip_jpeg` | original | 0.01 | 1.0 | 1.0 | 0.1 | 100.0 | 0.5 | 0.1 | 1.000 | 50.0 | 97.8 | 77.7 | 88.0 |
+| `20261210-2229_causalclip_jpeg` | original | 0.01 | 1.0 | 1.0 | 0.1 | 1.0 | 0.1 | 0.1 | 0.617 | 93.9 | 98.3 | 78.1 | 89.0 |
+| `20261210-2230_causalclip_jpeg` | original | 0.01 | 1.0 | 1.0 | 0.1 | 1.0 | 1.0 | 0.1 | 0.781 | 90.8 | 98.0 | 78.2 | 89.0 |
+| `20261210-2231_causalclip_jpeg` | original | 0.01 | 1.0 | 1.0 | 0.1 | 1.0 | 0.5 | 0.5 | 0.745 | 91.0 | 98.0 | 77.3 | 87.7 |
+| `20261210-2242_causalclip-aug_jpeg` | original + augmented | 0.01 | 1.0 | 1.0 | 1.0 | 1.0 | 0.5 | 0.1 | 0.009 | 98.7 | 79.6 | 64.7 | 68.9 |
+| `20261210-2244_causalclip-aug_jpeg` | original + augmented | 0.01 | 0.0 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.046 | 98.7 | 98.8 | 77.4 | 86.4 |
+| `20261210-2245_causalclip-aug_jpeg` **(main table)** | original + augmented | 0.01 | 0.1 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.039 | 98.7 | 98.7 | 77.1 | 88.5 |
+| `20261210-2247_causalclip-aug_jpeg` | original + augmented | 0.01 | 1.0 | 0.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.840 | 87.9 | 98.5 | 77.6 | 89.8 |
+| `20261210-2248_causalclip-aug_jpeg` | original + augmented | 0.01 | 1.0 | 10.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.846 | 86.3 | 98.2 | 77.6 | 89.5 |
+| `20261210-2249_causalclip-aug_jpeg` | original + augmented | 0.01 | 1.0 | 1.0 | 0.1 | 1.0 | 0.5 | 0.1 | 0.813 | 89.5 | 98.2 | 76.8 | 89.5 |
 
 ## Shortcut comparison: Model B on each preprocessing variant
 
@@ -171,6 +184,13 @@ Accuracy (%). These rows should be close to the Model B rows above.
 | `20261210-2229_causalclip_jpeg` | causalclip | jpeg | 78.1 | 89.0 | 2026-12-10 |
 | `20261210-2230_causalclip_jpeg` | causalclip | jpeg | 78.2 | 89.0 | 2026-12-10 |
 | `20261210-2231_causalclip_jpeg` | causalclip | jpeg | 77.3 | 87.7 | 2026-12-10 |
+| `20261210-2242_linearprobe-aug_jpeg` | linearprobe-aug | jpeg | 76.5 | 87.9 | 2026-12-10 |
+| `20261210-2242_causalclip-aug_jpeg` | causalclip-aug | jpeg | 64.7 | 68.9 | 2026-12-10 |
+| `20261210-2244_causalclip-aug_jpeg` | causalclip-aug | jpeg | 77.4 | 86.4 | 2026-12-10 |
+| `20261210-2245_causalclip-aug_jpeg` | causalclip-aug | jpeg | 77.1 | 88.5 | 2026-12-10 |
+| `20261210-2247_causalclip-aug_jpeg` | causalclip-aug | jpeg | 77.6 | 89.8 | 2026-12-10 |
+| `20261210-2248_causalclip-aug_jpeg` | causalclip-aug | jpeg | 77.6 | 89.5 | 2026-12-10 |
+| `20261210-2249_causalclip-aug_jpeg` | causalclip-aug | jpeg | 76.8 | 89.5 | 2026-12-10 |
 
 ## What changed between runs
 
@@ -213,3 +233,10 @@ Accuracy (%). These rows should be close to the Model B rows above.
 - `20261210-2229_causalclip_jpeg`: hsic_weight: 100.0 -> 1.0; temperature: 0.5 -> 0.1
 - `20261210-2230_causalclip_jpeg`: temperature: 0.1 -> 1.0
 - `20261210-2231_causalclip_jpeg`: drop_prob: 0.1 -> 0.5; temperature: 1.0 -> 0.5
+- `20261210-2242_linearprobe-aug_jpeg`: adversary: MLP 768-256-1 (ReLU) on the non-causal part -> (not set); alpha: 1.0 -> (not set); beta: 1.0 -> (not set); classifier: linear layer on the causal part -> (not set); drop_prob: 0.5 -> (not set); hsic_kernel: gaussian, median heuristic, per batch -> (not set); hsic_weight: 1.0 -> (not set); mask: per image: MLP 768-768-768 (ReLU), Gumbel noise in training, soft mask at test -> (not set); model: causalclip -> linearprobe-aug; optimizer: adam (one for classifier + mask network, one for the adversary) -> adam; sklearn_C_grid: (not set) -> [0.1, 1.0, 10.0, 100.0, 1000.0]; sparsity_term: mean of the mask values -> (not set); sparsity_weight: 0.1 -> (not set); temperature: 0.5 -> (not set); train_augmentation.applied: (not set) -> after the jpeg protocol step; one augmented copy of every training image; train_augmentation.blur_prob: (not set) -> 0.5; train_augmentation.blur_sigma: (not set) -> [0.0, 3.0]; train_augmentation.jpeg_prob: (not set) -> 0.5; train_augmentation.jpeg_quality: (not set) -> [30, 100]; train_augmentation.recipe: (not set) -> blur + JPEG of Wang et al., CVPR 2020 (our choice, not from the CausalCLIP paper); train_augmentation.seed: (not set) -> 42; train_augmentation.training_set: (not set) -> original + augmented features; the holdout is original features only; train_data.n_train: 36000 -> 72000; updates: per batch: 1 adversary step, then 1 joint step of classifier and mask network -> (not set); weight_decay: (not set) -> 0.0
+- `20261210-2242_causalclip-aug_jpeg`: adversary: (not set) -> MLP 768-256-1 (ReLU) on the non-causal part; alpha: (not set) -> 1.0; beta: (not set) -> 1.0; classifier: (not set) -> linear layer on the causal part; drop_prob: (not set) -> 0.1; hsic_kernel: (not set) -> gaussian, median heuristic, per batch; hsic_weight: (not set) -> 1.0; mask: (not set) -> per image: MLP 768-768-768 (ReLU), Gumbel noise in training, soft mask at test; model: linearprobe-aug -> causalclip-aug; optimizer: adam -> adam (one for classifier + mask network, one for the adversary); sklearn_C_grid: [0.1, 1.0, 10.0, 100.0, 1000.0] -> (not set); sparsity_term: (not set) -> mean of the mask values; sparsity_weight: (not set) -> 1.0; temperature: (not set) -> 0.5; train_data.n_train: 72000 -> 36000; updates: (not set) -> per batch: 1 adversary step, then 1 joint step of classifier and mask network; weight_decay: 0.0 -> (not set)
+- `20261210-2244_causalclip-aug_jpeg`: alpha: 1.0 -> 0.0; sparsity_weight: 1.0 -> 0.1
+- `20261210-2245_causalclip-aug_jpeg`: alpha: 0.0 -> 0.1
+- `20261210-2247_causalclip-aug_jpeg`: alpha: 0.1 -> 1.0; beta: 1.0 -> 0.0
+- `20261210-2248_causalclip-aug_jpeg`: beta: 0.0 -> 10.0
+- `20261210-2249_causalclip-aug_jpeg`: beta: 10.0 -> 1.0
