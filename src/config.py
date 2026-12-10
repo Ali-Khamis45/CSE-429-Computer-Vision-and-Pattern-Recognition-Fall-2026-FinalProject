@@ -58,6 +58,9 @@ FROZEN_RUNS = {
     # (see EXPERIMENTS_LOG): fewest kept dimensions among the runs whose holdout
     # accuracy is within 0.5 points of the best.
     "causalmask": "20261210-2140_causalmask_jpeg-2",
+    # Model D v2: picked from 15 settings by the same holdout-only rule: sparsest
+    # mask among the runs whose holdout accuracy is within 0.5 points of the best.
+    "causalclip": "20261210-2225_causalclip_jpeg",
 }
 
 # ---- feature extraction --------------------------------------------------

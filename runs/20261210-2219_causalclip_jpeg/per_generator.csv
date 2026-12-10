@@ -1,0 +1,10 @@
+classifier,generator,n_images,accuracy,average_precision
+causal_clip,midjourney,2000,0.833,0.9258
+causal_clip,sdv14,2000,0.9855,0.9972
+causal_clip,sdv15,2000,0.981,0.9967
+causal_clip,adm,2000,0.5795,0.7226
+causal_clip,glide,2000,0.7415,0.8769
+causal_clip,wukong,2000,0.9275,0.9777
+causal_clip,vqdm,2000,0.5915,0.7393
+causal_clip,biggan,2000,0.5345,0.6264
+causal_clip,mean,16000,0.7717,0.8578

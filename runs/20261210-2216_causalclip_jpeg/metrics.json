@@ -1,0 +1,72 @@
+{
+  "run_name": "20261210-2216_causalclip_jpeg",
+  "model": "causalclip",
+  "variant": "jpeg",
+  "best_epoch": 57,
+  "epochs_trained": 67,
+  "holdout": {
+    "loss": 0.122781,
+    "accuracy": 0.966,
+    "average_precision": 0.993357
+  },
+  "per_generator": {
+    "midjourney": {
+      "accuracy": 0.873,
+      "average_precision": 0.9565,
+      "n_images": 2000
+    },
+    "sdv14": {
+      "accuracy": 0.9615,
+      "average_precision": 0.992,
+      "n_images": 2000
+    },
+    "sdv15": {
+      "accuracy": 0.953,
+      "average_precision": 0.9917,
+      "n_images": 2000
+    },
+    "adm": {
+      "accuracy": 0.61,
+      "average_precision": 0.7349,
+      "n_images": 2000
+    },
+    "glide": {
+      "accuracy": 0.8,
+      "average_precision": 0.9049,
+      "n_images": 2000
+    },
+    "wukong": {
+      "accuracy": 0.8985,
+      "average_precision": 0.9624,
+      "n_images": 2000
+    },
+    "vqdm": {
+      "accuracy": 0.5375,
+      "average_precision": 0.6266,
+      "n_images": 2000
+    },
+    "biggan": {
+      "accuracy": 0.5295,
+      "average_precision": 0.6424,
+      "n_images": 2000
+    }
+  },
+  "mean": {
+    "accuracy": 0.7704,
+    "average_precision": 0.8514
+  },
+  "mean_unseen": {
+    "accuracy": 0.7431,
+    "average_precision": 0.8313
+  },
+  "random_baseline": {
+    "accuracy": 0.5,
+    "average_precision": 0.5
+  },
+  "mask": {
+    "mean_value": 0.8978,
+    "kept_dims": 689.8,
+    "total_dims": 768
+  },
+  "adversary_holdout_accuracy": 0.7548
+}

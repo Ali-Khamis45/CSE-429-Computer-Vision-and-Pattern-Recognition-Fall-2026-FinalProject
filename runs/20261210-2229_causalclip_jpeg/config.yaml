@@ -1,0 +1,34 @@
+model: causalclip
+variant: jpeg
+backbone: ViT-L-14 / openai (frozen)
+features: L2-normalised image embedding
+mask: 'per image: MLP 768-768-768 (ReLU), Gumbel noise in training, soft mask at test'
+classifier: linear layer on the causal part
+adversary: MLP 768-256-1 (ReLU) on the non-causal part
+updates: 'per batch: 1 adversary step, then 1 joint step of classifier and mask network'
+alpha: 1.0
+beta: 1.0
+sparsity_weight: 0.1
+sparsity_term: mean of the mask values
+hsic_weight: 1.0
+hsic_kernel: gaussian, median heuristic, per batch
+temperature: 0.1
+drop_prob: 0.1
+optimizer: adam (one for classifier + mask network, one for the adversary)
+lr: 0.01
+scheduler: cosine
+epochs: 100
+patience: 10
+batch_size: 256
+seed: 42
+selection_metric: holdout accuracy
+train_data:
+  generator: sdv14
+  split_file: results/split_sdv14.csv
+  split_sha1: c979eb3e52
+  n_train: 36000
+  n_holdout: 4000
+run_name: 20261210-2229_causalclip_jpeg
+config_hash: 24d06ad4b0
+git_commit: 0689c8a
+created: '2026-12-10T22:29:14'
