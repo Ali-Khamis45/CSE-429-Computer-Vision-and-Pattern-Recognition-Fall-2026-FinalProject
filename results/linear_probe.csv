@@ -11,5 +11,9 @@ jpeg_res,linear_probe,accuracy,20261210-2124_linearprobe_jpeg_res,82.85,95.45,94
 jpeg_res,linear_probe,average_precision,20261210-2124_linearprobe_jpeg_res,93.08,99.03,98.8,81.59,88.03,95.03,75.95,70.49,87.75
 jpeg_res,sklearn_logreg,accuracy,20261210-2124_linearprobe_jpeg_res,82.35,95.6,95.05,67.25,75.7,86.55,61.0,55.3,77.35
 jpeg_res,sklearn_logreg,average_precision,20261210-2124_linearprobe_jpeg_res,93.07,99.08,98.84,81.51,88.5,95.23,76.35,70.85,87.93
+res_only,linear_probe,accuracy,20261210-2203_linearprobe_res_only,86.15,96.85,96.8,63.95,83.85,89.65,63.55,69.75,81.32
+res_only,linear_probe,average_precision,20261210-2203_linearprobe_res_only,95.71,99.61,99.35,79.22,93.96,97.11,79.98,87.5,91.55
+res_only,sklearn_logreg,accuracy,20261210-2203_linearprobe_res_only,84.0,96.75,96.85,60.5,83.5,89.0,62.65,67.1,80.04
+res_only,sklearn_logreg,average_precision,20261210-2203_linearprobe_res_only,95.27,99.62,99.35,75.53,94.06,97.14,80.31,86.49,90.97
 -,random_guess,accuracy,-,50.0,50.0,50.0,50.0,50.0,50.0,50.0,50.0,50.0
 -,random_guess,average_precision,-,50.0,50.0,50.0,50.0,50.0,50.0,50.0,50.0,50.0

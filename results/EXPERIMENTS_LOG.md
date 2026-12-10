@@ -71,3 +71,24 @@ Main-table run: `20261210-2140_causalmask_jpeg-2` (sparsity weight 0.1, HSIC wei
   - So in this simple form the mask does not separate "generator-specific" from "general" features. The holdout is SD v1.4 only, so nothing in training tells the mask which dimensions fail on other generators.
 - **Not tried yet:** the parts of the paper we left out (per-image mask network, adversary, consistency loss). The published CausalCLIP numbers (mean of 7 generators: 91.0% accuracy) are far above ours, so the gap is in those parts or in details the paper does not give.
 - **Caveat on the published CausalCLIP and UnivFD rows:** as far as the paper's experimental setting says, its setup does not control for the PNG/JPEG file-format difference between fake and real GenImage images. In our own `orig` vs `jpeg` experiment, the scores on the low-resolution generators were higher without that control (BigGAN 71.9% -> 56.5%, VQDM 67.7% -> 56.5%). This may be one factor in the gap between the published numbers and ours; we have not tested it and do not claim it.
+
+## 2026-12-10: Fourth variant `res_only` (same resolution, no JPEG) and what the four variants say together
+
+Run: `20261210-2203_linearprobe_res_only` (lr 1e-2). Compared with the `orig`, `jpeg` and `jpeg_res` runs of Model B.
+
+- **What we ran:** every image is resized so its shorter side is 256 px and center-cropped to 256 x 256, with no JPEG step, then the CLIP preprocess. Features for all 56,000 images (9.5 minutes), then the linear probe.
+- **Why:** `jpeg_res` changes resolution and format at once. With `res_only` the four variants form a 2 x 2 grid (JPEG step yes/no, same resolution yes/no), so each step can be read on its own.
+- **Key numbers (accuracy, change in points):**
+
+| Step | Compared | BigGAN | VQDM | GLIDE | ADM | mean of 8 |
+|---|---|---:|---:|---:|---:|---:|
+| JPEG step, original sizes | `orig` -> `jpeg` | -15.4 | -11.2 | -6.5 | -3.8 | -4.4 |
+| JPEG step, all images 256 px | `res_only` -> `jpeg_res` | -13.9 | -2.7 | -7.8 | +3.8 | -3.8 |
+| Same resolution, no JPEG | `orig` -> `res_only` | -2.1 | -4.1 | -2.5 | +0.5 | -1.0 |
+| Same resolution, with JPEG | `jpeg` -> `jpeg_res` | -0.7 | +4.4 | -3.8 | +8.2 | -0.4 |
+
+- **Format vs resolution:** the JPEG step is what takes the low-resolution generators down, not the resolution. On the mean it costs about 4 points at either resolution; making the resolution equal costs 1 point or less. BigGAN is the clear case: about -14 to -15 points from the JPEG step at either resolution, about -2 or less from the resize. GLIDE loses 6 to 8 points from the JPEG step and 2 to 4 from the resize. So the BigGAN score on `orig` (71.9%) does not come from BigGAN images being small.
+- **Not consistent:** VQDM loses 11 points from the JPEG step at original sizes but only 3 when everything is 256 px. ADM moves between 59.6% and 67.8% with no pattern (the JPEG step gives -3.8 at one resolution and +3.8 at the other). We do not read anything into these two.
+- **Generators of 512 px and larger** (Midjourney, SD v1.4, SD v1.5, Wukong): each step alone changes them by about 1 point or less. Only both steps together cost 1.4 to 3.4 points. This corrects the `jpeg_res` entry above: the loss there is not from the smaller input alone, it only appears when the JPEG step is applied to the smaller image.
+- **Real generator traces:** what the four variants cannot tell us is what the JPEG step removes. It could be the file-format difference (real images have been JPEG-compressed before, fake ones never), or it could be fine generator traces that JPEG quality 95 wipes out. One operation removes both, so no combination of these variants separates them. What we can say: the part of the score that survives the JPEG step does not depend on file format, and that is why `jpeg` stays the main protocol. With it, BigGAN and VQDM are at 56.5%, close to random guess.
+- **Limits:** 2,000 test images per generator, so about 2 points is noise. On these `res_only` features the scikit-learn cross-check and the probe differ by up to 3.5 points on one generator (ADM 60.5% vs 64.0%), so for single generators only the large changes above (BigGAN, GLIDE, VQDM at original sizes) are safe. Every variant also changes the training images, so a change for one generator can come from the training side or the test side.

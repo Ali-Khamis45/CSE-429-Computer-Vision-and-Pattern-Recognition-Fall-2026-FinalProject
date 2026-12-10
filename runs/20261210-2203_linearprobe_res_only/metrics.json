@@ -1,0 +1,115 @@
+{
+  "run_name": "20261210-2203_linearprobe_res_only",
+  "model": "linearprobe",
+  "variant": "res_only",
+  "best_epoch": 27,
+  "epochs_trained": 37,
+  "holdout": {
+    "loss": 0.087362,
+    "accuracy": 0.9688,
+    "average_precision": 0.9944
+  },
+  "per_generator": {
+    "midjourney": {
+      "accuracy": 0.8615,
+      "average_precision": 0.9571,
+      "n_images": 2000
+    },
+    "sdv14": {
+      "accuracy": 0.9685,
+      "average_precision": 0.9961,
+      "n_images": 2000
+    },
+    "sdv15": {
+      "accuracy": 0.968,
+      "average_precision": 0.9935,
+      "n_images": 2000
+    },
+    "adm": {
+      "accuracy": 0.6395,
+      "average_precision": 0.7922,
+      "n_images": 2000
+    },
+    "glide": {
+      "accuracy": 0.8385,
+      "average_precision": 0.9396,
+      "n_images": 2000
+    },
+    "wukong": {
+      "accuracy": 0.8965,
+      "average_precision": 0.9711,
+      "n_images": 2000
+    },
+    "vqdm": {
+      "accuracy": 0.6355,
+      "average_precision": 0.7998,
+      "n_images": 2000
+    },
+    "biggan": {
+      "accuracy": 0.6975,
+      "average_precision": 0.875,
+      "n_images": 2000
+    }
+  },
+  "mean": {
+    "accuracy": 0.8132,
+    "average_precision": 0.9155
+  },
+  "mean_unseen": {
+    "accuracy": 0.791,
+    "average_precision": 0.904
+  },
+  "sklearn_reference": {
+    "C": 1000.0,
+    "per_generator": {
+      "midjourney": {
+        "accuracy": 0.84,
+        "average_precision": 0.9527,
+        "n_images": 2000
+      },
+      "sdv14": {
+        "accuracy": 0.9675,
+        "average_precision": 0.9962,
+        "n_images": 2000
+      },
+      "sdv15": {
+        "accuracy": 0.9685,
+        "average_precision": 0.9935,
+        "n_images": 2000
+      },
+      "adm": {
+        "accuracy": 0.605,
+        "average_precision": 0.7553,
+        "n_images": 2000
+      },
+      "glide": {
+        "accuracy": 0.835,
+        "average_precision": 0.9406,
+        "n_images": 2000
+      },
+      "wukong": {
+        "accuracy": 0.89,
+        "average_precision": 0.9714,
+        "n_images": 2000
+      },
+      "vqdm": {
+        "accuracy": 0.6265,
+        "average_precision": 0.8031,
+        "n_images": 2000
+      },
+      "biggan": {
+        "accuracy": 0.671,
+        "average_precision": 0.8649,
+        "n_images": 2000
+      }
+    },
+    "mean": {
+      "accuracy": 0.8004,
+      "average_precision": 0.9097
+    }
+  },
+  "random_baseline": {
+    "accuracy": 0.5,
+    "average_precision": 0.5
+  }
+}
