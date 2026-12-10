@@ -14,6 +14,8 @@ missing parts are computed.
 
 Run:  .venv\\Scripts\\python scripts\\extract_clip.py
       .venv\\Scripts\\python scripts\\extract_clip.py --max-chunks 1   (short speed test)
+      .venv\\Scripts\\python scripts\\extract_clip.py --variants jpeg_aug
+          (the augmented copy of the SD v1.4 training images, see src/config.py)
 """
 import argparse
 import math
@@ -154,7 +156,8 @@ def extract_variant(model, preprocess, variant, groups, args):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variants", nargs="+", default=config.VARIANTS, choices=config.VARIANTS)
+    parser.add_argument("--variants", nargs="+", default=config.VARIANTS,
+                        choices=config.VARIANTS + [config.AUG_VARIANT])
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--max-chunks", type=int, default=0,
@@ -180,9 +183,11 @@ def main():
     names = [(config.TRAIN_GENERATOR, "train")] + [(g, "val") for g in config.GENERATORS]
 
     for variant in args.variants:
+        # the augmented copy (--variants jpeg_aug) exists for the training images only
+        variant_names = names[:1] if variant == config.AUG_VARIANT else names
         groups = [(features_dir(variant, generator, split),
                    index[(index.generator == generator) & (index.split == split)])
-                  for generator, split in names]
+                  for generator, split in variant_names]
         extract_variant(model, preprocess, variant, groups, args)
     print("done")
 

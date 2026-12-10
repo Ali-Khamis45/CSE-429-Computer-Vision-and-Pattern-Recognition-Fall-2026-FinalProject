@@ -69,9 +69,8 @@ def main_table(finished, published, metric):
     for model, label in config.MODEL_LABELS.items():
         run = main_run(model, finished)
         if run is None:
-            rows.append([f"{label} (not run yet)"] + [MISSING] * (len(header) - 1))
-            continue
-        values = {g: 100 * run["metrics"]["per_generator"][g][metric] for g in config.GENERATORS}
+            continue                      # not run yet: listed in the notes below the table
+        values ={g: 100 * run["metrics"]["per_generator"][g][metric] for g in config.GENERATORS}
         rows.append([label] + [f"{values[g]:.1f}" for g in config.GENERATORS]
                     + [f"{sum(values.values()) / len(values):.1f}",
                        f"{sum(values[g] for g in NO_BIGGAN) / len(NO_BIGGAN):.1f}"])
@@ -88,12 +87,29 @@ def main_table_notes(finished, published):
     out = ["Notes on the main tables:", "",
            "- `mean` is over all 8 generators. `mean w/o biggan` is over the 7 generators that the "
            "published rows also report; it is computed by us for every row.",
-           f"- `{MISSING}`: the paper has no number for this cell, or the model has not been run yet."]
+           f"- `{MISSING}`: the paper has no number for this cell."]
+    not_run = []
     for model, label in config.MODEL_LABELS.items():
         run = main_run(model, finished)
-        if run is not None:
+        if run is None:
+            not_run.append(label)
+        else:
             frozen = " (frozen)" if model in config.FROZEN_RUNS else ""
             out.append(f"- {label.split(':')[0]} is run `{run['config']['run_name']}`{frozen}.")
+    if not_run:
+        out.append("- Not run yet, so not in the tables: " + "; ".join(not_run) + ".")
+    if any(main_run(model, finished) for model in config.MODEL_LABELS if model.endswith("-aug")):
+        low, high = config.AUG_JPEG_QUALITY
+        out.append(
+            "- `+ aug` rows: the same model, trained on the original training features plus one "
+            "augmented copy of every training image. The test images and the holdout are not "
+            f"augmented. Augmentation, applied after the JPEG step of the protocol: Gaussian blur with "
+            f"probability {config.AUG_BLUR_PROB} (sigma {config.AUG_BLUR_SIGMA[0]:g} to "
+            f"{config.AUG_BLUR_SIGMA[1]:g}), then JPEG compression with probability "
+            f"{config.AUG_JPEG_PROB} (quality {low} to {high}). **This recipe is our choice** (Wang "
+            "et al., CVPR 2020, \"CNN-generated images are surprisingly easy to spot... for now\"). "
+            "It is not taken from the CausalCLIP paper, which shows augmented inputs in its Figure 2 "
+            "but does not say which augmentation it uses.")
     out += ["- Published rows are copied by hand into `results/published_baselines.csv`. Their "
             "setups differ from ours, so they are a rough reference, not a like-for-like comparison:"]
     for _, r in published.iterrows():

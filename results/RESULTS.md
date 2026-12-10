@@ -10,9 +10,7 @@ All models are trained on Stable Diffusion v1.4 only and tested on the val image
 
 | Model | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean | mean w/o biggan |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| A: ResNet-50, fine-tuned (not run yet) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | B: linear probe on frozen CLIP (UnivFD-style) | 85.5 | 97.2 | 97.0 | 59.6 | 79.9 | 90.8 | 56.5 | 56.5 | 77.9 | 80.9 |
-| C: CLIP ViT-L/14 + LoRA (not run yet) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | D v1: CausalCLIP-style mask (simplified) | 85.9 | 96.8 | 96.5 | 60.4 | 79.8 | 90.0 | 56.5 | 53.9 | 77.5 | 80.8 |
 | D v2: CausalCLIP as in the paper (faithful) | 82.8 | 98.0 | 97.8 | 58.2 | 75.6 | 91.3 | 58.4 | 58.8 | 77.6 | 80.3 |
 | UnivFD (published) | 71.6 | 83.5 | 84.8 | 53.4 | 75.3 | 73.5 | 55.1 | n/a | n/a | 71.0 |
@@ -23,9 +21,7 @@ All models are trained on Stable Diffusion v1.4 only and tested on the val image
 
 | Model | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean | mean w/o biggan |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| A: ResNet-50, fine-tuned (not run yet) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | B: linear probe on frozen CLIP (UnivFD-style) | 95.7 | 99.5 | 99.5 | 75.0 | 92.5 | 97.2 | 72.5 | 75.1 | 88.4 | 90.2 |
-| C: CLIP ViT-L/14 + LoRA (not run yet) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
 | D v1: CausalCLIP-style mask (simplified) | 95.7 | 99.3 | 99.3 | 75.4 | 91.9 | 96.8 | 71.2 | 69.8 | 87.4 | 90.0 |
 | D v2: CausalCLIP as in the paper (faithful) | 90.4 | 99.0 | 99.2 | 74.5 | 87.1 | 95.4 | 74.5 | 74.6 | 86.9 | 88.6 |
 | UnivFD (published) | 91.1 | 96.0 | 96.3 | 66.3 | 93.7 | 91.0 | 74.5 | n/a | n/a | 87.0 |
@@ -35,10 +31,11 @@ All models are trained on Stable Diffusion v1.4 only and tested on the val image
 Notes on the main tables:
 
 - `mean` is over all 8 generators. `mean w/o biggan` is over the 7 generators that the published rows also report; it is computed by us for every row.
-- `n/a`: the paper has no number for this cell, or the model has not been run yet.
+- `n/a`: the paper has no number for this cell.
 - B is run `20261210-2114_linearprobe_jpeg` (frozen).
 - D v1 is run `20261210-2140_causalmask_jpeg-2` (frozen).
 - D v2 is run `20261210-2225_causalclip_jpeg` (frozen).
+- Not run yet, so not in the tables: A: ResNet-50, fine-tuned; B + aug: linear probe, trained with blur + JPEG augmentation; C: CLIP ViT-L/14 + LoRA; D v2 + aug: CausalCLIP, trained with blur + JPEG augmentation.
 - Published rows are copied by hand into `results/published_baselines.csv`. Their setups differ from ours, so they are a rough reference, not a like-for-like comparison:
   - **UnivFD, accuracy**: CausalCLIP, arXiv:2512.13285v3, Table 2 (ACC), row Univfd, trained on GenImage SD v1.4. Their setup differs from ours: training on 32k SD v1.4 generated images paired with real images (ours: 18,000 + 18,000); the paper says inputs are center-cropped to 224 x 224 and its experimental setting does not mention a JPEG step. Their BigGAN column is the ForenSynths BigGAN test set and not GenImage BigGAN, so it is left empty. Their Avg (65.37) covers 15 test sets including GANs, so it is not copied.
   - **UnivFD, average_precision**: CausalCLIP, arXiv:2512.13285v3, Table 1 (AP), row Univfd, trained on GenImage SD v1.4. Same setup differences as the accuracy row. Their Avg (75.31) covers 15 test sets including GANs, so it is not copied.

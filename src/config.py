@@ -46,9 +46,11 @@ HOLDOUT_PER_CLASS = 2000
 MODEL_LABELS = {
     "resnet50": "A: ResNet-50, fine-tuned",
     "linearprobe": "B: linear probe on frozen CLIP (UnivFD-style)",
+    "linearprobe-aug": "B + aug: linear probe, trained with blur + JPEG augmentation",
     "cliplora": "C: CLIP ViT-L/14 + LoRA",
     "causalmask": "D v1: CausalCLIP-style mask (simplified)",
     "causalclip": "D v2: CausalCLIP as in the paper (faithful)",
+    "causalclip-aug": "D v2 + aug: CausalCLIP, trained with blur + JPEG augmentation",
 }
 # Frozen results: the run that represents each model in the main table.
 # A model that is not listed here is represented by its newest run.
@@ -77,3 +79,15 @@ MAIN_VARIANT = "jpeg"         # the main protocol: every model trains and tests 
 JPEG_QUALITY = 95
 RES_SIZE = 256
 CHUNK_SIZE = 2000             # images per part_XXX.npy file
+
+# ---- training augmentation ("+ aug" rows) --------------------------------
+# One augmented copy of the SD v1.4 training images; its features are saved in
+# features/jpeg_aug/sdv14/train. The recipe is the blur + JPEG augmentation of
+# Wang et al., CVPR 2020 ("CNN-generated images are surprisingly easy to spot... for now"),
+# applied AFTER the jpeg protocol step. It is OUR choice: the CausalCLIP paper shows
+# augmented images in its Figure 2 but never says which augmentation it uses.
+AUG_VARIANT = "jpeg_aug"      # not in VARIANTS: it exists for the training images only
+AUG_BLUR_PROB = 0.5           # chance that an image is blurred
+AUG_BLUR_SIGMA = (0.0, 3.0)   # Gaussian blur strength, drawn uniformly from this range
+AUG_JPEG_PROB = 0.5           # chance that an image is JPEG-compressed again
+AUG_JPEG_QUALITY = (30, 100)  # JPEG quality, a whole number drawn uniformly from this range

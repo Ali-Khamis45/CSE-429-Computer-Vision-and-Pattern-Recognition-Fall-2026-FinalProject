@@ -50,7 +50,8 @@ import torch
 import torch.nn.functional as F
 
 from src import config, metrics, runs, trainer
-from src.data import load_features, load_train_features, train_data_description
+from src.data import (augmentation_description, load_features, load_train_features,
+                      train_data_description)
 from src.report import write_results_md
 from src.results import save_run_results
 
@@ -238,13 +239,16 @@ def main():
     parser.add_argument("--batch-size", type=int, default=256, help="the paper uses 256")
     parser.add_argument("--patience", type=int, default=10,
                         help="stop after this many epochs without a better holdout accuracy")
+    parser.add_argument("--aug", action="store_true",
+                        help="Model 'D v2 + aug': also train on the augmented copy of the training "
+                             "images (jpeg protocol only; first run extract_clip.py --variants jpeg_aug)")
     parser.add_argument("--resume", action="store_true", help="continue a stopped run from last.pt")
     parser.add_argument("--force", action="store_true", help="start a new run even if one exists")
     args = parser.parse_args()
 
     # Every setting of the experiment. Its hash decides whether an old run is reused.
     cfg = {
-        "model": "causalclip",
+        "model": "causalclip-aug" if args.aug else "causalclip",
         "variant": args.variant,
         "backbone": f"{config.CLIP_MODEL} / {config.CLIP_PRETRAINED} (frozen)",
         "features": "L2-normalised image embedding",
@@ -270,10 +274,13 @@ def main():
         "selection_metric": "holdout accuracy",
         "train_data": train_data_description(),
     }
+    if args.aug:   # only added for "+ aug" runs, so the settings of the other runs do not change
+        cfg["train_augmentation"] = augmentation_description()
 
     run_dir, action = trainer.find_or_create_run(cfg, args.resume, args.force)
     if action != "skip":
-        train(run_dir, cfg, load_train_features(args.variant), resume=(action == "resume"))
+        train(run_dir, cfg, load_train_features(args.variant, augmented=args.aug),
+              resume=(action == "resume"))
 
     table = evaluate_run(run_dir, cfg)
     print("\nAccuracy and average precision per generator (fractions, random guess = 0.5):")

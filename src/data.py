@@ -1,10 +1,12 @@
 """Loading images, the index, the SD v1.4 split and the saved CLIP features."""
 import io
 import os
+import zlib
 
 import numpy as np
 import pandas as pd
 from PIL import Image
+from scipy.ndimage import gaussian_filter
 from torch.utils.data import Dataset
 
 from src import config
@@ -17,7 +19,7 @@ def load_index():
     return pd.read_csv(config.INDEX_CSV)
 
 
-def reencode_jpeg(img):
+def reencode_jpeg(img, quality=config.JPEG_QUALITY):
     """Compress an image to JPEG in memory and decode it again.
 
     Real images in GenImage are JPEG files and fake ones are PNG files, so a
@@ -26,9 +28,44 @@ def reencode_jpeg(img):
     difference. Nothing is written to disk.
     """
     buffer = io.BytesIO()
-    img.save(buffer, format="JPEG", quality=config.JPEG_QUALITY)
+    img.save(buffer, format="JPEG", quality=quality)
     buffer.seek(0)
     return Image.open(buffer).convert("RGB")
+
+
+def augment(img, path):
+    """Blur + JPEG training augmentation of Wang et al. (CVPR 2020), see src/config.py.
+
+    With probability 0.5 the image is blurred (Gaussian, sigma between 0 and 3),
+    then with probability 0.5 it is JPEG-compressed again (quality 30 to 100).
+    The random numbers depend only on the seed and the image path, so the same
+    image always gets the same augmentation, also after a stopped and resumed run.
+    """
+    rng = np.random.default_rng([config.SEED, zlib.crc32(str(path).encode("utf-8"))])
+    if rng.random() < config.AUG_BLUR_PROB:
+        sigma = rng.uniform(*config.AUG_BLUR_SIGMA)
+        pixels = np.array(img)
+        for channel in range(3):                    # blur red, green and blue separately
+            pixels[:, :, channel] = gaussian_filter(pixels[:, :, channel], sigma=sigma)
+        img = Image.fromarray(pixels)
+    if rng.random() < config.AUG_JPEG_PROB:
+        low, high = config.AUG_JPEG_QUALITY
+        img = reencode_jpeg(img, quality=int(rng.integers(low, high + 1)))
+    return img
+
+
+def augmentation_description():
+    """The 'train_augmentation' block in the config of every run that trains with augmentation."""
+    return {
+        "recipe": "blur + JPEG of Wang et al., CVPR 2020 (our choice, not from the CausalCLIP paper)",
+        "applied": "after the jpeg protocol step; one augmented copy of every training image",
+        "blur_prob": config.AUG_BLUR_PROB,
+        "blur_sigma": list(config.AUG_BLUR_SIGMA),
+        "jpeg_prob": config.AUG_JPEG_PROB,
+        "jpeg_quality": list(config.AUG_JPEG_QUALITY),
+        "seed": config.SEED,
+        "training_set": "original + augmented features; the holdout is original features only",
+    }
 
 
 def resize_center_crop(img, size):
@@ -45,12 +82,17 @@ def resize_center_crop(img, size):
     return img.crop((left, top, left + size, top + size))
 
 
-def apply_variant(img, variant):
-    """The extra step of a preprocessing variant (see src/config.py), before any model preprocess."""
+def apply_variant(img, variant, path=None):
+    """The extra step of a preprocessing variant (see src/config.py), before any model preprocess.
+
+    `path` is only needed for the augmented training copy (it seeds the random augmentation).
+    """
     if variant in ("jpeg_res", "res_only"):
         img = resize_center_crop(img, config.RES_SIZE)
-    if variant in ("jpeg", "jpeg_res"):
+    if variant in ("jpeg", "jpeg_res", config.AUG_VARIANT):
         img = reencode_jpeg(img)
+    if variant == config.AUG_VARIANT:               # jpeg protocol step first, then the augmentation
+        img = augment(img, path)
     return img
 
 
@@ -60,7 +102,7 @@ class ImageDataset(Dataset):
     def __init__(self, paths, preprocess, variant):
         self.paths = list(paths)        # paths relative to the project root
         self.preprocess = preprocess    # the CLIP preprocess (resize, crop, normalise)
-        self.variant = variant          # one of config.VARIANTS
+        self.variant = variant          # one of config.VARIANTS, or config.AUG_VARIANT
 
     def __len__(self):
         return len(self.paths)
@@ -71,7 +113,7 @@ class ImageDataset(Dataset):
             img = Image.open(path).convert("RGB")
         except Exception as e:
             raise RuntimeError(f"Cannot read image: {path}") from e
-        return self.preprocess(apply_variant(img, self.variant))
+        return self.preprocess(apply_variant(img, self.variant, self.paths[i]))
 
 
 def save_npy_atomic(path, array):
@@ -102,10 +144,12 @@ def load_features(variant, generator, split):
     return X, info
 
 
-def load_train_features(variant):
+def load_train_features(variant, augmented=False):
     """SD v1.4 train features, divided into train and holdout by results/split_sdv14.csv.
 
     Returns (X_train, y_train, X_holdout, y_holdout) as numpy arrays.
+    augmented=True adds the augmented copy of the TRAIN images to X_train (twice
+    as many rows). The holdout is never augmented.
     """
     X, info = load_features(variant, config.TRAIN_GENERATOR, "train")
     split = load_split()
@@ -114,7 +158,15 @@ def load_train_features(variant):
         raise SystemExit("Some training images are missing from results/split_sdv14.csv")
     y = info.label.to_numpy()
     is_train, is_holdout = (subset == "train").to_numpy(), (subset == "holdout").to_numpy()
-    return X[is_train], y[is_train], X[is_holdout], y[is_holdout]
+    X_train, y_train = X[is_train], y[is_train]
+    if augmented:
+        if variant != config.MAIN_VARIANT:
+            raise SystemExit(f"The augmented copy only exists for the {config.MAIN_VARIANT} protocol")
+        X_aug, info_aug = load_features(config.AUG_VARIANT, config.TRAIN_GENERATOR, "train")
+        assert list(info_aug.path) == list(info.path), "augmented features are in a different order"
+        X_train = np.concatenate([X_train, X_aug[is_train]])
+        y_train = np.concatenate([y_train, y[is_train]])
+    return X_train, y_train, X[is_holdout], y[is_holdout]
 
 
 def train_data_description():

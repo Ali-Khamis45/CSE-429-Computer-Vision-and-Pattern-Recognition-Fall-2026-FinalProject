@@ -35,6 +35,10 @@ Always run the scripts with `.venv\Scripts\python`, from the project folder.
 | 1. Index the images, fix the split | `.venv\Scripts\python scripts\build_index.py` | `results\index.csv`, `results\split_sdv14.csv` |
 | 2. Extract CLIP features | `.venv\Scripts\python scripts\extract_clip.py` | `features\<variant>\<generator>\<split>\all.npy` + `all.csv` |
 | 3. Linear probe | `.venv\Scripts\python scripts\linear_probe.py` | a folder in `runs\`, `results\linear_probe.csv`, `results\RESULTS.md` |
+| 4. Model D v1 (simplified mask) | `.venv\Scripts\python scripts\causal_mask.py --sparsity 0.1 --hsic 0` | a folder in `runs\`, `results\RESULTS.md` |
+| 5. Model D v2 (CausalCLIP as in the paper) | `.venv\Scripts\python scripts\causal_clip.py --lr 1e-2 --sparsity 1` | a folder in `runs\`, `results\RESULTS.md` |
+| 6. Augmented copy of the training images | `.venv\Scripts\python scripts\extract_clip.py --variants jpeg_aug` | `features\jpeg_aug\sdv14\train\all.npy` |
+| 7. Models B and D v2 with augmentation | add `--aug` to the commands of step 3 and step 5 | a folder in `runs\`, `results\RESULTS.md` |
 | Rebuild the report | `.venv\Scripts\python scripts\make_report.py` | `results\RESULTS.md` |
 
 Feature variants (each one ends with the standard CLIP preprocess):
@@ -46,6 +50,13 @@ Feature variants (each one ends with the standard CLIP preprocess):
   256 x 256, then re-encoded to JPEG quality 95. Separates the file format from the image
   resolution (BigGAN is 128 px, ADM / GLIDE / VQDM are 256 px, the others 512 px or more).
 - `res_only`: the same resize and crop as `jpeg_res`, but without the JPEG step.
+
+Training augmentation (`+ aug` rows in the results): `jpeg_aug` is one augmented copy of the
+40,000 SD v1.4 training images, made after the `jpeg` step: Gaussian blur with probability 0.5
+(sigma 0 to 3), then JPEG compression with probability 0.5 (quality 30 to 100), seed 42.
+This is the recipe of Wang et al. (CVPR 2020). It is our choice; the CausalCLIP paper does not
+say which augmentation it uses. `--aug` trains on the original and the augmented features
+together. The holdout and the test images are never augmented.
 
 Data split:
 - train: SD v1.4 train minus the holdout (18,000 real + 18,000 fake)

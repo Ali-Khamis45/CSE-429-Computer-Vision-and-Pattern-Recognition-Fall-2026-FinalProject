@@ -34,25 +34,13 @@ import torch
 from sklearn.linear_model import LogisticRegression
 
 from src import config, metrics, plots, runs
-from src.data import load_features, load_split
+from src.data import augmentation_description, load_features, load_train_features
 from src.report import write_results_md
 
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 LOG_COLUMNS = ["epoch", "lr", "train_loss", "holdout_loss", "holdout_accuracy",
                "holdout_average_precision", "is_best"]
 SKLEARN_C_GRID = [0.1, 1.0, 10.0, 100.0, 1000.0]   # regularisation strengths to try
-
-
-def load_train_data(variant):
-    """SD v1.4 train features, divided into train and holdout by results/split_sdv14.csv."""
-    X, info = load_features(variant, config.TRAIN_GENERATOR, "train")
-    split = load_split()
-    subset = info.merge(split[["path", "subset"]], on="path", how="left").subset
-    if subset.isna().any():
-        raise SystemExit("Some training images are missing from results/split_sdv14.csv")
-    y = info.label.to_numpy()
-    is_train, is_holdout = (subset == "train").to_numpy(), (subset == "holdout").to_numpy()
-    return X[is_train], y[is_train], X[is_holdout], y[is_holdout]
 
 
 def holdout_metrics(model, X, y):
@@ -230,10 +218,11 @@ def evaluate(run_dir, cfg):
     (run_dir / "metrics.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
 
     # ---- figures ----
+    aug = " + augmentation" if "train_augmentation" in cfg else ""
     plots.accuracy_bar_chart(
-        probe, f"Test accuracy per generator: linear probe on CLIP ViT-L/14, {variant} features",
+        probe, f"Test accuracy per generator: linear probe on CLIP ViT-L/14, {variant} features{aug}",
         run_dir / "figures" / "accuracy_per_generator.png")
-    plots.loss_curve(log, int(ckpt["epoch"]), f"Linear probe training, {variant} features",
+    plots.loss_curve(log, int(ckpt["epoch"]), f"Linear probe training, {variant} features{aug}",
                      run_dir / "figures" / "loss_curve.png")
     return table
 
@@ -260,17 +249,22 @@ def main():
     parser.add_argument("--weight-decay", type=float, default=0.0)
     parser.add_argument("--patience", type=int, default=10,
                         help="stop after this many epochs without a better holdout accuracy")
+    parser.add_argument("--aug", action="store_true",
+                        help="Model 'B + aug': also train on the augmented copy of the training "
+                             "images (jpeg protocol only; first run extract_clip.py --variants jpeg_aug)")
     parser.add_argument("--resume", action="store_true", help="continue a stopped run from last.pt")
     parser.add_argument("--force", action="store_true", help="start a new run even if one exists")
     args = parser.parse_args()
+    if args.aug:
+        args.variants = [config.MAIN_VARIANT]    # the augmented copy exists for the main protocol only
 
     for variant in args.variants:
-        print(f"\n===== linear probe, {variant} features =====")
-        data = load_train_data(variant)
+        print(f"\n===== linear probe, {variant} features{' + augmentation' if args.aug else ''} =====")
+        data = load_train_features(variant, augmented=args.aug)
 
         # Every setting of the experiment. Its hash decides whether an old run is reused.
         cfg = {
-            "model": "linearprobe",
+            "model": "linearprobe-aug" if args.aug else "linearprobe",
             "variant": variant,
             "backbone": f"{config.CLIP_MODEL} / {config.CLIP_PRETRAINED} (frozen)",
             "features": "L2-normalised image embedding",
@@ -292,6 +286,8 @@ def main():
                 "n_holdout": int(len(data[2])),
             },
         }
+        if args.aug:   # only added for "+ aug" runs, so the settings of Model B itself do not change
+            cfg["train_augmentation"] = augmentation_description()
 
         run_dir = None if args.force else runs.find_run(runs.config_hash(cfg))
         if run_dir is None:
