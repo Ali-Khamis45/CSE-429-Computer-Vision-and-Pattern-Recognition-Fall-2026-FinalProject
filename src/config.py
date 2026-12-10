@@ -53,6 +53,10 @@ MODEL_LABELS = {
 # A model that is not listed here is represented by its newest run.
 FROZEN_RUNS = {
     "linearprobe": "20261210-2114_linearprobe_jpeg",   # Model B, frozen on 2026-12-10
+    # Model D: picked from 18 settings by a rule that uses only the holdout
+    # (see EXPERIMENTS_LOG): fewest kept dimensions among the runs whose holdout
+    # accuracy is within 0.5 points of the best.
+    "causalmask": "20261210-2140_causalmask_jpeg-2",
 }
 
 # ---- feature extraction --------------------------------------------------

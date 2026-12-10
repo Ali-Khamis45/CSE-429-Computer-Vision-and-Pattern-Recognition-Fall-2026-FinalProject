@@ -1,0 +1,29 @@
+model: causalmask
+variant: jpeg
+backbone: ViT-L-14 / openai (frozen)
+features: L2-normalised image embedding
+mask: one learnable mask for all images, Gumbel-sigmoid
+classifier: linear layer on the causal part
+sparsity_weight: 0.0
+hsic_weight: 100.0
+hsic_kernel: gaussian, median heuristic, per batch
+temperature: 0.5
+mask_init_logit: 3.0
+optimizer: adam
+lr: 0.01
+scheduler: cosine
+epochs: 100
+patience: 10
+batch_size: 256
+seed: 42
+selection_metric: holdout accuracy
+train_data:
+  generator: sdv14
+  split_file: results/split_sdv14.csv
+  split_sha1: c979eb3e52
+  n_train: 36000
+  n_holdout: 4000
+run_name: 20261210-2139_causalmask_jpeg-2
+config_hash: ca2ed7c764
+git_commit: d4b93a6
+created: '2026-12-10T21:39:54'

@@ -51,3 +51,22 @@ Run: `20261210-2124_linearprobe_jpeg_res` (lr 1e-2). Compared with `20261210-211
 - **Not copied:** their BigGAN column (it is the ForenSynths BigGAN test set, not GenImage BigGAN) and their average (it covers 15 test sets).
 - **Key numbers (mean of the 7 shared generators):** accuracy 71.0% published vs 80.9% ours (`jpeg`); AP 87.0% published vs 90.2% ours.
 - **What we learned:** the pattern agrees: SD v1.4 and SD v1.5 are easiest, ADM and VQDM are near random guess in both (published 53.4% and 55.1%, ours 59.6% and 56.5%). Our accuracy is higher on all 7 generators (SD v1.4: 83.5% published, 97.2% ours). Our AP is higher on 5 of 7; on GLIDE and VQDM it is 1 to 2 points lower. The setups differ (training set size, preprocessing, test subset) and the paper's experimental-setting section does not say how its UnivFD baseline was run, so we cannot say which difference causes the gap. Treat the published row as a rough reference, not a target.
+
+## 2026-12-10: Model B frozen
+
+- **What:** Model B (linear probe on frozen CLIP, UnivFD-style) is run `20261210-2114_linearprobe_jpeg`: `jpeg` protocol, lr 1e-2. It is pinned in `src/config.py` (`FROZEN_RUNS`), so later runs cannot replace it in the main table.
+- **Key numbers:** mean accuracy 77.9%, mean AP 88.4% over 8 generators.
+
+## 2026-12-10: Model D, CausalCLIP-style mask on the cached `jpeg` features
+
+Main-table run: `20261210-2140_causalmask_jpeg-2` (sparsity weight 0.1, HSIC weight 0). 18 settings tried, each about 30 seconds; all are listed in `RESULTS.md`.
+
+- **What we ran:** one learnable mask over the 768 CLIP dimensions (Gumbel-sigmoid noise in training), a linear classifier on the kept ("causal") part only, and two extra loss terms: mask sparsity and HSIC independence between the kept and the dropped part (Gaussian kernels, median heuristic).
+- **Simplified compared with the paper:** one mask for all images instead of a mask predicted per image; no adversarial classifier on the dropped part; no counterfactual consistency loss. The paper gives no loss weights, so we tried sparsity weights 0 to 1 and HSIC weights 0 to 1000.
+- **How the main-table run was chosen (no test results used):** among the runs whose holdout accuracy is within 0.5 points of the best (97.75%), the one that keeps the fewest dimensions. That is sparsity 0.1 without HSIC: 381 of 768 dimensions kept, holdout 97.7%.
+- **Key numbers:** Model D mean accuracy 77.5%, mean AP 87.4%. Model B: 77.9% and 88.4%. No setting of the 18 is better than Model B on the test generators.
+- **What we learned:**
+  - Half of the CLIP dimensions can be dropped with almost no loss, in training or on the unseen generators. But dropping them does not help on the unseen generators either.
+  - The two regularisers pull in opposite directions. The HSIC term is smallest when everything is on one side, so whenever it wins, the mask keeps all 768 dimensions and the model is the linear probe again. When sparsity wins, dimensions are dropped and accuracy falls on the holdout and on the test generators together (for example 124 dimensions: holdout 94.9%, mean accuracy 74.7%).
+  - So in this simple form the mask does not separate "generator-specific" from "general" features. The holdout is SD v1.4 only, so nothing in training tells the mask which dimensions fail on other generators.
+- **Not tried yet:** the parts of the paper we left out (per-image mask network, adversary, consistency loss). The published CausalCLIP numbers (mean of 7 generators: 91.0% accuracy) are far above ours, so the gap is in those parts or in details the paper does not give.

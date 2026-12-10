@@ -1,0 +1,71 @@
+{
+  "run_name": "20261210-2138_causalmask_jpeg",
+  "model": "causalmask",
+  "variant": "jpeg",
+  "best_epoch": 25,
+  "epochs_trained": 35,
+  "holdout": {
+    "loss": 0.0759981,
+    "accuracy": 0.977,
+    "average_precision": 0.996058
+  },
+  "per_generator": {
+    "midjourney": {
+      "accuracy": 0.861,
+      "average_precision": 0.9579,
+      "n_images": 2000
+    },
+    "sdv14": {
+      "accuracy": 0.972,
+      "average_precision": 0.9945,
+      "n_images": 2000
+    },
+    "sdv15": {
+      "accuracy": 0.967,
+      "average_precision": 0.9944,
+      "n_images": 2000
+    },
+    "adm": {
+      "accuracy": 0.59,
+      "average_precision": 0.745,
+      "n_images": 2000
+    },
+    "glide": {
+      "accuracy": 0.7945,
+      "average_precision": 0.9208,
+      "n_images": 2000
+    },
+    "wukong": {
+      "accuracy": 0.9015,
+      "average_precision": 0.9714,
+      "n_images": 2000
+    },
+    "vqdm": {
+      "accuracy": 0.558,
+      "average_precision": 0.7069,
+      "n_images": 2000
+    },
+    "biggan": {
+      "accuracy": 0.5535,
+      "average_precision": 0.7261,
+      "n_images": 2000
+    }
+  },
+  "mean": {
+    "accuracy": 0.7747,
+    "average_precision": 0.8771
+  },
+  "mean_unseen": {
+    "accuracy": 0.7465,
+    "average_precision": 0.8604
+  },
+  "random_baseline": {
+    "accuracy": 0.5,
+    "average_precision": 0.5
+  },
+  "mask": {
+    "kept_dims": 768,
+    "total_dims": 768,
+    "mean_value": 1.0
+  }
+}

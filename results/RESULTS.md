@@ -8,46 +8,66 @@ All models are trained on Stable Diffusion v1.4 only and tested on the val image
 
 ## Main table: cross-generator accuracy (%), `jpeg` protocol
 
-| Model | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| linearprobe | 85.5 | 97.2 | 97.0 | 59.6 | 79.9 | 90.8 | 56.5 | 56.5 | 77.9 |
-| random guess | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 |
+| Model | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean | mean w/o biggan |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A: ResNet-50, fine-tuned (not run yet) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| B: linear probe on frozen CLIP (UnivFD-style) | 85.5 | 97.2 | 97.0 | 59.6 | 79.9 | 90.8 | 56.5 | 56.5 | 77.9 | 80.9 |
+| C: CLIP ViT-L/14 + LoRA (not run yet) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| D: CausalCLIP-style mask on frozen CLIP | 85.9 | 96.8 | 96.5 | 60.4 | 79.8 | 90.0 | 56.5 | 53.9 | 77.5 | 80.8 |
+| UnivFD (published) | 71.6 | 83.5 | 84.8 | 53.4 | 75.3 | 73.5 | 55.1 | n/a | n/a | 71.0 |
+| CausalCLIP (published) | 80.7 | 99.8 | 99.6 | 78.0 | 89.2 | 99.1 | 90.7 | n/a | n/a | 91.0 |
+| random guess | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 |
 
 ## Main table: cross-generator average precision (%), `jpeg` protocol
 
-| Model | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| linearprobe | 95.7 | 99.5 | 99.5 | 75.0 | 92.5 | 97.2 | 72.5 | 75.1 | 88.4 |
-| random guess | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 |
+| Model | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean | mean w/o biggan |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A: ResNet-50, fine-tuned (not run yet) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| B: linear probe on frozen CLIP (UnivFD-style) | 95.7 | 99.5 | 99.5 | 75.0 | 92.5 | 97.2 | 72.5 | 75.1 | 88.4 | 90.2 |
+| C: CLIP ViT-L/14 + LoRA (not run yet) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| D: CausalCLIP-style mask on frozen CLIP | 95.7 | 99.3 | 99.3 | 75.4 | 91.9 | 96.8 | 71.2 | 69.8 | 87.4 | 90.0 |
+| UnivFD (published) | 91.1 | 96.0 | 96.3 | 66.3 | 93.7 | 91.0 | 74.5 | n/a | n/a | 87.0 |
+| CausalCLIP (published) | 98.2 | 100.0 | 100.0 | 95.4 | 99.5 | 100.0 | 98.8 | n/a | n/a | 98.8 |
+| random guess | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 |
 
-## Sanity check against published numbers
+Notes on the main tables:
 
-Published rows are copied by hand into `results/published_baselines.csv`. Only generators that the paper reports are shown, and the mean is computed by us over these columns for every row. The setups differ (see the notes), so expect similar numbers, not equal ones.
+- `mean` is over all 8 generators. `mean w/o biggan` is over the 7 generators that the published rows also report; it is computed by us for every row.
+- `n/a`: the paper has no number for this cell, or the model has not been run yet.
+- B is run `20261210-2114_linearprobe_jpeg` (frozen).
+- D is run `20261210-2140_causalmask_jpeg-2` (frozen).
+- Published rows are copied by hand into `results/published_baselines.csv`. Their setups differ from ours, so they are a rough reference, not a like-for-like comparison:
+  - **UnivFD, accuracy**: CausalCLIP, arXiv:2512.13285v3, Table 2 (ACC), row Univfd, trained on GenImage SD v1.4. Their setup differs from ours: training on 32k SD v1.4 generated images paired with real images (ours: 18,000 + 18,000); the paper says inputs are center-cropped to 224 x 224 and its experimental setting does not mention a JPEG step. Their BigGAN column is the ForenSynths BigGAN test set and not GenImage BigGAN, so it is left empty. Their Avg (65.37) covers 15 test sets including GANs, so it is not copied.
+  - **UnivFD, average_precision**: CausalCLIP, arXiv:2512.13285v3, Table 1 (AP), row Univfd, trained on GenImage SD v1.4. Same setup differences as the accuracy row. Their Avg (75.31) covers 15 test sets including GANs, so it is not copied.
+  - **CausalCLIP, accuracy**: CausalCLIP, arXiv:2512.13285v3, Table 2 (ACC), row Ours, trained on GenImage SD v1.4. The full method of the paper (per-image mask network, adversarial masking, counterfactual consistency). Same setup differences as the UnivFD row. Their Avg (90.45) covers 15 test sets including GANs, so it is not copied.
+  - **CausalCLIP, average_precision**: CausalCLIP, arXiv:2512.13285v3, Table 1 (AP), row Ours, trained on GenImage SD v1.4. Same notes as the CausalCLIP accuracy row. Their Avg (96.92) covers 15 test sets including GANs, so it is not copied.
 
-Accuracy (%):
+## Model D: settings tried
 
-| Model | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | mean of these 7 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| UnivFD (published) | 71.6 | 83.5 | 84.8 | 53.4 | 75.3 | 73.5 | 55.1 | 71.0 |
-| linearprobe (orig), ours | 85.5 | 96.9 | 96.9 | 63.4 | 86.4 | 89.8 | 67.7 | 83.8 |
-| linearprobe (jpeg), ours | 85.5 | 97.2 | 97.0 | 59.6 | 79.9 | 90.8 | 56.5 | 80.9 |
-| linearprobe (jpeg_res), ours | 82.8 | 95.5 | 95.0 | 67.8 | 76.0 | 86.4 | 60.9 | 80.6 |
+Kept dimensions = mask value above 0.5. Holdout = 4,000 SD v1.4 images (used to choose); the mean columns are the test results over 8 generators (not used to choose).
 
-Average precision (%):
+| Run | Sparsity weight | HSIC weight | Kept dimensions | Holdout accuracy (%) | Mean accuracy (%) | Mean AP (%) |
+|---|---:|---:|---:|---:|---:|---:|
+| `20261210-2138_causalmask_jpeg` | 0.01 | 1.0 | 768 / 768 | 97.7 | 77.5 | 87.7 |
+| `20261210-2139_causalmask_jpeg` | 0.0 | 0.0 | 768 / 768 | 97.8 | 77.8 | 88.3 |
+| `20261210-2139_causalmask_jpeg-2` | 0.0 | 100.0 | 768 / 768 | 97.7 | 77.5 | 87.7 |
+| `20261210-2140_causalmask_jpeg` | 0.0 | 1000.0 | 768 / 768 | 97.7 | 77.5 | 87.7 |
+| `20261210-2140_causalmask_jpeg-2` **(main table)** | 0.1 | 0.0 | 381 / 768 | 97.7 | 77.5 | 87.4 |
+| `20261210-2141_causalmask_jpeg` | 0.1 | 100.0 | 768 / 768 | 97.7 | 77.5 | 87.7 |
+| `20261210-2142_causalmask_jpeg` | 0.1 | 1000.0 | 768 / 768 | 97.7 | 77.5 | 87.7 |
+| `20261210-2142_causalmask_jpeg-2` | 1.0 | 0.0 | 124 / 768 | 94.9 | 74.7 | 81.7 |
+| `20261210-2143_causalmask_jpeg` | 1.0 | 100.0 | 331 / 768 | 96.2 | 76.2 | 83.9 |
+| `20261210-2143_causalmask_jpeg-2` | 1.0 | 1000.0 | 768 / 768 | 97.7 | 77.5 | 87.7 |
+| `20261210-2145_causalmask_jpeg` | 0.3 | 0.0 | 244 / 768 | 96.6 | 76.5 | 84.5 |
+| `20261210-2145_causalmask_jpeg-2` | 0.3 | 10.0 | 210 / 768 | 96.7 | 76.7 | 85.3 |
+| `20261210-2146_causalmask_jpeg` | 0.3 | 30.0 | 768 / 768 | 97.7 | 77.5 | 87.7 |
+| `20261210-2146_causalmask_jpeg-2` | 0.3 | 100.0 | 768 / 768 | 97.7 | 77.5 | 87.7 |
+| `20261210-2147_causalmask_jpeg` | 0.5 | 0.0 | 130 / 768 | 95.7 | 75.8 | 82.8 |
+| `20261210-2147_causalmask_jpeg-2` | 0.5 | 10.0 | 127 / 768 | 95.8 | 75.7 | 83.4 |
+| `20261210-2148_causalmask_jpeg` | 0.5 | 30.0 | 255 / 768 | 96.0 | 76.1 | 83.3 |
+| `20261210-2148_causalmask_jpeg-2` | 0.5 | 100.0 | 768 / 768 | 97.7 | 77.5 | 87.7 |
 
-| Model | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | mean of these 7 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| UnivFD (published) | 91.1 | 96.0 | 96.3 | 66.3 | 93.7 | 91.0 | 74.5 | 87.0 |
-| linearprobe (orig), ours | 95.9 | 99.7 | 99.4 | 80.0 | 95.5 | 97.2 | 85.0 | 93.2 |
-| linearprobe (jpeg), ours | 95.7 | 99.5 | 99.5 | 75.0 | 92.5 | 97.2 | 72.5 | 90.2 |
-| linearprobe (jpeg_res), ours | 93.1 | 99.0 | 98.8 | 81.6 | 88.0 | 95.0 | 75.9 | 90.2 |
-
-Sources and differences:
-
-- **UnivFD, accuracy**: CausalCLIP, arXiv:2512.13285v3, Table 2 (ACC), row Univfd, trained on GenImage SD v1.4. Their setup differs from ours: training on 32k SD v1.4 generated images paired with real images (ours: 18,000 + 18,000); the paper says inputs are center-cropped to 224 x 224 and its experimental setting does not mention a JPEG step. Their BigGAN column is the ForenSynths BigGAN test set and not GenImage BigGAN, so it is left empty. Their Avg (65.37) covers 15 test sets including GANs, so it is not copied.
-- **UnivFD, average_precision**: CausalCLIP, arXiv:2512.13285v3, Table 1 (AP), row Univfd, trained on GenImage SD v1.4. Same setup differences as the accuracy row. Their Avg (75.31) covers 15 test sets including GANs, so it is not copied.
-
-## Shortcut comparison: the same model on each preprocessing variant
+## Shortcut comparison: Model B on each preprocessing variant
 
 - `orig`: standard CLIP preprocess only; kept as the shortcut comparison
 - `jpeg`: every image, real and fake, is re-encoded to JPEG quality 95 first
@@ -71,9 +91,9 @@ Average precision (%):
 | linearprobe (jpeg_res) | 93.1 | 99.0 | 98.8 | 81.6 | 88.0 | 95.0 | 75.9 | 70.5 | 87.8 |
 | random guess | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 | 50.0 |
 
-## Cross-check: scikit-learn logistic regression on the same features
+## Cross-check of Model B: scikit-learn logistic regression on the same features
 
-Accuracy (%). These rows should be close to the linear probe rows above.
+Accuracy (%). These rows should be close to the Model B rows above.
 
 | Model | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -91,6 +111,24 @@ Accuracy (%). These rows should be close to the linear probe rows above.
 | `20261210-2114_linearprobe_jpeg` | linearprobe | jpeg | 77.9 | 88.4 | 2026-12-10 |
 | `20261210-2123_linearprobe_orig` | linearprobe | orig | 82.3 | 92.8 | 2026-12-10 |
 | `20261210-2124_linearprobe_jpeg_res` | linearprobe | jpeg_res | 77.5 | 87.8 | 2026-12-10 |
+| `20261210-2138_causalmask_jpeg` | causalmask | jpeg | 77.5 | 87.7 | 2026-12-10 |
+| `20261210-2139_causalmask_jpeg` | causalmask | jpeg | 77.8 | 88.3 | 2026-12-10 |
+| `20261210-2139_causalmask_jpeg-2` | causalmask | jpeg | 77.5 | 87.7 | 2026-12-10 |
+| `20261210-2140_causalmask_jpeg` | causalmask | jpeg | 77.5 | 87.7 | 2026-12-10 |
+| `20261210-2140_causalmask_jpeg-2` | causalmask | jpeg | 77.5 | 87.4 | 2026-12-10 |
+| `20261210-2141_causalmask_jpeg` | causalmask | jpeg | 77.5 | 87.7 | 2026-12-10 |
+| `20261210-2142_causalmask_jpeg` | causalmask | jpeg | 77.5 | 87.7 | 2026-12-10 |
+| `20261210-2142_causalmask_jpeg-2` | causalmask | jpeg | 74.7 | 81.7 | 2026-12-10 |
+| `20261210-2143_causalmask_jpeg` | causalmask | jpeg | 76.2 | 83.9 | 2026-12-10 |
+| `20261210-2143_causalmask_jpeg-2` | causalmask | jpeg | 77.5 | 87.7 | 2026-12-10 |
+| `20261210-2145_causalmask_jpeg` | causalmask | jpeg | 76.5 | 84.5 | 2026-12-10 |
+| `20261210-2145_causalmask_jpeg-2` | causalmask | jpeg | 76.7 | 85.3 | 2026-12-10 |
+| `20261210-2146_causalmask_jpeg` | causalmask | jpeg | 77.5 | 87.7 | 2026-12-10 |
+| `20261210-2146_causalmask_jpeg-2` | causalmask | jpeg | 77.5 | 87.7 | 2026-12-10 |
+| `20261210-2147_causalmask_jpeg` | causalmask | jpeg | 75.8 | 82.8 | 2026-12-10 |
+| `20261210-2147_causalmask_jpeg-2` | causalmask | jpeg | 75.7 | 83.4 | 2026-12-10 |
+| `20261210-2148_causalmask_jpeg` | causalmask | jpeg | 76.1 | 83.3 | 2026-12-10 |
+| `20261210-2148_causalmask_jpeg-2` | causalmask | jpeg | 77.5 | 87.7 | 2026-12-10 |
 
 ## What changed between runs
 
@@ -99,3 +137,21 @@ Accuracy (%). These rows should be close to the linear probe rows above.
 - `20261210-2114_linearprobe_jpeg`: lr: 0.001 -> 0.01
 - `20261210-2123_linearprobe_orig`: variant: jpeg -> orig
 - `20261210-2124_linearprobe_jpeg_res`: variant: orig -> jpeg_res
+- `20261210-2138_causalmask_jpeg`: classifier: (not set) -> linear layer on the causal part; hsic_kernel: (not set) -> gaussian, median heuristic, per batch; hsic_weight: (not set) -> 1.0; mask: (not set) -> one learnable mask for all images, Gumbel-sigmoid; mask_init_logit: (not set) -> 3.0; model: linearprobe -> causalmask; sklearn_C_grid: [0.1, 1.0, 10.0, 100.0, 1000.0] -> (not set); sparsity_weight: (not set) -> 0.01; temperature: (not set) -> 0.5; variant: jpeg_res -> jpeg; weight_decay: 0.0 -> (not set)
+- `20261210-2139_causalmask_jpeg`: hsic_weight: 1.0 -> 0.0; sparsity_weight: 0.01 -> 0.0
+- `20261210-2139_causalmask_jpeg-2`: hsic_weight: 0.0 -> 100.0
+- `20261210-2140_causalmask_jpeg`: hsic_weight: 100.0 -> 1000.0
+- `20261210-2140_causalmask_jpeg-2`: hsic_weight: 1000.0 -> 0.0; sparsity_weight: 0.0 -> 0.1
+- `20261210-2141_causalmask_jpeg`: hsic_weight: 0.0 -> 100.0
+- `20261210-2142_causalmask_jpeg`: hsic_weight: 100.0 -> 1000.0
+- `20261210-2142_causalmask_jpeg-2`: hsic_weight: 1000.0 -> 0.0; sparsity_weight: 0.1 -> 1.0
+- `20261210-2143_causalmask_jpeg`: hsic_weight: 0.0 -> 100.0
+- `20261210-2143_causalmask_jpeg-2`: hsic_weight: 100.0 -> 1000.0
+- `20261210-2145_causalmask_jpeg`: hsic_weight: 1000.0 -> 0.0; sparsity_weight: 1.0 -> 0.3
+- `20261210-2145_causalmask_jpeg-2`: hsic_weight: 0.0 -> 10.0
+- `20261210-2146_causalmask_jpeg`: hsic_weight: 10.0 -> 30.0
+- `20261210-2146_causalmask_jpeg-2`: hsic_weight: 30.0 -> 100.0
+- `20261210-2147_causalmask_jpeg`: hsic_weight: 100.0 -> 0.0; sparsity_weight: 0.3 -> 0.5
+- `20261210-2147_causalmask_jpeg-2`: hsic_weight: 0.0 -> 10.0
+- `20261210-2148_causalmask_jpeg`: hsic_weight: 10.0 -> 30.0
+- `20261210-2148_causalmask_jpeg-2`: hsic_weight: 30.0 -> 100.0
