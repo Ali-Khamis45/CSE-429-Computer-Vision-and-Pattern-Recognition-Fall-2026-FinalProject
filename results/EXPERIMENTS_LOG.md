@@ -20,3 +20,34 @@ Runs: `20261210-2053_linearprobe_orig`, `20261210-2054_linearprobe_jpeg` (lr 1e-
 - **Where the JPEG step changes the result:** BigGAN 75.7% -> 53.0%, VQDM 64.5% -> 53.3%, ADM 66.3% -> 60.7%, GLIDE 84.4% -> 79.8%. Midjourney, SD v1.4, SD v1.5 and Wukong move by less than 1 point.
 - **What we learned:** the four generators that lose accuracy are the low-resolution ones (BigGAN 128 px, ADM / GLIDE / VQDM 256 px); the four that do not are 512 px or larger. With the JPEG step, BigGAN and VQDM are close to random guess. This fits the file-format shortcut, but it does not prove it: re-encoding could also remove real traces of the generator. We report the `jpeg` row as the cautious number.
 - **Cross-check:** scikit-learn logistic regression on the same features gives a mean accuracy of 82.5% (orig) and 78.0% (jpeg), within 1.2 points of the probe. It is better on the holdout (97.6% vs 96.2% for orig), so the PyTorch probe is slightly under-trained; its loss was still falling when the learning rate decayed. Next: try a higher learning rate.
+
+## 2026-12-10: Decision: `jpeg` is the main protocol
+
+- **What:** from now on every model (ResNet-50, LoRA, CausalCLIP mask) trains and tests on the `jpeg` variant. `orig` is kept only as the shortcut comparison. `RESULTS.md` leads with the `jpeg` tables.
+- **Why:** on `orig` features the probe scores much higher on the low-resolution generators than on `jpeg` features, and we cannot rule out that it reads the PNG-vs-JPEG file format. `jpeg` is the number we can defend.
+
+## 2026-12-10: Linear probe with a higher learning rate (1e-2)
+
+Runs: `20261210-2114_linearprobe_jpeg`, `20261210-2123_linearprobe_orig`.
+
+- **What we ran:** the same linear probe with lr 1e-2 instead of 1e-3, first on `jpeg`, then on `orig` so every variant uses the same settings.
+- **Why:** at lr 1e-3 the probe was behind the scikit-learn cross-check on the holdout (96.5% vs 97.9% on `jpeg`).
+- **Key numbers (`jpeg`):** holdout accuracy 97.8% (scikit-learn 97.9%); mean accuracy over 8 generators 77.9% (scikit-learn 78.0%); mean AP 88.4% (scikit-learn 88.4%). At lr 1e-3 the mean accuracy was 76.8%.
+- **What we learned:** the gap was under-training, not a bug. lr 1e-2 is now the default. The picture did not change: SD v1.4, SD v1.5, Wukong and Midjourney are high; ADM, VQDM and BigGAN are within 10 points of random guess.
+
+## 2026-12-10: Third variant `jpeg_res` (same resolution for every image, then JPEG)
+
+Run: `20261210-2124_linearprobe_jpeg_res` (lr 1e-2). Compared with `20261210-2114_linearprobe_jpeg`.
+
+- **What we ran:** every image is resized so its shorter side is 256 px, center-cropped to 256 x 256, re-encoded to JPEG quality 95, then the CLIP preprocess. Features extracted for all 56,000 images, then the linear probe.
+- **Why:** the generators that dropped under `jpeg` are the low-resolution ones (BigGAN 128 px; ADM, GLIDE, VQDM 256 px). This tests whether image resolution explains the drop.
+- **Key numbers (accuracy, `jpeg` -> `jpeg_res`):** BigGAN 56.5% -> 55.9%, VQDM 56.5% -> 60.9%, ADM 59.6% -> 67.8%, GLIDE 79.9% -> 76.0%. The 512 px and larger generators lose 1.7 to 4.5 points (SD v1.4 97.2% -> 95.5%, SD v1.5 97.0% -> 95.0%, Wukong 90.8% -> 86.4%, Midjourney 85.5% -> 82.8%). Mean 77.9% -> 77.5%.
+- **What we learned:** making the resolution equal does not bring the low-resolution generators back. BigGAN stays near random guess, VQDM gains 4 points, ADM gains 8, GLIDE loses 4, and the mean does not move. So resolution is not the main reason for the low numbers on these generators; the probe trained on SD v1.4 mostly does not transfer to them. The smaller input costs a few points on the high-resolution generators.
+- **Limits:** with 2,000 test images per generator, differences of about 2 points are within noise. In `jpeg_res` the training images change as well as the test images, so a change for one generator can come from either. This experiment still does not tell us whether the `orig` -> `jpeg` drop is the file-format shortcut or real generator traces removed by JPEG.
+
+## 2026-12-10: Sanity check against published UnivFD numbers
+
+- **What:** copied the UnivFD row trained on GenImage SD v1.4 from the CausalCLIP paper (arXiv:2512.13285v3, Table 1 for AP and Table 2 for accuracy) into `results/published_baselines.csv`. `RESULTS.md` shows it next to our rows on the 7 generators both report.
+- **Not copied:** their BigGAN column (it is the ForenSynths BigGAN test set, not GenImage BigGAN) and their average (it covers 15 test sets).
+- **Key numbers (mean of the 7 shared generators):** accuracy 71.0% published vs 80.9% ours (`jpeg`); AP 87.0% published vs 90.2% ours.
+- **What we learned:** the pattern agrees: SD v1.4 and SD v1.5 are easiest, ADM and VQDM are near random guess in both (published 53.4% and 55.1%, ours 59.6% and 56.5%). Our numbers are higher everywhere, most on accuracy (SD v1.4: 83.5% published, 97.2% ours). The setups differ (training set size, preprocessing, test subset) and the paper gives few details of its UnivFD baseline, so we cannot say which difference causes the gap. Treat the published row as a rough reference, not a target.
