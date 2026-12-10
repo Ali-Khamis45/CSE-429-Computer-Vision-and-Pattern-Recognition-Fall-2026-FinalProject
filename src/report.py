@@ -15,6 +15,7 @@ VARIANT_NOTES = {
     "orig": "standard CLIP preprocess only; kept as the shortcut comparison",
     "jpeg": "every image, real and fake, is re-encoded to JPEG quality 95 first",
     "jpeg_res": "shorter side resized to 256 px, center crop 256 x 256, then JPEG quality 95",
+    "res_only": "shorter side resized to 256 px, center crop 256 x 256, no JPEG step",
 }
 METRIC_TITLES = {"accuracy": "accuracy (%)", "average_precision": "average precision (%)"}
 

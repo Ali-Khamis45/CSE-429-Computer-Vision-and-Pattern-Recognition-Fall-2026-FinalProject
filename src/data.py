@@ -45,13 +45,22 @@ def resize_center_crop(img, size):
     return img.crop((left, top, left + size, top + size))
 
 
+def apply_variant(img, variant):
+    """The extra step of a preprocessing variant (see src/config.py), before any model preprocess."""
+    if variant in ("jpeg_res", "res_only"):
+        img = resize_center_crop(img, config.RES_SIZE)
+    if variant in ("jpeg", "jpeg_res"):
+        img = reencode_jpeg(img)
+    return img
+
+
 class ImageDataset(Dataset):
     """Returns the preprocessed image tensor for each path, in the given order."""
 
     def __init__(self, paths, preprocess, variant):
         self.paths = list(paths)        # paths relative to the project root
         self.preprocess = preprocess    # the CLIP preprocess (resize, crop, normalise)
-        self.variant = variant          # "orig", "jpeg" or "jpeg_res" (see src/config.py)
+        self.variant = variant          # one of config.VARIANTS
 
     def __len__(self):
         return len(self.paths)
@@ -62,11 +71,7 @@ class ImageDataset(Dataset):
             img = Image.open(path).convert("RGB")
         except Exception as e:
             raise RuntimeError(f"Cannot read image: {path}") from e
-        if self.variant == "jpeg_res":
-            img = resize_center_crop(img, config.RES_SIZE)
-        if self.variant in ("jpeg", "jpeg_res"):
-            img = reencode_jpeg(img)
-        return self.preprocess(img)
+        return self.preprocess(apply_variant(img, self.variant))
 
 
 def save_npy_atomic(path, array):

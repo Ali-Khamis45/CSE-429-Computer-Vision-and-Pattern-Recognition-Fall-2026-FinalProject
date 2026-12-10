@@ -45,6 +45,7 @@ Feature variants (each one ends with the standard CLIP preprocess):
 - `jpeg_res`: every image is resized so its shorter side is 256 px, center-cropped to
   256 x 256, then re-encoded to JPEG quality 95. Separates the file format from the image
   resolution (BigGAN is 128 px, ADM / GLIDE / VQDM are 256 px, the others 512 px or more).
+- `res_only`: the same resize and crop as `jpeg_res`, but without the JPEG step.
 
 Data split:
 - train: SD v1.4 train minus the holdout (18,000 real + 18,000 fake)

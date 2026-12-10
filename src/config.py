@@ -67,7 +67,8 @@ CLIP_PRETRAINED = "openai"
 #   jpeg      every image, real and fake, is re-encoded to JPEG quality 95 first.
 #   jpeg_res  every image is resized (shorter side 256 px), center-cropped to 256 x 256,
 #             then re-encoded to JPEG quality 95. Removes resolution differences too.
-VARIANTS = ["orig", "jpeg", "jpeg_res"]
+#   res_only  the same resize and crop as jpeg_res, but NO JPEG step.
+VARIANTS = ["orig", "jpeg", "jpeg_res", "res_only"]
 MAIN_VARIANT = "jpeg"         # the main protocol: every model trains and tests on this variant
 JPEG_QUALITY = 95
 RES_SIZE = 256
