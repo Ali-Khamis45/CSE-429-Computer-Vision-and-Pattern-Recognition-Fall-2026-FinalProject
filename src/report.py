@@ -10,9 +10,9 @@ COLUMNS = config.GENERATORS + ["mean"]
 PUBLISHED_CSV = config.RESULTS_DIR / "published_baselines.csv"   # typed in by hand, with sources
 
 VARIANT_NOTES = {
-    "orig": "standard CLIP preprocess (shortcut comparison only)",
-    "jpeg": "every image re-encoded to JPEG quality 95 (main protocol)",
-    "jpeg_res": "shorter side resized to 256 px, center crop 256, then JPEG quality 95",
+    "orig": "standard CLIP preprocess only; kept as the shortcut comparison",
+    "jpeg": "every image, real and fake, is re-encoded to JPEG quality 95 first",
+    "jpeg_res": "shorter side resized to 256 px, center crop 256 x 256, then JPEG quality 95",
 }
 
 
@@ -67,18 +67,41 @@ def cross_generator_table(finished, metric, variants, key=None, label=None, show
     return markdown_table(["Model"] + COLUMNS, rows)
 
 
-def published_section():
-    """Numbers copied by hand from papers (results/published_baselines.csv), with their source."""
+def published_section(finished):
+    """Published numbers next to ours, on the generators that both report.
+
+    The published numbers are typed by hand into results/published_baselines.csv,
+    with their source. An empty cell means the paper has no number for that generator.
+    """
     if not PUBLISHED_CSV.exists():
         return []
-    published = pd.read_csv(PUBLISHED_CSV).fillna("")
-    rows = [[f"{r['method']} ({r['metric']})"] + [r[c] for c in COLUMNS] for _, r in published.iterrows()]
-    out = ["## Published reference numbers", "",
-           "Copied by hand from the papers into `results/published_baselines.csv`. "
-           "They are NOT directly comparable with our rows: see the notes under the table.", "",
-           markdown_table(["Method"] + COLUMNS, rows), ""]
-    for _, r in published.drop_duplicates(subset=["method", "source"]).iterrows():
-        out.append(f"- **{r['method']}**: {r['source']}. {r['note']}")
+    published = pd.read_csv(PUBLISHED_CSV)
+    titles = {"accuracy": "Accuracy (%)", "average_precision": "Average precision (%)"}
+    out = ["## Sanity check against published numbers", "",
+           "Published rows are copied by hand into `results/published_baselines.csv`. "
+           "Only generators that the paper reports are shown, and the mean is computed by us "
+           "over these columns for every row. The setups differ (see the notes), so expect "
+           "similar numbers, not equal ones.", ""]
+    for metric, title in titles.items():
+        rows_pub = published[published.metric == metric]
+        if rows_pub.empty:
+            continue
+        shared = [g for g in config.GENERATORS if rows_pub[g].notna().all()]
+        rows = []
+        for _, r in rows_pub.iterrows():
+            values = [float(r[g]) for g in shared]
+            rows.append([f"{r['method']} (published)"] + [f"{v:.1f}" for v in values]
+                        + [f"{sum(values) / len(values):.1f}"])
+        for (model, variant), run in newest_per_model(finished, config.VARIANTS).items():
+            values = [100 * run["metrics"]["per_generator"][g][metric] for g in shared]
+            rows.append([f"{model} ({variant}), ours"] + [f"{v:.1f}" for v in values]
+                        + [f"{sum(values) / len(values):.1f}"])
+        out += [f"{title}:", "",
+                markdown_table(["Model"] + shared + [f"mean of these {len(shared)}"], rows), ""]
+    out.append("Sources and differences:")
+    out.append("")
+    for _, r in published.iterrows():
+        out.append(f"- **{r['method']}, {r['metric']}**: {r['source']}. {r['note']}")
     out.append("")
     return out
 
@@ -113,7 +136,7 @@ def write_results_md():
            "8 generators (1,000 real + 1,000 fake each). Accuracy uses a threshold of 0.5. "
            "`sdv14` is the training generator; the other 7 were never seen in training.",
            "",
-           f"**Main protocol: `{config.MAIN_VARIANT}`** ({VARIANT_NOTES[config.MAIN_VARIANT]}). "
+           f"**Main protocol: `{config.MAIN_VARIANT}`**: {VARIANT_NOTES[config.MAIN_VARIANT]}. "
            "Real GenImage images are JPEG files and fake ones are PNG, so without this step a "
            "detector can use the file format as a shortcut.",
            ""]
@@ -123,7 +146,7 @@ def write_results_md():
     out += [f"## Main table: cross-generator average precision (%), `{config.MAIN_VARIANT}` protocol", "",
             cross_generator_table(finished, "average_precision", main, show_variant=False), ""]
 
-    out += published_section()
+    out += published_section(finished)
 
     out += ["## Shortcut comparison: the same model on each preprocessing variant", ""]
     out += [f"- `{v}`: {VARIANT_NOTES[v]}" for v in config.VARIANTS]

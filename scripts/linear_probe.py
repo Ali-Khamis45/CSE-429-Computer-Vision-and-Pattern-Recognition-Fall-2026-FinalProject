@@ -253,7 +253,8 @@ def wide_rows(table, variant, run_name):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--variants", nargs="+", default=config.VARIANTS, choices=config.VARIANTS)
-    parser.add_argument("--lr", type=float, default=1e-3)
+    # 1e-2 matches the scikit-learn cross-check; 1e-3 left the probe under-trained (see EXPERIMENTS_LOG)
+    parser.add_argument("--lr", type=float, default=1e-2)
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--weight-decay", type=float, default=0.0)
