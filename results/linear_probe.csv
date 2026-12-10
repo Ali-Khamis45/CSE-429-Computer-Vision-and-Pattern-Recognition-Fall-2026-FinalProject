@@ -1,0 +1,11 @@
+variant,classifier,metric,midjourney,sdv14,sdv15,adm,glide,wukong,vqdm,biggan,mean
+orig,linear_probe,accuracy,86.35,95.55,95.7,66.35,84.4,88.05,64.45,75.7,82.07
+orig,linear_probe,average_precision,95.68,99.31,99.09,80.99,94.16,95.91,79.57,89.35,91.76
+orig,sklearn_logreg,accuracy,85.85,96.85,96.95,63.1,87.45,90.05,67.15,72.8,82.52
+orig,sklearn_logreg,average_precision,95.97,99.65,99.4,79.85,95.86,97.27,84.94,90.43,92.92
+jpeg,linear_probe,accuracy,86.95,96.2,95.6,60.65,79.8,88.95,53.35,53.0,76.81
+jpeg,linear_probe,average_precision,95.7,99.2,99.18,73.31,90.65,96.2,63.02,64.93,85.27
+jpeg,sklearn_logreg,accuracy,85.3,97.25,97.3,59.05,80.6,91.45,56.35,56.95,78.03
+jpeg,sklearn_logreg,average_precision,95.68,99.48,99.44,74.32,93.04,97.37,71.86,75.7,88.36
+-,random_guess,accuracy,50.0,50.0,50.0,50.0,50.0,50.0,50.0,50.0,50.0
+-,random_guess,average_precision,50.0,50.0,50.0,50.0,50.0,50.0,50.0,50.0,50.0
