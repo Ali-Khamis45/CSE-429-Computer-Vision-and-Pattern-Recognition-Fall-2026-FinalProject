@@ -47,7 +47,8 @@ MODEL_LABELS = {
     "resnet50": "A: ResNet-50, fine-tuned",
     "linearprobe": "B: linear probe on frozen CLIP (UnivFD-style)",
     "cliplora": "C: CLIP ViT-L/14 + LoRA",
-    "causalmask": "D: CausalCLIP-style mask on frozen CLIP",
+    "causalmask": "D v1: CausalCLIP-style mask (simplified)",
+    "causalclip": "D v2: CausalCLIP as in the paper (faithful)",
 }
 # Frozen results: the run that represents each model in the main table.
 # A model that is not listed here is represented by its newest run.
