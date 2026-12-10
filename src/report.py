@@ -7,13 +7,16 @@ from src import config, runs
 from src.metrics import RANDOM_GUESS
 
 COLUMNS = config.GENERATORS + ["mean"]
+NO_BIGGAN = [g for g in config.GENERATORS if g != "biggan"]
 PUBLISHED_CSV = config.RESULTS_DIR / "published_baselines.csv"   # typed in by hand, with sources
+MISSING = "n/a"
 
 VARIANT_NOTES = {
     "orig": "standard CLIP preprocess only; kept as the shortcut comparison",
     "jpeg": "every image, real and fake, is re-encoded to JPEG quality 95 first",
     "jpeg_res": "shorter side resized to 256 px, center crop 256 x 256, then JPEG quality 95",
 }
+METRIC_TITLES = {"accuracy": "accuracy (%)", "average_precision": "average precision (%)"}
 
 
 def load_finished_runs():
@@ -42,68 +45,106 @@ def markdown_table(header, rows, text_columns=1):
     return "\n".join(lines)
 
 
-def newest_per_model(finished, variants):
-    """{(model, variant): run}, keeping only the newest run of each, in the order of `variants`."""
+# ---- main table --------------------------------------------------------------
+
+def main_run(model, finished):
+    """The run that represents a model in the main table.
+
+    The frozen run if config.FROZEN_RUNS names one, otherwise the newest run of
+    the model on the main protocol. None if the model has not been run yet.
+    """
+    candidates = [r for r in finished if r["config"]["model"] == model
+                  and r["config"]["variant"] == config.MAIN_VARIANT]
+    frozen = config.FROZEN_RUNS.get(model)
+    if frozen:
+        candidates = [r for r in candidates if r["config"]["run_name"] == frozen]
+    return candidates[-1] if candidates else None
+
+
+def main_table(finished, published, metric):
+    """Rows = models A to D, published rows and random guess; columns = 8 generators + means."""
+    header = ["Model"] + COLUMNS + ["mean w/o biggan"]
+    rows = []
+    for model, label in config.MODEL_LABELS.items():
+        run = main_run(model, finished)
+        if run is None:
+            rows.append([f"{label} (not run yet)"] + [MISSING] * (len(header) - 1))
+            continue
+        values = {g: 100 * run["metrics"]["per_generator"][g][metric] for g in config.GENERATORS}
+        rows.append([label] + [f"{values[g]:.1f}" for g in config.GENERATORS]
+                    + [f"{sum(values.values()) / len(values):.1f}",
+                       f"{sum(values[g] for g in NO_BIGGAN) / len(NO_BIGGAN):.1f}"])
+    for _, r in published[published.metric == metric].iterrows():
+        cells = [f"{float(r[g]):.1f}" if pd.notna(r[g]) else MISSING for g in config.GENERATORS]
+        known = [float(r[g]) for g in NO_BIGGAN if pd.notna(r[g])]
+        mean7 = f"{sum(known) / len(known):.1f}" if len(known) == len(NO_BIGGAN) else MISSING
+        rows.append([f"{r['method']} (published)"] + cells + [MISSING, mean7])
+    rows.append(["random guess"] + [pct(RANDOM_GUESS)] * (len(header) - 1))
+    return markdown_table(header, rows)
+
+
+def main_table_notes(finished, published):
+    out = ["Notes on the main tables:", "",
+           "- `mean` is over all 8 generators. `mean w/o biggan` is over the 7 generators that the "
+           "published rows also report; it is computed by us for every row.",
+           f"- `{MISSING}`: the paper has no number for this cell, or the model has not been run yet."]
+    for model, label in config.MODEL_LABELS.items():
+        run = main_run(model, finished)
+        if run is not None:
+            frozen = " (frozen)" if model in config.FROZEN_RUNS else ""
+            out.append(f"- {label.split(':')[0]} is run `{run['config']['run_name']}`{frozen}.")
+    out += ["- Published rows are copied by hand into `results/published_baselines.csv`. Their "
+            "setups differ from ours, so they are a rough reference, not a like-for-like comparison:"]
+    for _, r in published.iterrows():
+        out.append(f"  - **{r['method']}, {r['metric']}**: {r['source']}. {r['note']}")
+    out.append("")
+    return out
+
+
+# ---- other tables ------------------------------------------------------------
+
+def newest_per_variant(finished, model):
+    """{variant: newest run of this model}, in the order of config.VARIANTS."""
     newest = {}
     for run in finished:                       # later runs replace earlier ones
-        cfg = run["config"]
-        if cfg["variant"] in variants:
-            newest[(cfg["model"], cfg["variant"])] = run
-    return dict(sorted(newest.items(), key=lambda item: variants.index(item[0][1])))
+        if run["config"]["model"] == model:
+            newest[run["config"]["variant"]] = run
+    return {v: newest[v] for v in config.VARIANTS if v in newest}
 
 
-def cross_generator_table(finished, metric, variants, key=None, label=None, show_variant=True):
-    """Rows = models (newest run of each model + variant), columns = generators + mean.
+def variant_table(finished, model, metric, key=None, label=None):
+    """Rows = the same model on each preprocessing variant.
 
     key=None reads the model's own numbers; key="sklearn_reference" reads the cross-check.
     """
     rows = []
-    for (model, variant), run in newest_per_model(finished, variants).items():
+    for variant, run in newest_per_variant(finished, model).items():
         table = run["metrics"] if key is None else run["metrics"][key]
         values = dict(table["per_generator"], mean=table["mean"])
-        name = (label or model) + (f" ({variant})" if show_variant else "")
-        rows.append([name] + [pct(values[c][metric]) for c in COLUMNS])
+        rows.append([f"{label or model} ({variant})"] + [pct(values[c][metric]) for c in COLUMNS])
     rows.append(["random guess"] + [pct(RANDOM_GUESS)] * len(COLUMNS))
     return markdown_table(["Model"] + COLUMNS, rows)
 
 
-def published_section(finished):
-    """Published numbers next to ours, on the generators that both report.
-
-    The published numbers are typed by hand into results/published_baselines.csv,
-    with their source. An empty cell means the paper has no number for that generator.
-    """
-    if not PUBLISHED_CSV.exists():
+def causal_mask_table(finished):
+    """Every setting tried for Model D, so the choice of the main-table row can be checked."""
+    tried = [r for r in finished if r["config"]["model"] == "causalmask"]
+    if not tried:
         return []
-    published = pd.read_csv(PUBLISHED_CSV)
-    titles = {"accuracy": "Accuracy (%)", "average_precision": "Average precision (%)"}
-    out = ["## Sanity check against published numbers", "",
-           "Published rows are copied by hand into `results/published_baselines.csv`. "
-           "Only generators that the paper reports are shown, and the mean is computed by us "
-           "over these columns for every row. The setups differ (see the notes), so expect "
-           "similar numbers, not equal ones.", ""]
-    for metric, title in titles.items():
-        rows_pub = published[published.metric == metric]
-        if rows_pub.empty:
-            continue
-        shared = [g for g in config.GENERATORS if rows_pub[g].notna().all()]
-        rows = []
-        for _, r in rows_pub.iterrows():
-            values = [float(r[g]) for g in shared]
-            rows.append([f"{r['method']} (published)"] + [f"{v:.1f}" for v in values]
-                        + [f"{sum(values) / len(values):.1f}"])
-        for (model, variant), run in newest_per_model(finished, config.VARIANTS).items():
-            values = [100 * run["metrics"]["per_generator"][g][metric] for g in shared]
-            rows.append([f"{model} ({variant}), ours"] + [f"{v:.1f}" for v in values]
-                        + [f"{sum(values) / len(values):.1f}"])
-        out += [f"{title}:", "",
-                markdown_table(["Model"] + shared + [f"mean of these {len(shared)}"], rows), ""]
-    out.append("Sources and differences:")
-    out.append("")
-    for _, r in published.iterrows():
-        out.append(f"- **{r['method']}, {r['metric']}**: {r['source']}. {r['note']}")
-    out.append("")
-    return out
+    chosen = main_run("causalmask", finished)
+    rows = []
+    for r in tried:
+        cfg, m = r["config"], r["metrics"]
+        mark = " **(main table)**" if chosen and cfg["run_name"] == chosen["config"]["run_name"] else ""
+        rows.append([f"`{cfg['run_name']}`{mark}", cfg["sparsity_weight"], cfg["hsic_weight"],
+                     f"{m['mask']['kept_dims']} / {m['mask']['total_dims']}",
+                     pct(m["holdout"]["accuracy"]), pct(m["mean"]["accuracy"]),
+                     pct(m["mean"]["average_precision"])])
+    return ["## Model D: settings tried", "",
+            "Kept dimensions = mask value above 0.5. Holdout = 4,000 SD v1.4 images (used to choose); "
+            "the mean columns are the test results over 8 generators (not used to choose).", "",
+            markdown_table(["Run", "Sparsity weight", "HSIC weight", "Kept dimensions",
+                            "Holdout accuracy (%)", "Mean accuracy (%)", "Mean AP (%)"], rows), ""]
 
 
 def flatten(d, prefix=""):
@@ -128,7 +169,8 @@ def what_changed(previous, current):
 
 def write_results_md():
     finished = load_finished_runs()
-    main = [config.MAIN_VARIANT]
+    published = pd.read_csv(PUBLISHED_CSV) if PUBLISHED_CSV.exists() else pd.DataFrame(
+        columns=["method", "metric", "source", "note"] + config.GENERATORS)
     out = ["# Results", "",
            "Generated by `scripts/make_report.py` from the folders in `runs/`. Do not edit by hand.",
            "",
@@ -141,26 +183,24 @@ def write_results_md():
            "detector can use the file format as a shortcut.",
            ""]
 
-    out += [f"## Main table: cross-generator accuracy (%), `{config.MAIN_VARIANT}` protocol", "",
-            cross_generator_table(finished, "accuracy", main, show_variant=False), ""]
-    out += [f"## Main table: cross-generator average precision (%), `{config.MAIN_VARIANT}` protocol", "",
-            cross_generator_table(finished, "average_precision", main, show_variant=False), ""]
+    for metric, title in METRIC_TITLES.items():
+        out += [f"## Main table: cross-generator {title}, `{config.MAIN_VARIANT}` protocol", "",
+                main_table(finished, published, metric), ""]
+    out += main_table_notes(finished, published)
 
-    out += published_section(finished)
+    out += causal_mask_table(finished)
 
-    out += ["## Shortcut comparison: the same model on each preprocessing variant", ""]
+    out += ["## Shortcut comparison: Model B on each preprocessing variant", ""]
     out += [f"- `{v}`: {VARIANT_NOTES[v]}" for v in config.VARIANTS]
-    out += ["", "Accuracy (%):", "",
-            cross_generator_table(finished, "accuracy", config.VARIANTS), "",
-            "Average precision (%):", "",
-            cross_generator_table(finished, "average_precision", config.VARIANTS), ""]
+    for metric, title in METRIC_TITLES.items():
+        out += ["", f"{title[0].upper() + title[1:]}:", "",
+                variant_table(finished, "linearprobe", metric)]
+    out.append("")
 
-    with_check = [r for r in finished if "sklearn_reference" in r["metrics"]]
-    if with_check:
-        out += ["## Cross-check: scikit-learn logistic regression on the same features", "",
-                "Accuracy (%). These rows should be close to the linear probe rows above.", "",
-                cross_generator_table(with_check, "accuracy", config.VARIANTS,
-                                      key="sklearn_reference", label="sklearn logreg"), ""]
+    out += ["## Cross-check of Model B: scikit-learn logistic regression on the same features", "",
+            "Accuracy (%). These rows should be close to the Model B rows above.", "",
+            variant_table(finished, "linearprobe", "accuracy", key="sklearn_reference",
+                          label="sklearn logreg"), ""]
 
     out += ["## All runs", ""]
     rows = [[f"`{r['config']['run_name']}`", r["config"]["model"], r["config"]["variant"],

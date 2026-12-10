@@ -41,6 +41,20 @@ for _g in GENERATORS:
 # 10% of SD v1.4 train is held out for checkpoint selection and early stopping
 HOLDOUT_PER_CLASS = 2000
 
+# ---- models --------------------------------------------------------------
+# model key (used in run folder names)  ->  row label in the results tables
+MODEL_LABELS = {
+    "resnet50": "A: ResNet-50, fine-tuned",
+    "linearprobe": "B: linear probe on frozen CLIP (UnivFD-style)",
+    "cliplora": "C: CLIP ViT-L/14 + LoRA",
+    "causalmask": "D: CausalCLIP-style mask on frozen CLIP",
+}
+# Frozen results: the run that represents each model in the main table.
+# A model that is not listed here is represented by its newest run.
+FROZEN_RUNS = {
+    "linearprobe": "20261210-2114_linearprobe_jpeg",   # Model B, frozen on 2026-12-10
+}
+
 # ---- feature extraction --------------------------------------------------
 CLIP_MODEL = "ViT-L-14"
 CLIP_PRETRAINED = "openai"

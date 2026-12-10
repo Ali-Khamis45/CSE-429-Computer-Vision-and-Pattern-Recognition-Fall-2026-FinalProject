@@ -97,6 +97,34 @@ def load_features(variant, generator, split):
     return X, info
 
 
+def load_train_features(variant):
+    """SD v1.4 train features, divided into train and holdout by results/split_sdv14.csv.
+
+    Returns (X_train, y_train, X_holdout, y_holdout) as numpy arrays.
+    """
+    X, info = load_features(variant, config.TRAIN_GENERATOR, "train")
+    split = load_split()
+    subset = info.merge(split[["path", "subset"]], on="path", how="left").subset
+    if subset.isna().any():
+        raise SystemExit("Some training images are missing from results/split_sdv14.csv")
+    y = info.label.to_numpy()
+    is_train, is_holdout = (subset == "train").to_numpy(), (subset == "holdout").to_numpy()
+    return X[is_train], y[is_train], X[is_holdout], y[is_holdout]
+
+
+def train_data_description():
+    """The 'train_data' block that every training script puts in its config."""
+    from src import runs   # imported here because runs.py does not need data.py
+    split = load_split()
+    return {
+        "generator": config.TRAIN_GENERATOR,
+        "split_file": config.SPLIT_CSV.relative_to(config.ROOT).as_posix(),
+        "split_sha1": runs.file_hash(config.SPLIT_CSV),
+        "n_train": int((split.subset == "train").sum()),
+        "n_holdout": int((split.subset == "holdout").sum()),
+    }
+
+
 def load_split():
     """results/split_sdv14.csv as a DataFrame (path, label, subset = train | holdout)."""
     if not config.SPLIT_CSV.exists():
