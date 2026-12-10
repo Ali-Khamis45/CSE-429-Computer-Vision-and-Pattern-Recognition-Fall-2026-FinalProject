@@ -85,6 +85,15 @@ def find_run(cfg_hash):
     return matches[-1] if matches else None
 
 
+def newest_finished_run(model, variant):
+    """The newest run of this model + variant that has final metrics, or None."""
+    matches = [d for d in list_runs()
+               if (d / "metrics.json").exists()
+               and load_run_config(d)["model"] == model
+               and load_run_config(d)["variant"] == variant]
+    return matches[-1] if matches else None
+
+
 def create_run(cfg):
     """Make a new run folder and write its config.yaml. Returns the folder."""
     name = f"{datetime.now():%Y%m%d-%H%M}_{cfg['model']}_{cfg['variant']}"

@@ -37,11 +37,14 @@ Always run the scripts with `.venv\Scripts\python`, from the project folder.
 | 3. Linear probe | `.venv\Scripts\python scripts\linear_probe.py` | a folder in `runs\`, `results\linear_probe.csv`, `results\RESULTS.md` |
 | Rebuild the report | `.venv\Scripts\python scripts\make_report.py` | `results\RESULTS.md` |
 
-Feature variants:
-- `orig`: the standard CLIP preprocess.
-- `jpeg`: every image, real and fake, is re-encoded to JPEG quality 95 in memory first.
-  Real GenImage images are JPEG files and fake ones are PNG, so this is our control for
-  a detector that only learns the file format.
+Feature variants (each one ends with the standard CLIP preprocess):
+- `jpeg` (**main protocol**): every image, real and fake, is re-encoded to JPEG quality 95
+  in memory first. Real GenImage images are JPEG files and fake ones are PNG, so this stops
+  a detector from learning only the file format. Every model trains and tests on this variant.
+- `orig`: nothing extra. Kept only as the shortcut comparison.
+- `jpeg_res`: every image is resized so its shorter side is 256 px, center-cropped to
+  256 x 256, then re-encoded to JPEG quality 95. Separates the file format from the image
+  resolution (BigGAN is 128 px, ADM / GLIDE / VQDM are 256 px, the others 512 px or more).
 
 Data split:
 - train: SD v1.4 train minus the holdout (18,000 real + 18,000 fake)

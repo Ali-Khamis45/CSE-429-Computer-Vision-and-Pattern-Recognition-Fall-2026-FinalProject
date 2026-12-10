@@ -238,13 +238,13 @@ def evaluate(run_dir, cfg):
     return table
 
 
-def wide_rows(table, variant):
+def wide_rows(table, variant, run_name):
     """Per-generator table -> one row per (classifier, metric), in percent."""
     rows = []
     for classifier, part in table.groupby("classifier", sort=False):
         part = part.set_index("generator")
         for metric in ("accuracy", "average_precision"):
-            row = {"variant": variant, "classifier": classifier, "metric": metric}
+            row = {"variant": variant, "classifier": classifier, "metric": metric, "run": run_name}
             row.update({g: round(100 * part.loc[g, metric], 2) for g in config.GENERATORS + ["mean"]})
             rows.append(row)
     return rows
@@ -263,7 +263,6 @@ def main():
     parser.add_argument("--force", action="store_true", help="start a new run even if one exists")
     args = parser.parse_args()
 
-    summary = []
     for variant in args.variants:
         print(f"\n===== linear probe, {variant} features =====")
         data = load_train_data(variant)
@@ -314,12 +313,17 @@ def main():
         if not sk_path.exists():
             fit_sklearn_reference(sk_path, data, config.SEED)
 
-        table = evaluate(run_dir, cfg)
-        summary += wide_rows(table, variant)
+        evaluate(run_dir, cfg)
 
-    # ---- results/linear_probe.csv: both variants + the random-guess baseline ----
+    # ---- results/linear_probe.csv: the newest run of every variant + the random-guess baseline ----
+    summary = []
+    for variant in config.VARIANTS:
+        run_dir = runs.newest_finished_run("linearprobe", variant)
+        if run_dir is not None:
+            table = pd.read_csv(run_dir / "per_generator.csv")
+            summary += wide_rows(table, variant, run_dir.name)
     for metric in ("accuracy", "average_precision"):
-        row = {"variant": "-", "classifier": "random_guess", "metric": metric}
+        row = {"variant": "-", "classifier": "random_guess", "metric": metric, "run": "-"}
         row.update({g: 100 * metrics.RANDOM_GUESS for g in config.GENERATORS + ["mean"]})
         summary.append(row)
     summary = pd.DataFrame(summary)

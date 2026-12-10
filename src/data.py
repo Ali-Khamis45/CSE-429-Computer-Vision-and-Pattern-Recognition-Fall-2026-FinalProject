@@ -31,13 +31,27 @@ def reencode_jpeg(img):
     return Image.open(buffer).convert("RGB")
 
 
+def resize_center_crop(img, size):
+    """Resize so the shorter side is `size` pixels, then cut out the central size x size square.
+
+    Small images (BigGAN is 128 px) are enlarged, large ones are reduced, so
+    every image reaches the model at the same resolution.
+    """
+    width, height = img.size
+    scale = size / min(width, height)
+    new_width, new_height = max(size, round(width * scale)), max(size, round(height * scale))
+    img = img.resize((new_width, new_height), Image.BICUBIC)
+    left, top = (new_width - size) // 2, (new_height - size) // 2
+    return img.crop((left, top, left + size, top + size))
+
+
 class ImageDataset(Dataset):
     """Returns the preprocessed image tensor for each path, in the given order."""
 
     def __init__(self, paths, preprocess, variant):
         self.paths = list(paths)        # paths relative to the project root
         self.preprocess = preprocess    # the CLIP preprocess (resize, crop, normalise)
-        self.variant = variant          # "orig" or "jpeg"
+        self.variant = variant          # "orig", "jpeg" or "jpeg_res" (see src/config.py)
 
     def __len__(self):
         return len(self.paths)
@@ -48,7 +62,9 @@ class ImageDataset(Dataset):
             img = Image.open(path).convert("RGB")
         except Exception as e:
             raise RuntimeError(f"Cannot read image: {path}") from e
-        if self.variant == "jpeg":
+        if self.variant == "jpeg_res":
+            img = resize_center_crop(img, config.RES_SIZE)
+        if self.variant in ("jpeg", "jpeg_res"):
             img = reencode_jpeg(img)
         return self.preprocess(img)
 

@@ -44,6 +44,13 @@ HOLDOUT_PER_CLASS = 2000
 # ---- feature extraction --------------------------------------------------
 CLIP_MODEL = "ViT-L-14"
 CLIP_PRETRAINED = "openai"
-VARIANTS = ["orig", "jpeg"]   # orig = standard CLIP preprocess, jpeg = re-encode to JPEG first
+# Preprocessing variants (all of them end with the standard CLIP preprocess):
+#   orig      nothing extra. Only kept as the shortcut comparison.
+#   jpeg      every image, real and fake, is re-encoded to JPEG quality 95 first.
+#   jpeg_res  every image is resized (shorter side 256 px), center-cropped to 256 x 256,
+#             then re-encoded to JPEG quality 95. Removes resolution differences too.
+VARIANTS = ["orig", "jpeg", "jpeg_res"]
+MAIN_VARIANT = "jpeg"         # the main protocol: every model trains and tests on this variant
 JPEG_QUALITY = 95
+RES_SIZE = 256
 CHUNK_SIZE = 2000             # images per part_XXX.npy file
