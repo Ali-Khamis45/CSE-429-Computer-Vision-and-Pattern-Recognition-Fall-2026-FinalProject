@@ -166,29 +166,33 @@ def causal_mask_table(finished):
 
 def causal_clip_table(finished):
     """Every setting tried for Model D v2, so the choice of the main-table row can be checked."""
-    tried = [r for r in finished if r["config"]["model"] == "causalclip"]
+    models = {"causalclip": "original", "causalclip-aug": "original + augmented"}
+    tried = [r for r in finished if r["config"]["model"] in models]
     if not tried:
         return []
-    chosen = main_run("causalclip", finished)
+    chosen = [run["config"]["run_name"] for run in (main_run(m, finished) for m in models) if run]
     rows = []
-    for r in tried:
+    for r in sorted(tried, key=lambda r: list(models).index(r["config"]["model"])):   # no-aug runs first
         cfg, m = r["config"], r["metrics"]
-        mark = " **(main table)**" if chosen and cfg["run_name"] == chosen["config"]["run_name"] else ""
-        rows.append([f"`{cfg['run_name']}`{mark}", cfg["lr"], cfg["alpha"], cfg["beta"],
-                     cfg["sparsity_weight"], cfg["hsic_weight"], cfg["temperature"], cfg["drop_prob"],
-                     f"{m['mask']['mean_value']:.2f}", pct(m["adversary_holdout_accuracy"]),
-                     pct(m["holdout"]["accuracy"]), pct(m["mean"]["accuracy"]),
-                     pct(m["mean"]["average_precision"])])
+        mark = " **(main table)**" if cfg["run_name"] in chosen else ""
+        rows.append([f"`{cfg['run_name']}`{mark}", models[cfg["model"]], cfg["lr"], cfg["alpha"],
+                     cfg["beta"], cfg["sparsity_weight"], cfg["hsic_weight"], cfg["temperature"],
+                     cfg["drop_prob"], f"{m['mask']['mean_value']:.3f}",
+                     pct(m["adversary_holdout_accuracy"]), pct(m["holdout"]["accuracy"]),
+                     pct(m["mean"]["accuracy"]), pct(m["mean"]["average_precision"])])
     return ["## Model D v2 (faithful): settings tried", "",
             "The paper gives no loss weights, temperature or drop probability, so these are our "
             "choices. alpha = adversarial term, beta = consistency term, p = drop probability of the "
             "consistency term. Mask mean = average mask value on the holdout (1 = keep everything). "
             "Adversary = how often the adversary gets the label right from the non-causal part "
-            "(holdout; 50% = it found nothing). Holdout = 4,000 SD v1.4 images (used to choose); the "
-            "mean columns are the test results over 8 generators (not used to choose).", "",
-            markdown_table(["Run", "lr", "alpha", "beta", "Sparsity weight", "HSIC weight",
-                            "Temperature", "p", "Mask mean", "Adversary (%)",
-                            "Holdout accuracy (%)", "Mean accuracy (%)", "Mean AP (%)"], rows), ""]
+            "(holdout; 50% = it found nothing). Holdout = 4,000 SD v1.4 images, never augmented (used "
+            "to choose); the mean columns are the test results over 8 generators (not used to choose). "
+            "The main-table run of each kind is the sparsest mask among the runs within 0.5 points of "
+            "the best holdout accuracy.", "",
+            markdown_table(["Run", "Training features", "lr", "alpha", "beta", "Sparsity weight",
+                            "HSIC weight", "Temperature", "p", "Mask mean", "Adversary (%)",
+                            "Holdout accuracy (%)", "Mean accuracy (%)", "Mean AP (%)"],
+                           rows, text_columns=2), ""]
 
 
 def flatten(d, prefix=""):
