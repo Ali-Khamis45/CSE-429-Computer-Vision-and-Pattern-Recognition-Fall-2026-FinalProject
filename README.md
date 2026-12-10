@@ -86,3 +86,11 @@ notebooks\  notebooks for looking at results
 ```
 
 `GenImage_subset_builder_fixed.ipynb` (project root) is the Colab notebook that built `dataset\` from GenImage.
+
+## Papers
+
+The PDFs are kept locally in `docs_imp\` and are not in git.
+
+- CausalCLIP: https://arxiv.org/abs/2512.13285
+- Explaining AI-Image Detection: https://arxiv.org/abs/2607.29581
+- DeeCLIP: https://arxiv.org/abs/2504.19876

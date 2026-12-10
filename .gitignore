@@ -3,6 +3,9 @@ dataset/
 features/
 *.zip
 
+# papers we read (copyrighted PDFs; the links are in the README)
+docs_imp/
+
 # model checkpoints (the rest of each run folder IS committed)
 runs/*/checkpoints/
 *.pt
