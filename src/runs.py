@@ -42,8 +42,12 @@ def seed_everything(seed):
 
 
 def file_hash(path):
-    """Short fingerprint of a file's content (used to pin the training data in the config)."""
-    return hashlib.sha1(open(path, "rb").read()).hexdigest()[:10]
+    """Short fingerprint of a text file's content (used to pin the training data in the config).
+
+    Line endings are ignored, because git may store the same file with Windows or Unix ones.
+    """
+    content = open(path, "rb").read().replace(b"\r\n", b"\n")
+    return hashlib.sha1(content).hexdigest()[:10]
 
 
 def config_hash(cfg):

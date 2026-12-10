@@ -9,8 +9,8 @@ Output, one folder per (variant, generator, split):
   features/<variant>/<generator>/<split>/all.npy   all parts merged, L2-normalised, float32
   features/<variant>/<generator>/<split>/all.csv   path and label of each row of all.npy
 
-Safe to stop and rerun: parts that already exist are skipped and the run
-continues from the first missing part.
+Safe to stop and rerun: parts that already exist are skipped, only the
+missing parts are computed.
 
 Run:  .venv\\Scripts\\python scripts\\extract_clip.py
       .venv\\Scripts\\python scripts\\extract_clip.py --max-chunks 1   (short speed test)
@@ -64,21 +64,19 @@ def encode_safely(model, images, state):
             print(f"\nGPU out of memory, continuing with batch size {state['gpu_batch']}")
 
 
-def extract_group(model, preprocess, variant, rows, args, state):
-    """Extract one (variant, generator, split). Returns False if stopped by --max-chunks."""
-    generator, split = rows.generator.iloc[0], rows.split.iloc[0]
-    folder = features_dir(variant, generator, split)
+def part_file(folder, i):
+    return folder / f"part_{i:03d}.npy"
+
+
+def missing_parts(folder, rows):
+    """List the parts of one (generator, split) that are not on disk yet.
+
+    Each entry is (part file, image paths of that part). Also writes all.csv,
+    which records which image is in which row.
+    """
     folder.mkdir(parents=True, exist_ok=True)
-    all_npy, all_csv = folder / "all.npy", folder / "all.csv"
-    name = f"{variant}/{generator}/{split}"
-    n = len(rows)
-    n_chunks = math.ceil(n / config.CHUNK_SIZE)
-
-    def part(i):
-        return folder / f"part_{i:03d}.npy"
-
-    # all.csv records which image is in which row. If the index changed since
-    # the first run, the saved parts no longer match and must not be reused.
+    all_csv = folder / "all.csv"
+    # If the index changed since the first run, saved parts no longer match it.
     if all_csv.exists():
         if list(pd.read_csv(all_csv).path) != list(rows.path):
             raise SystemExit(f"{all_csv} does not match results/index.csv. "
@@ -87,49 +85,71 @@ def extract_group(model, preprocess, variant, rows, args, state):
         rows.to_csv(str(all_csv) + ".tmp", index=False)
         os.replace(str(all_csv) + ".tmp", all_csv)
 
-    if all_npy.exists():
-        print(f"{name}: already done, skipping")
-        return True
+    if (folder / "all.npy").exists():
+        return []
+    todo = []
+    for i in range(math.ceil(len(rows) / config.CHUNK_SIZE)):
+        if not part_file(folder, i).exists():
+            paths = rows.path.iloc[i * config.CHUNK_SIZE:(i + 1) * config.CHUNK_SIZE]
+            todo.append((part_file(folder, i), list(paths)))
+    return todo
 
-    # ---- extract the missing parts, starting at the first missing one ----
-    first_missing = next((i for i in range(n_chunks) if not part(i).exists()), n_chunks)
-    if first_missing < n_chunks:
-        if first_missing > 0:
-            print(f"{name}: resuming at part {first_missing} of {n_chunks}")
-        start = first_missing * config.CHUNK_SIZE
-        dataset = ImageDataset(rows.path.iloc[start:], preprocess, variant)
-        loader = DataLoader(dataset, batch_size=args.batch_size, num_workers=args.workers,
-                            shuffle=False, pin_memory=True)
+
+def merge_parts(folder, n_rows):
+    """Join all parts into all.npy, if every part is there and the size is right."""
+    if (folder / "all.npy").exists():
+        return
+    parts = [part_file(folder, i) for i in range(math.ceil(n_rows / config.CHUNK_SIZE))]
+    if not all(p.exists() for p in parts):
+        return                                      # not finished yet (--max-chunks)
+    merged = np.concatenate([np.load(p) for p in parts])
+    if len(merged) != n_rows:
+        raise SystemExit(f"{folder}: parts hold {len(merged)} rows but the index has {n_rows}. "
+                         f"Delete the folder and run again.")
+    save_npy_atomic(folder / "all.npy", merged)
+    print(f"merged {n_rows} embeddings into {(folder / 'all.npy').relative_to(config.ROOT)}")
+
+
+def extract_variant(model, preprocess, variant, groups, args):
+    """Compute every missing part of one variant, then merge the finished folders."""
+    # ---- 1. which parts are still missing? ----
+    todo = []
+    for folder, rows in groups:
+        todo += missing_parts(folder, rows)
+    total_parts = sum(math.ceil(len(rows) / config.CHUNK_SIZE) for _, rows in groups)
+    print(f"{variant}: {total_parts - len(todo)} of {total_parts} parts already done")
+    if args.max_chunks:
+        todo = todo[:args.max_chunks]
+
+    # ---- 2. one pass over the images of all missing parts ----
+    # (One DataLoader for the whole variant: starting its worker processes
+    #  takes about 40 s on Windows, so we do it once and not once per folder.)
+    if todo:
+        paths = [p for _, part_paths in todo for p in part_paths]
+        loader = DataLoader(ImageDataset(paths, preprocess, variant), batch_size=args.batch_size,
+                            num_workers=args.workers, shuffle=False, pin_memory=True)
+        state = {"gpu_batch": args.batch_size}
         pending = np.zeros((0, 768), dtype=np.float32)   # embeddings not yet written to a part
-        chunk_id = first_missing
-        chunk_start = time.time()
-        bar = tqdm(total=n - start, desc=name, unit="img")
+        next_part = 0
+        part_start = time.time()
+        bar = tqdm(total=len(paths), desc=variant, unit="img")
         for images in loader:
             pending = np.concatenate([pending, encode_safely(model, images, state)])
             bar.update(len(images))
-            while len(pending) >= config.CHUNK_SIZE:
-                save_npy_atomic(part(chunk_id), pending[:config.CHUNK_SIZE])
-                pending = pending[config.CHUNK_SIZE:]
-                speed = config.CHUNK_SIZE / (time.time() - chunk_start)
-                bar.write(f"{name}: saved part {chunk_id:03d} ({speed:.0f} img/s)")
-                chunk_id += 1
-                chunk_start = time.time()
-                state["chunks_written"] += 1
-                if args.max_chunks and state["chunks_written"] >= args.max_chunks:
-                    bar.close()
-                    return False
-        if len(pending) > 0:                              # last, smaller part
-            save_npy_atomic(part(chunk_id), pending)
+            # write every part that is complete
+            while next_part < len(todo) and len(pending) >= len(todo[next_part][1]):
+                file, part_paths = todo[next_part]
+                save_npy_atomic(file, pending[:len(part_paths)])
+                pending = pending[len(part_paths):]
+                speed = len(part_paths) / (time.time() - part_start)
+                bar.write(f"saved {file.relative_to(config.FEATURES_DIR)} ({speed:.0f} img/s)")
+                part_start = time.time()
+                next_part += 1
         bar.close()
 
-    # ---- merge the parts into all.npy and check the size ----
-    merged = np.concatenate([np.load(part(i)) for i in range(n_chunks)])
-    if len(merged) != n:
-        raise SystemExit(f"{name}: parts hold {len(merged)} rows but the index has {n}. "
-                         f"Delete the folder {folder} and run again.")
-    save_npy_atomic(all_npy, merged)
-    print(f"{name}: merged {n} embeddings into all.npy")
-    return True
+    # ---- 3. merge ----
+    for folder, rows in groups:
+        merge_parts(folder, len(rows))
 
 
 def main():
@@ -138,7 +158,7 @@ def main():
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--max-chunks", type=int, default=0,
-                        help="stop each variant after this many new parts (0 = no limit)")
+                        help="compute at most this many parts per variant (0 = no limit)")
     args = parser.parse_args()
 
     if not torch.cuda.is_available():
@@ -146,22 +166,24 @@ def main():
     torch.manual_seed(config.SEED)
 
     # Frozen CLIP ViT-L/14 with the OpenAI weights, in half precision (fp16).
-    # The weights (about 0.9 GB) are downloaded the first time only.
+    # The weights (about 1.7 GB) are downloaded the first time only.
+    # force_quick_gelu: the OpenAI weights were trained with the "QuickGELU"
+    # activation; without this flag open_clip builds the model with a different
+    # activation and the embeddings are wrong.
     model, _, preprocess = open_clip.create_model_and_transforms(
-        config.CLIP_MODEL, pretrained=config.CLIP_PRETRAINED, precision="fp16", device="cuda")
+        config.CLIP_MODEL, pretrained=config.CLIP_PRETRAINED, precision="fp16", device="cuda",
+        force_quick_gelu=True)
     model.eval()
 
     index = load_index()
     # the training generator goes first, then the 8 test sets
-    groups = [(config.TRAIN_GENERATOR, "train")] + [(g, "val") for g in config.GENERATORS]
+    names = [(config.TRAIN_GENERATOR, "train")] + [(g, "val") for g in config.GENERATORS]
 
     for variant in args.variants:
-        state = {"gpu_batch": args.batch_size, "chunks_written": 0}
-        for generator, split in groups:
-            rows = index[(index.generator == generator) & (index.split == split)]
-            if not extract_group(model, preprocess, variant, rows, args, state):
-                print(f"{variant}: stopped after {args.max_chunks} part(s) because of --max-chunks")
-                break
+        groups = [(features_dir(variant, generator, split),
+                   index[(index.generator == generator) & (index.split == split)])
+                  for generator, split in names]
+        extract_variant(model, preprocess, variant, groups, args)
     print("done")
 
 
