@@ -81,6 +81,13 @@ d) **Scores saved too coarsely.** The saved test scores were probabilities round
 
 e) **6 GB of GPU memory.** Without gradient checkpointing only batch size 8 fits for Model C; with it, batch size 64 fits. Source: `scripts/clip_lora.py` (docstring); `EXPERIMENTS_LOG.md`, entry "Model C". (Optional for the report.)
 
+### 3.6 Heatmaps, the deletion test and the choice for the demo
+- Three heatmap methods, as in the proposal: Grad-CAM (our own code), occlusion (a gray patch of 28 x 28 pixels moved over 225 positions) and attention rollout (CLIP models only). Every map is a grid of 16 x 16 cells. Source: `src/heatmaps.py`; T6 caption; F9.
+- We do not show a heatmap before testing it. Deletion test after Kuturin et al.: delete the 10%, 20% and 30% of cells a map ranks highest and measure the drop of the fake logit, against two controls that never look at the model (a random map and a center map), on 800 fixed test images. Two fills, blur (main) and gray, and the fill is always reported, because the result depends on it. Table: T6. Finding: F9.
+- A small sanity check after Adebayo et al.: Model C's head is re-initialised and the maps are made again. Table: T6 (part "Sanity check"). Finding: F9.
+- **Design decision: the demo shows occlusion maps, not Grad-CAM.** Occlusion is the only method that passed the deletion test (K8). The proposal promises a heatmap in the demo without naming the method (pp. 1, 2 and 4 of the proposal PDF); it lists Grad-CAM first and names the pytorch-grad-cam library for it. Say in the report that the Grad-CAM heatmap was dropped for the demo because of the deletion-test result. Table: T6. Finding: F9, point 4.
+- Open point for the demo: the occlusion map costs 225 forward passes, about 2.3 seconds per image for a CLIP model on our laptop (30.9 minutes for 800 images), above the proposal's target of 2 seconds. A coarser map would be faster but has not been through the deletion test. Source: `EXPERIMENTS_LOG.md`, entry "Heatmaps and their deletion test"; F9, point 4.
+
 ---
 
 ## 4. Experiments and results
@@ -139,6 +146,12 @@ Setup for every point here: 800 test images (50 fake + 50 real per generator, se
 - On the fakes of SD v1.4, SD v1.5 and Wukong no map of Model B or C beats the random map (C occlusion +0.11 [-0.06, +0.29]); on the other five generators occlusion beats the best control for every model (A +2.37, B +0.46, C +0.79). Hypothesis, not tested: the traces of the SD-like generators are spread over the whole image. Table: T6 (the two parts split by generator). Finding: F9.
 - Even occlusion explains little. Deleting the 30% of cells it ranks highest flips 14.5% (A), 14.2% (B) and 9.8% (C) of the detected fakes to "real". The detected fakes lie far above the threshold (median distance 14.1, 4.9 and 12.8 logits). Table: T6 (parts "Detected fakes", blur, and "how far their logit is above t_95"). Finding: F9.
 - Flat Grad-CAM maps, to state as expected behaviour: for Model A 311 of 800 Grad-CAM maps are zero everywhere (none of the 186 detected fakes). Grad-CAM keeps only positive evidence for "fake"; when the model is sure an image is real there usually is none. All flat maps have a logit below `t_95` (highest -5.78, `t_95` = -4.10). Table: T6 (part "Flat maps"). Finding: F9.
+- Five points to state explicitly:
+  1. Occlusion is the only map that passes the deletion test; it beats the best control for Models A and C. Table: T6 (part "Detected fakes", blur). Finding: F9.
+  2. Grad-CAM and attention rollout fail the test. Rollout gives the same map for Models B and C (rank correlation 1.00) although the two models decide differently (in the sample B detects 19 BigGAN fakes and C 40). So rollout shows where CLIP's attention goes, not what the detector bases its decision on. The sanity check after Adebayo et al. confirms it: re-initialising Model C's head leaves the rollout map unchanged (correlation 1.00). Table: T6 (parts "Agreement between two maps", "Sanity check", "Detected fakes in the sample"). Finding: F9.
+  3. Even occlusion explains only part of the decision: deleting the 30% of cells it ranks highest flips only about 10% to 15% of the detected fakes (14.5% A, 14.2% B, 9.8% C). On SD v1.4, SD v1.5 and Wukong no map of B or C beats the random map. Hypothesis, not tested: the traces are spread over the whole image, not in one region. Table: T6 (part "Detected fakes", blur, and the two parts split by generator). Finding: F9.
+  4. Design decision for the demo: the demo shows occlusion maps, not Grad-CAM. State in the report that this choice comes from the deletion test, and that the Grad-CAM heatmap was dropped because of it (section 3.6). Table: T6. Finding: F9, point 4.
+  5. The fill matters: with the gray fill Grad-CAM beats the controls for Models A and C, with blur it does not. Any heatmap evaluation must report which fill it used, as Kuturin et al. warn. Table: T6 (parts "Detected fakes", blur and gray). Finding: F9 (place in the paper there).
 - Limits to keep: two artificial fills; the detected fakes are mostly from the three SD-like generators; one Grad-CAM variant for CLIP; the deletion test does not prove an explanation is right. Finding: F9, caveats.
 
 ### Placeholders (not tested yet)
@@ -164,11 +177,16 @@ List of figures for the report. Only the heatmap figures exist so far:
 - Control the file format before believing a number. In our data it was worth 4.4 points on the mean and 15 on one generator (K1).
 - We could not reproduce the CausalCLIP gain under our protocol, and we can only offer hypotheses for why (K4).
 - Accuracy at 0.5 hid the best model. Model C ranks best, and a threshold from real images alone makes that usable: 81.2% on unseen generators (K6, K7). Report AP or TPR at a fixed FPR next to accuracy.
-- Heatmaps should be tested before they are shown as explanations. In our test only occlusion beat a random map, Grad-CAM and attention rollout did not, and the ranking changed with the fill (K8).
+- Heatmaps should be tested before they are shown as explanations. In our test only occlusion beat a random map, and Grad-CAM and attention rollout did not (K8).
+- Attention rollout shows where CLIP looks, not why the detector decides: its map is the same for Models B and C and for a random head (K8, point 2).
+- Even the map that passes explains only part of the decision: deleting the top 30% flips about 10% to 15% of the detected fakes, and on the SD-like generators no map of B or C beats a random one (K8, point 3).
+- Because of this result the demo shows occlusion maps and not Grad-CAM (section 3.6; K8, point 4).
+- A heatmap evaluation must report its fill: with gray Grad-CAM passes for Models A and C, with blur it does not (K8, point 5).
 - Even then two generators stay hard: with `t_95`, Model C is at 54.2% on ADM and 62.4% on VQDM (T5, F11).
 - Future work:
   - test the real-only threshold on real photos that are not from ImageNet (our own phone photos) and on newer generators (K7, point 3);
   - repeat the deletion test with other fills and patch sizes, and with a Grad-CAM variant made for vision transformers (F9, caveats);
+  - test a coarser, faster occlusion map for the demo with the same deletion test (section 3.6);
   - check the leftover format cue with a random pixel shift before the JPEG step, as Kuturin et al. suggest (F1, caveats);
   - more seeds, and tuning of Model C's learning rates (F8, caveats);
   - train with blur only and with JPEG only to explain the GLIDE drop (F6);
