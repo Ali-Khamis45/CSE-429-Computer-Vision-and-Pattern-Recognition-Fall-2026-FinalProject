@@ -315,7 +315,7 @@ def write_report_figures(finished):
     for model in config.MODEL_LABELS:
         figures = ["accuracy_per_generator"]
         if model in ("resnet50", "cliplora"):           # trained on images: the curves are worth showing
-            figures += ["loss_curve", "test_per_epoch"]
+            figures += ["loss_curve", "test_per_epoch", "test_per_epoch_ap"]
         picks.append((config.MODEL_FILE_NAMES[model], main_run(model, finished), figures))
     picks.append(("modelB_linear_probe_orig_no_jpeg_step",
                   newest_per_variant(finished, "linearprobe").get("orig"), ["accuracy_per_generator"]))

@@ -68,6 +68,7 @@ MODEL_FILE_NAMES = {
 FROZEN_RUNS = {
     "resnet50": "20261211-0616_resnet50_jpeg",         # Model A (one run), frozen on 2026-12-11
     "linearprobe": "20261210-2114_linearprobe_jpeg",   # Model B, frozen on 2026-12-10
+    "cliplora": "20261211-0714_cliplora_jpeg",         # Model C (one run), frozen on 2026-12-11
     "linearprobe-aug": "20261210-2242_linearprobe-aug_jpeg",   # Model B + aug (one run, lr 1e-2)
     # Model D: picked from 18 settings by a rule that uses only the holdout
     # (see EXPERIMENTS_LOG): fewest kept dimensions among the runs whose holdout

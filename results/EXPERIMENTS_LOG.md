@@ -156,3 +156,27 @@ Main-table run: `20261211-0616_resnet50_jpeg` (one run, frozen). Script: `script
   - This is not a threshold problem for ADM, VQDM and BigGAN: their AP is below 50% (46% to 48%), so their fake images get even lower fake scores than real images. For Midjourney a better threshold would help (AP 86.9%, accuracy 66.2%).
   - So the frozen CLIP features of Model B carry over to other generators better than features learned from SD v1.4 alone: +8 points on the mean, +9 on the unseen generators, with a lower holdout accuracy. A higher holdout accuracy again did not mean a better test result (as for D v2).
 - **Limits:** one run, one seed. The holdout accuracy was still rising slowly at epoch 9, so more epochs might change the SD numbers a little; they would not fix the generators at 50%. The 2-point noise limit applies to every per-generator number. The real images of GenImage are ImageNet images and the ResNet-50 was pretrained on ImageNet; we did not test whether that matters.
+## 2026-12-11: Model C, CLIP ViT-L/14 + LoRA (rank 8) + linear head (`jpeg` protocol)
+
+Main-table run: `20261211-0714_cliplora_jpeg` (one run, frozen). Scripts: `scripts/clip_lora.py`, `src/lora.py`.
+
+- **What we ran:** the CLIP image encoder of Model B with LoRA (rank 8, alpha 16) on the query and value projections of all 24 blocks, plus a linear head on the L2-normalised embedding. 787,201 trained weights (0.26% of the encoder). Same image preprocessing as the saved features, no augmentation. AdamW, learning rate 1e-4 for LoRA and 1e-2 for the head, cosine schedule, batch size 64, fp16, gradient checkpointing, at most 5 epochs. Holdout check and checkpoint 4 times per epoch, early stopping after 4 checks without a better holdout accuracy.
+- **Why:** Model B keeps CLIP frozen. Does it help to let CLIP adapt a little to the task?
+- **Time:** the timing test said 24.9 minutes per epoch and 2 h 9 min for 5 epochs. The run took 60 minutes, because early stopping ended it after 2.25 epochs. GPU memory 3.1 GB.
+- **Selection (holdout only):** best check is number 5 (1.25 epochs) with holdout accuracy 100.0%, all 4,000 images right. Three of the next four checks also reached 100.0%, but a tie is not "better", so training stopped at check 9. From here on the holdout accuracy cannot tell checkpoints apart.
+- **Key numbers:** mean accuracy 70.7% (A 70.0%, B 77.9%). Mean AP 92.0% (A 73.4%, B 88.4%). On the 7 unseen generators: accuracy 66.6% (B 75.1%), AP 90.9% (B 86.8%).
+
+| | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| accuracy | 65.5 | 100.0 | 99.8 | 50.0 | 50.3 | 99.8 | 50.6 | 50.0 |
+| AP | 98.4 | 100.0 | 100.0 | 71.9 | 93.5 | 100.0 | 82.5 | 90.0 |
+| real images right | 99.9 | 100.0 | 99.7 | 100.0 | 99.8 | 100.0 | 100.0 | 99.9 |
+| fake images right | 31.2 | 100.0 | 99.8 | 0.0 | 0.9 | 99.5 | 1.2 | 0.0 |
+
+- **What we learned:**
+  - In accuracy, Model C behaves like the ResNet-50 (Model A), not like Model B: perfect on SD v1.4, SD v1.5 and Wukong, and at 50% on ADM, GLIDE, VQDM and BigGAN, where it calls almost every fake image "real". It is 7 points below Model B on the mean.
+  - In AP it is the best model we have. On GLIDE, VQDM, BigGAN and Midjourney the fake images still get higher scores than the real ones more often than with Model B (BigGAN 90.0% against 75.1%, VQDM 82.5% against 72.5%). Only ADM is lower (71.9% against 75.0%).
+  - Both are true at once because the scores are extreme. The median score of a fake image from ADM, GLIDE, VQDM or BigGAN is 0.000 to 0.001 (Midjourney 0.043), far below the threshold of 0.5. So for Model C the 50% is a threshold problem: the ranking is there, the fixed threshold is in the wrong place. For Model A it was not a threshold problem (AP below 50% on three generators).
+  - Test numbers after every epoch (`test_per_epoch.csv`, analysis only, never used to choose): two epochs were completed. From epoch 1 to epoch 2 nothing got worse on the other generators. AP rose on all of them (ADM 61.3 -> 69.3, GLIDE 86.3 -> 90.7, VQDM 71.9 -> 78.9, Midjourney 95.6 -> 97.9, BigGAN 89.5 -> 90.5); accuracy stayed at 50% on four of them and rose on Midjourney (52.4 -> 63.8) and Wukong (94.7 -> 99.9). The fall from Model B's accuracy to 50% had already happened by the end of the first epoch.
+- **Figures:** `figures/test_per_epoch.png` (accuracy) and `figures/test_per_epoch_ap.png` (AP), each with the holdout curve and Model B as a level line. Model A is not in them: only its checkpoints of epoch 9 and 10 exist.
+- **Limits:** one run, one seed, learning rates not tuned. Only two points per generator in the per-epoch figure, so it says little about much longer training. We cannot fix the threshold with the holdout: every holdout image is already on the right side by a wide margin. The 2-point noise limit applies to every per-generator number.

@@ -22,7 +22,7 @@ This file is written by hand and updated after every new experiment. The numbers
 | F5 | The gains of CausalCLIP do not appear under our protocol | Not reproduced |
 | F6 | Blur + JPEG augmentation did not help, and cost 11 points on GLIDE | Partly confirmed |
 | F7 | Which generators are easy and which are hard | Partly confirmed |
-| F8 | LoRA adaptation of CLIP (Model C) | Not tested yet (running) |
+| F8 | LoRA on CLIP (Model C) raises average precision on unseen generators but lowers accuracy at the fixed threshold | Partly confirmed |
 | F9 | Do heatmaps show what the detector uses? | Not tested yet |
 | F10 | Robustness to JPEG, blur and resizing at test time | Not tested yet |
 
@@ -78,6 +78,8 @@ This file is written by hand and updated after every new experiment. The numbers
 | Model A, fake images right | 33.8 | 99.2 | 98.6 | 0.4 | 1.7 | 95.2 | 0.2 | 0.0 | |
 
 Run: `20261211-0616_resnet50_jpeg` (holdout accuracy 98.95%, best epoch 9 of 10).
+
+Model C (CLIP + LoRA, also trained on the images) shows the same pattern in accuracy: 0% to 1.2% of the fakes of ADM, GLIDE, VQDM and BigGAN are detected. Its ranking is still good, though; see F8.
 
 **4. Verdict.** Confirmed, for the sink-class claim of Ojha et al. and for the cross-generator table of GenImage. The claim of Wang et al. was not tested: we have no ProGAN-trained model and no GAN-only test set.
 
@@ -222,7 +224,7 @@ Without the JPEG step (`orig`, closer to the paper's setup) Model B is higher st
 
 ## F7. Which generators are easy and which are hard
 
-**1. Finding.** For every one of our models SD v1.5 and Wukong are easy (90% to 99%) and ADM, VQDM and BigGAN are hard (49% to 61%); Midjourney is hard for the ResNet-50 (66%) but not for the CLIP-based models (81% to 86%).
+**1. Finding.** For every one of our models SD v1.5 and Wukong are easy (90% to 100%) and ADM, VQDM and BigGAN are hard (49% to 61%); Midjourney is hard for the two models trained on pixels (ResNet-50 and CLIP + LoRA, 66%) but not for the models on frozen CLIP features (81% to 86%).
 
 **2. What the paper says.** Zhu et al. 2023 (GenImage), Section 4.4 (Generator Correlation Analysis): "Generators exhibiting higher similarity tend to yield superior cross-generator performance." The section names SD V1.4, SD V1.5 and Wukong as models with similar architectures, says a detector trained on Stable Diffusion carries over to Wukong, and states that "Midjourney poses the greatest challenge in terms of generalization." Their Table 3 (trained on SD V1.4) gives for ResNet-50: Midjourney 54.9, SD V1.4 99.9, SD V1.5 99.7, ADM 53.5, GLIDE 61.9, Wukong 98.2, VQDM 56.6, BigGAN 52.0. The other six detectors in that table show the same split. The paper gives the resolutions: Midjourney 1024, SD and Wukong 512, GLIDE and VQDM 256, BigGAN 128 (Section 2.2; ADM: not found in the text we read). A statement about JPEG and PNG file formats: not found in the paper.
 
@@ -232,15 +234,16 @@ Without the JPEG step (`orig`, closer to the paper's setup) Model B is higher st
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | A: ResNet-50 | 66.2 | 99.1 | 98.7 | 49.5 | 50.3 | 97.0 | 49.5 | 49.4 |
 | B: linear probe | 85.5 | 97.2 | 97.0 | 59.6 | 79.9 | 90.8 | 56.5 | 56.5 |
+| C: CLIP + LoRA | 65.5 | 100.0 | 99.8 | 50.0 | 50.3 | 99.8 | 50.6 | 50.0 |
 | D v1 | 85.9 | 96.8 | 96.5 | 60.4 | 79.8 | 90.0 | 56.5 | 53.9 |
 | D v2 | 82.8 | 98.0 | 97.8 | 58.2 | 75.6 | 91.3 | 58.4 | 58.8 |
 | GenImage Table 3, ResNet-50 | 54.9 | 99.9 | 99.7 | 53.5 | 61.9 | 98.2 | 56.6 | 52.0 |
 
-Runs: the main-table runs of A, B, D v1 and D v2 (names in F2, F3 and F5).
+Runs: the main-table runs of A, B, C, D v1 and D v2 (names in F2, F3, F5 and F8).
 
-**4. Verdict.** Partly confirmed. The easy group (SD v1.5, Wukong) and the hard group (ADM, VQDM, BigGAN) match the paper for all our models. "Midjourney is the hardest" does not hold for our CLIP-based models, and GLIDE is not hard for them either (76% to 80% without augmentation).
+**4. Verdict.** Partly confirmed. The easy group (SD v1.5, Wukong) and the hard group (ADM, VQDM, BigGAN) match the paper for all our models. "Midjourney is the hardest" does not hold for our models on frozen CLIP features, and GLIDE is not hard for them either (76% to 80% without augmentation). The two models trained on pixels (A and C) show the paper's pattern in full, including Midjourney and GLIDE.
 
-**5. Explanation.** The paper's reason fits what we see: SD v1.5 and Wukong are close to the training generator, so whatever a detector learns from SD v1.4 also fires on them. ADM, VQDM and BigGAN are built differently. Hypothesis for Midjourney and GLIDE: both make images from a text prompt, as SD v1.4 does, and frozen CLIP features may pick up something these images share that a ResNet-50 trained on SD v1.4 pixels does not. We have no test for this.
+**5. Explanation.** The paper's reason fits what we see: SD v1.5 and Wukong are close to the training generator, so whatever a detector learns from SD v1.4 also fires on them. ADM, VQDM and BigGAN are built differently. Hypothesis for Midjourney and GLIDE: both make images from a text prompt, as SD v1.4 does, and frozen CLIP features may pick up something these images share. A model that is trained on SD v1.4 pixels (A, C) narrows down to SD v1.4 traces and loses it at the fixed threshold; for Model C the ranking is still there (AP 98.4% on Midjourney, 93.5% on GLIDE, see F8). We have no direct test for this.
 
 **6. Caveats.**
 - Image size and difficulty are mixed up in this dataset. In our copy the fake images of the three hard generators are small (BigGAN 128 px; ADM and VQDM 256 px), but GLIDE is 256 px too and does not follow the pattern. F1 shows that size and file format interact with the scores, so "hard" may partly mean "small".
@@ -250,11 +253,37 @@ Runs: the main-table runs of A, B, D v1 and D v2 (names in F2, F3 and F5).
 
 ---
 
-## F8. LoRA adaptation of CLIP (Model C): not tested yet
+## F8. LoRA adaptation of CLIP (Model C)
 
-- **What the paper says.** Keita et al. 2025 (DeeCLIP), Abstract (p. 1): to adapt the model while keeping what it learned in pretraining, "we adopt parameter-efficient fine-tuning using low-rank adaptation (LoRA) within the CLIP-ViT backbone." Trained on 4-class ProGAN data, DeeCLIP reaches an average accuracy of 89.00% on 19 test sets. DeeCLIP also has a feature-fusion module and a triplet loss; our Model C has LoRA and a linear head only.
-- **Our evidence.** None yet. Model C (CLIP ViT-L/14 + LoRA rank 8 on query and value in all 24 blocks) is training: run `20261211-0714_cliplora_jpeg`.
-- **Verdict.** Not tested yet.
+**1. Finding.** Letting CLIP adapt with LoRA (Model C) gives the best average precision of all our models (92.0%, Model B 88.4%), but at the fixed threshold of 0.5 its accuracy on the unseen generators is 8.5 points below Model B, because it calls almost all fakes of four generators "real".
+
+**2. What the paper says.** Keita et al. 2025 (DeeCLIP), Abstract (p. 1): the authors adopt LoRA inside the CLIP-ViT backbone for a light adaptation that keeps the pretrained knowledge, and write: "This approach supports effective zero-shot learning without sacrificing generalization." Trained on 4-class ProGAN data, DeeCLIP reaches an average accuracy of 89.00% on 19 test sets of GAN and diffusion models. DeeCLIP is more than LoRA: it also has a module that fuses high-level and low-level features and a triplet loss.
+
+**3. Our evidence.** Tables `T2_main` and `T3_main_ap`, rows B and C; `runs/20261211-0714_cliplora_jpeg/predictions/` and `test_per_epoch.csv`; figures `modelC_clip_lora_test_per_epoch.png` and `modelC_clip_lora_test_per_epoch_ap.png` in `results/figures_report/`.
+
+| | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean | unseen (7) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| B, accuracy | 85.5 | 97.2 | 97.0 | 59.6 | 79.9 | 90.8 | 56.5 | 56.5 | 77.9 | 75.1 |
+| C, accuracy | 65.5 | 100.0 | 99.8 | 50.0 | 50.3 | 99.8 | 50.6 | 50.0 | 70.7 | 66.6 |
+| B, AP | 95.7 | 99.5 | 99.5 | 75.0 | 92.5 | 97.2 | 72.5 | 75.1 | 88.4 | 86.8 |
+| C, AP | 98.4 | 100.0 | 100.0 | 71.9 | 93.5 | 100.0 | 82.5 | 90.0 | 92.0 | 90.9 |
+| C, fake images right | 31.2 | 100.0 | 99.8 | 0.0 | 0.9 | 99.5 | 1.2 | 0.0 | | |
+
+- Model C gets at least 99.7% of the real images right on every generator. The median score of a fake image from ADM, GLIDE, VQDM or BigGAN is 0.000 to 0.001.
+- Holdout accuracy 100.0% at the chosen checkpoint (1.25 epochs). Training stopped early after 2.25 epochs.
+- After epoch 1 and after epoch 2 (analysis only, never used to choose): AP rose on every unseen generator (for example VQDM 71.9 -> 78.9, ADM 61.3 -> 69.3). Accuracy stayed at 50% on ADM, GLIDE, VQDM and BigGAN and rose on Midjourney (52.4 -> 63.8).
+- Runs: `20261211-0714_cliplora_jpeg` (C), `20261210-2114_linearprobe_jpeg` (B).
+
+**4. Verdict.** Partly confirmed. In average precision, LoRA did not cost generalization: it is higher than frozen CLIP on 6 of the 7 unseen generators. In accuracy at a fixed threshold it did.
+
+**5. Explanation.** LoRA lets the model fit SD v1.4 completely (holdout 100%). The scores then become extreme: SD-like images get scores near 1 and everything else scores near 0. Fake images from other generators still score a little higher than real images, which is why AP is high, but both sit far below 0.5, so all of them are called "real". This is the sink class of Ojha et al. (F2) again, now in a model whose ranking is still good. For the ResNet-50 the ranking was lost too (AP below 50% on three generators). Hypothesis: with a threshold fitted to a few images of other generators, Model C would be more accurate than Model B. We did not test it, and it would need data that our protocol does not allow for selection.
+
+**6. Caveats.**
+- We tested LoRA with a linear head only, not the DeeCLIP system, and we trained on SD v1.4, not ProGAN. This says little about DeeCLIP's own numbers.
+- One run, one seed, learning rates not tuned (1e-4 for LoRA, 1e-2 for the head).
+- The holdout is 100% right from 1.25 epochs on, so it can no longer tell checkpoints apart, and it cannot be used to place the threshold.
+- The per-epoch test numbers cover two epochs only. They show no harm from the second epoch; they say little about much longer training.
+- Noise: about 2 points per generator. The AP difference on GLIDE (+1.0) is inside it; ADM (-3.1) is just outside.
 
 ## F9. Do heatmaps show what the detector uses? Not tested yet
 

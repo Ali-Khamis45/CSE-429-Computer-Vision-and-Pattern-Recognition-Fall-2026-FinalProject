@@ -1,0 +1,33 @@
+model: cliplora
+variant: jpeg
+backbone: ViT-L-14 / openai image encoder, original weights frozen
+lora: query and value projection of the attention, in every block
+lora_rank: 8
+lora_alpha: 16.0
+head: linear layer on the L2-normalised image embedding
+preprocess: variant step, then the standard CLIP preprocess (as for the saved features);
+  no augmentation
+optimizer: adamw
+lr: 0.0001
+head_lr: 0.01
+weight_decay: 0.01
+scheduler: cosine over all checks
+epochs: 5
+checks_per_epoch: 4
+patience_checks: 4
+batch_size: 64
+precision: fp16 (autocast with gradient scaling), gradient checkpointing
+seed: 42
+selection_metric: holdout accuracy
+test_per_epoch: 'test numbers after every epoch are saved in test_per_epoch.csv. Analysis
+  only: never used to choose the checkpoint'
+train_data:
+  generator: sdv14
+  split_file: results/split_sdv14.csv
+  split_sha1: c979eb3e52
+  n_train: 36000
+  n_holdout: 4000
+run_name: 20261211-0714_cliplora_jpeg
+config_hash: 202f64104b
+git_commit: cbc74b3
+created: '2026-12-11T07:14:35'

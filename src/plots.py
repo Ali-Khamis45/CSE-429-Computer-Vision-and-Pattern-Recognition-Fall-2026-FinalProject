@@ -1,4 +1,4 @@
-"""The two figures saved in every run folder."""
+"""The figures saved in the run folders: accuracy per generator, loss curve, test results per epoch."""
 import matplotlib
 
 matplotlib.use("Agg")   # draw to files, no window needed
@@ -8,7 +8,7 @@ from src import config
 from src.metrics import RANDOM_GUESS
 
 # colours (kept the same in every figure of the project)
-BLUE, ORANGE = "#257de0", "#f47230"
+BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
 TEXT, TEXT_SOFT = "#191919", "#666666"
 GRID, AXIS = "#e7e7e7", "#c2c2c2"
 
@@ -91,16 +91,21 @@ def loss_curve(log, best_epoch, title, out_path, checks_per_epoch=1):
     plt.close(fig)
 
 
-def test_per_epoch_figure(test_table, log, best_check, title, out_path, checks_per_epoch=1):
-    """One small chart per generator: test accuracy after every epoch, next to the holdout accuracy.
+def test_per_epoch_figure(test_table, log, best_check, title, out_path, checks_per_epoch=1,
+                          metric="accuracy", reference=None, reference_label=""):
+    """One small chart per generator: the test result after every epoch, next to the holdout result.
 
     Shows whether longer training on SD v1.4 helps or hurts each generator. The
     test numbers are analysis only: the checkpoint is chosen on the holdout
-    (dashed line = the chosen checkpoint).
+    (dashed vertical line = the chosen checkpoint).
 
-    test_table  rows of test_per_epoch.csv (epoch, generator, accuracy, ...)
+    test_table  rows of test_per_epoch.csv (epoch, generator, accuracy, average_precision)
     log         train_log.csv (one row per holdout check)
+    metric      "accuracy" or "average_precision"
+    reference   optional {generator: value} of another model, drawn as a level line
+                (for Model C: Model B, the same CLIP without LoRA)
     """
+    name = metric.replace("_", " ")
     fig, axes = plt.subplots(2, 4, figsize=(11, 5.4), dpi=150, sharex=True, sharey=True)
     holdout_x = log.epoch / checks_per_epoch
     best_x = best_check / checks_per_epoch
@@ -108,13 +113,17 @@ def test_per_epoch_figure(test_table, log, best_check, title, out_path, checks_p
         rows = test_table[test_table.generator == generator].sort_values("epoch")
         ax.axvline(best_x, color=AXIS, linewidth=1, linestyle="--")
         ax.axhline(RANDOM_GUESS * 100, color=TEXT_SOFT, linewidth=0.8)
-        ax.plot(holdout_x, log.holdout_accuracy * 100, color=ORANGE, linewidth=2,
-                label="holdout accuracy (SD v1.4)")
-        ax.plot(rows.epoch, rows.accuracy * 100, color=BLUE, linewidth=2, marker="o", markersize=5,
-                markeredgecolor="white", markeredgewidth=1, label="test accuracy of this generator")
+        if reference:
+            ax.axhline(reference[generator] * 100, color=AQUA, linewidth=2, linestyle=(0, (4, 2)),
+                       label=reference_label)
+        ax.plot(holdout_x, log[f"holdout_{metric}"] * 100, color=ORANGE, linewidth=2,
+                label=f"holdout {name} (SD v1.4)")
+        ax.plot(rows.epoch, rows[metric] * 100, color=BLUE, linewidth=2, marker="o", markersize=5,
+                markeredgecolor="white", markeredgewidth=1, label=f"test {name} of this generator")
         if len(rows):   # the last value, written at the end of the line
-            ax.annotate(f"{rows.accuracy.iloc[-1] * 100:.1f}", (rows.epoch.iloc[-1], rows.accuracy.iloc[-1] * 100),
-                        xytext=(0, -13), textcoords="offset points", ha="center", fontsize=8, color=TEXT)
+            ax.annotate(f"{rows[metric].iloc[-1] * 100:.1f}", (rows.epoch.iloc[-1], rows[metric].iloc[-1] * 100),
+                        xytext=(0, -13), textcoords="offset points", ha="center", fontsize=8, color=TEXT,
+                        bbox={"facecolor": "white", "edgecolor": "none", "pad": 1})
         name = generator + (" (training generator)" if generator == config.TRAIN_GENERATOR else "")
         ax.set_title(name, loc="left", fontsize=10)
         ax.set_ylim(30, 102)
@@ -123,7 +132,7 @@ def test_per_epoch_figure(test_table, log, best_check, title, out_path, checks_p
     for ax in axes[1]:
         ax.set_xlabel("Epoch")
     handles, labels = axes.flat[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=2, frameon=False, labelcolor=TEXT_SOFT,
+    fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False, labelcolor=TEXT_SOFT,
                bbox_to_anchor=(0.5, -0.04))
     fig.suptitle(title, x=0.01, ha="left", fontsize=11, fontweight="semibold")
     fig.text(0.01, 0.925, "Dashed line: the checkpoint chosen on the holdout. Thin line at 50%: random guess. "

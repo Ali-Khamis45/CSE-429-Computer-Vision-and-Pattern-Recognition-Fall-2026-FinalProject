@@ -12,6 +12,7 @@ All models are trained on Stable Diffusion v1.4 only and tested on the val image
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | A: ResNet-50, fine-tuned | 66.2 | 99.1 | 98.7 | 49.5 | 50.3 | 97.0 | 49.5 | 49.4 | 70.0 | 72.9 |
 | B: linear probe on frozen CLIP (UnivFD-style) | 85.5 | 97.2 | 97.0 | 59.6 | 79.9 | 90.8 | 56.5 | 56.5 | 77.9 | 80.9 |
+| C: CLIP ViT-L/14 + LoRA | 65.5 | 100.0 | 99.8 | 50.0 | 50.3 | 99.8 | 50.6 | 50.0 | 70.7 | 73.7 |
 | D v1: CausalCLIP-style mask (simplified) | 85.9 | 96.8 | 96.5 | 60.4 | 79.8 | 90.0 | 56.5 | 53.9 | 77.5 | 80.8 |
 | D v2: CausalCLIP as in the paper (faithful) | 82.8 | 98.0 | 97.8 | 58.2 | 75.6 | 91.3 | 58.4 | 58.8 | 77.6 | 80.3 |
 | D v2 + aug: CausalCLIP, trained with blur + JPEG augmentation | 81.4 | 98.2 | 97.8 | 60.5 | 64.9 | 92.8 | 60.2 | 60.9 | 77.1 | 79.4 |
@@ -26,6 +27,7 @@ All models are trained on Stable Diffusion v1.4 only and tested on the val image
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | A: ResNet-50, fine-tuned | 86.9 | 100.0 | 99.9 | 46.8 | 60.1 | 99.7 | 46.1 | 47.9 | 73.4 | 77.1 |
 | B: linear probe on frozen CLIP (UnivFD-style) | 95.7 | 99.5 | 99.5 | 75.0 | 92.5 | 97.2 | 72.5 | 75.1 | 88.4 | 90.2 |
+| C: CLIP ViT-L/14 + LoRA | 98.4 | 100.0 | 100.0 | 71.9 | 93.5 | 100.0 | 82.5 | 90.0 | 92.0 | 92.3 |
 | D v1: CausalCLIP-style mask (simplified) | 95.7 | 99.3 | 99.3 | 75.4 | 91.9 | 96.8 | 71.2 | 69.8 | 87.4 | 90.0 |
 | D v2: CausalCLIP as in the paper (faithful) | 90.4 | 99.0 | 99.2 | 74.5 | 87.1 | 95.4 | 74.5 | 74.6 | 86.9 | 88.6 |
 | D v2 + aug: CausalCLIP, trained with blur + JPEG augmentation | 91.3 | 99.7 | 99.6 | 77.3 | 83.1 | 98.1 | 80.6 | 78.6 | 88.6 | 90.0 |
@@ -40,11 +42,11 @@ Notes on the main tables:
 - `n/a`: the paper has no number for this cell.
 - A is run `20261211-0616_resnet50_jpeg` (frozen).
 - B is run `20261210-2114_linearprobe_jpeg` (frozen).
+- C is run `20261211-0714_cliplora_jpeg` (frozen).
 - D v1 is run `20261210-2140_causalmask_jpeg-2` (frozen).
 - D v2 is run `20261210-2225_causalclip_jpeg` (frozen).
 - D v2 + aug is run `20261210-2245_causalclip-aug_jpeg` (frozen).
 - B + aug is run `20261210-2242_linearprobe-aug_jpeg` (frozen).
-- Not run yet, so not in the tables: C: CLIP ViT-L/14 + LoRA.
 - `+ aug` rows: the same model, trained on the original training features plus one augmented copy of every training image. The test images and the holdout are not augmented. Augmentation, applied after the JPEG step of the protocol: Gaussian blur with probability 0.5 (sigma 0 to 3), then JPEG compression with probability 0.5 (quality 30 to 100). **This recipe is our choice** (Wang et al., CVPR 2020, "CNN-generated images are surprisingly easy to spot... for now"). It is not taken from the CausalCLIP paper, which shows augmented inputs in its Figure 2 but does not say which augmentation it uses.
 - Published rows are copied by hand into `results/published_baselines.csv`. Their setups differ from ours, so they are a rough reference, not a like-for-like comparison:
   - **UnivFD, accuracy**: CausalCLIP, arXiv:2512.13285v3, Table 2 (ACC), row Univfd, trained on GenImage SD v1.4. Their setup differs from ours: training on 32k SD v1.4 generated images paired with real images (ours: 18,000 + 18,000); the paper says inputs are center-cropped to 224 x 224 and its experimental setting does not mention a JPEG step. Their BigGAN column is the ForenSynths BigGAN test set and not GenImage BigGAN, so it is left empty. Their Avg (65.37) covers 15 test sets including GANs, so it is not copied.
@@ -195,6 +197,7 @@ Accuracy (%). These rows should be close to the Model B rows above.
 | `20261210-2248_causalclip-aug_jpeg` | causalclip-aug | jpeg | 77.6 | 89.5 | 2026-12-10 |
 | `20261210-2249_causalclip-aug_jpeg` | causalclip-aug | jpeg | 76.8 | 89.5 | 2026-12-10 |
 | `20261211-0616_resnet50_jpeg` | resnet50 | jpeg | 70.0 | 73.4 | 2026-12-11 |
+| `20261211-0714_cliplora_jpeg` | cliplora | jpeg | 70.7 | 92.0 | 2026-12-11 |
 
 ## What changed between runs
 
@@ -245,3 +248,4 @@ Accuracy (%). These rows should be close to the Model B rows above.
 - `20261210-2248_causalclip-aug_jpeg`: beta: 0.0 -> 10.0
 - `20261210-2249_causalclip-aug_jpeg`: beta: 10.0 -> 1.0
 - `20261211-0616_resnet50_jpeg`: adversary: MLP 768-256-1 (ReLU) on the non-causal part -> (not set); alpha: 1.0 -> (not set); backbone: ViT-L-14 / openai (frozen) -> torchvision ResNet-50, ImageNet weights (IMAGENET1K_V1), all layers trained; batch_size: 256 -> 64; beta: 1.0 -> (not set); classifier: linear layer on the causal part -> (not set); drop_prob: 0.1 -> (not set); epochs: 100 -> 10; features: L2-normalised image embedding -> (not set); head: (not set) -> last layer replaced by one output (fake / real); hsic_kernel: gaussian, median heuristic, per batch -> (not set); hsic_weight: 1.0 -> (not set); lr: 0.01 -> 0.0001; mask: per image: MLP 768-768-768 (ReLU), Gumbel noise in training, soft mask at test -> (not set); model: causalclip-aug -> resnet50; normalisation: (not set) -> ImageNet mean and standard deviation; optimizer: adam (one for classifier + mask network, one for the adversary) -> adamw; patience: 10 -> 3; precision: (not set) -> fp16 (autocast with gradient scaling); sparsity_term: mean of the mask values -> (not set); sparsity_weight: 0.1 -> (not set); temperature: 0.5 -> (not set); test_preprocess: (not set) -> variant step, shorter side to 256 (bicubic), center 224 crop; train_augmentation.applied: after the jpeg protocol step; one augmented copy of every training image -> (not set); train_augmentation.blur_prob: 0.5 -> (not set); train_augmentation.blur_sigma: [0.0, 3.0] -> (not set); train_augmentation.jpeg_prob: 0.5 -> (not set); train_augmentation.jpeg_quality: [30, 100] -> (not set); train_augmentation.recipe: blur + JPEG of Wang et al., CVPR 2020 (our choice, not from the CausalCLIP paper) -> (not set); train_augmentation.seed: 42 -> (not set); train_augmentation.training_set: original + augmented features; the holdout is original features only -> (not set); train_preprocess: (not set) -> variant step, shorter side to 256 (bicubic), random 224 crop, left-right flip with probability 0.5; updates: per batch: 1 adversary step, then 1 joint step of classifier and mask network -> (not set); weight_decay: (not set) -> 0.01
+- `20261211-0714_cliplora_jpeg`: backbone: torchvision ResNet-50, ImageNet weights (IMAGENET1K_V1), all layers trained -> ViT-L-14 / openai image encoder, original weights frozen; checks_per_epoch: (not set) -> 4; epochs: 10 -> 5; head: last layer replaced by one output (fake / real) -> linear layer on the L2-normalised image embedding; head_lr: (not set) -> 0.01; lora: (not set) -> query and value projection of the attention, in every block; lora_alpha: (not set) -> 16.0; lora_rank: (not set) -> 8; model: resnet50 -> cliplora; normalisation: ImageNet mean and standard deviation -> (not set); patience: 3 -> (not set); patience_checks: (not set) -> 4; precision: fp16 (autocast with gradient scaling) -> fp16 (autocast with gradient scaling), gradient checkpointing; preprocess: (not set) -> variant step, then the standard CLIP preprocess (as for the saved features); no augmentation; scheduler: cosine -> cosine over all checks; test_per_epoch: (not set) -> test numbers after every epoch are saved in test_per_epoch.csv. Analysis only: never used to choose the checkpoint; test_preprocess: variant step, shorter side to 256 (bicubic), center 224 crop -> (not set); train_preprocess: variant step, shorter side to 256 (bicubic), random 224 crop, left-right flip with probability 0.5 -> (not set)

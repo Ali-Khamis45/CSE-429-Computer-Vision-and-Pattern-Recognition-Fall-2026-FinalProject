@@ -51,7 +51,7 @@ from tqdm import tqdm
 from src import config, metrics, plots, runs, trainer
 from src.data import LabelledImages, load_index, load_split, train_data_description
 from src.lora import TrainableWeights, add_lora
-from src.report import write_results_md
+from src.report import load_finished_runs, main_run, write_results_md
 from src.results import save_run_results
 
 EVAL_BATCH = 64                      # holdout and test batches (no effect on the results)
@@ -274,10 +274,19 @@ def evaluate_run(run_dir, cfg, model, data):
 
     per_epoch = run_dir / "test_per_epoch.csv"
     if per_epoch.exists():
+        # two figures: accuracy and average precision after every epoch. For comparison
+        # they also show Model B, the same CLIP without LoRA (if it has been run).
         label = config.MODEL_LABELS[cfg["model"]]
-        plots.test_per_epoch_figure(pd.read_csv(per_epoch), log, best_check,
-                                    f"Test accuracy after every epoch. {label}, {cfg['variant']}",
-                                    run_dir / "figures" / "test_per_epoch.png", checks_per_epoch)
+        model_b = main_run("linearprobe", load_finished_runs()) if cfg["variant"] == config.MAIN_VARIANT else None
+        for metric, file in (("accuracy", "test_per_epoch.png"),
+                             ("average_precision", "test_per_epoch_ap.png")):
+            reference = ({g: model_b["metrics"]["per_generator"][g][metric] for g in config.GENERATORS}
+                         if model_b else None)
+            plots.test_per_epoch_figure(
+                pd.read_csv(per_epoch), log, best_check,
+                f"Test {metric.replace('_', ' ')} after every epoch. {label}, {cfg['variant']}",
+                run_dir / "figures" / file, checks_per_epoch, metric=metric,
+                reference=reference, reference_label="Model B: the same CLIP, frozen (no LoRA)")
     return table
 
 
