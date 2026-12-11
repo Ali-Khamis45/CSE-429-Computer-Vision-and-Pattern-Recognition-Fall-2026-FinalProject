@@ -300,7 +300,7 @@ Runs: the main-table runs of A, B, C, D v1 and D v2 (names in F2, F3, F5 and F8)
 
 ## F11. A decision threshold set from real images only
 
-**1. Finding.** With a threshold placed by the real holdout images alone (5% of them called fake), Model C goes from 66.6% to 81.2% accuracy on the 7 unseen generators and becomes our most accurate model; ADM and VQDM stay low, and the same kind of threshold does almost nothing for the ResNet-50.
+**1. Finding.** With a threshold placed by the real holdout images alone (5% of them called fake), Model C goes from 66.6% to 81.2% accuracy on the 7 unseen generators and becomes our most accurate model; ADM and VQDM stay low, and the same kind of threshold does almost nothing for the ResNet-50. At the same false-alarm rate of 5% on every test set, Model C also catches the most fakes (68.2% on the unseen generators, Model B 55.9%), so its gain is not just extra false alarms.
 
 **2. What the papers say.**
 - Ojha et al. 2023, Section 5.3 (p. 6): for the trained baselines the threshold is tuned on held-out validation images of the training generator. They add an "oracle" version, where the threshold is calibrated on each test set. Table 3 (p. 7): the oracle threshold raises the average accuracy of their trained CNN baseline from 64.73% to 76.26%, which is still below their nearest-neighbour model on CLIP features (84.25%). Section 6.2 (p. 7): "This shows that the issue with training neural networks for this task is not just the improper threshold at test time."
@@ -329,7 +329,12 @@ Runs: the main-table runs of A, B, C, D v1 and D v2 (names in F2, F3, F5 and F8)
 - At t_99, Model C is at 72.9% on the unseen generators. Every other model is below its own result at 0.5 (Model B 69.7%).
 - Does the threshold carry over to the test sets? t_95 should call 5% of real images fake. On the real test images it calls 3.8% to 5.1% fake for Model C and 3.4% to 5.4% for Model A, but 5.5% to 8.8% for the five models on frozen CLIP features (means 6.5% to 8.1%).
 - Where the thresholds are: for Model C, t_95 is logit -7.59 (score 0.0005); for Model B, logit -0.87 (score 0.30); for Model A, logit -4.10 (score 0.016).
-- "TPR at 5% FPR" sets the threshold on each generator's own real test images. It is the usual threshold-free comparison and is not a result of our rule. Mean over the unseen generators: C 68.2, D v2 + aug 61.4, D v2 57.9, B 55.9, D v1 54.8, B + aug 52.9, A 38.4.
+- **"TPR at 5% FPR" is the fair comparison across models.** `t_95` does not carry over equally: it gives the frozen-feature models more false alarms than Models A and C (previous point), and more false alarms mean more caught fakes. "TPR at 5% FPR" sets the threshold on each generator's own real test images, so every model has exactly 5% false alarms on every test set. It is not a result of our rule (it uses real test images), only the yardstick. Mean over the unseen generators: C 68.2, D v2 + aug 61.4, D v2 57.9, B 55.9, D v1 54.8, B + aug 52.9, A 38.4. Model C leads here too, by 12.3 points over Model B.
+
+**Three points to state with this result.**
+1. The ResNet-50 does not recover with the same kind of threshold (65.8% -> 66.8%). This agrees with Ojha et al.: the failure of a trained CNN is not only a threshold problem. For Model C, most of it was.
+2. The papers we read that discuss thresholds (Ojha et al., Wang et al.) calibrate with fake test images. A threshold set from real images only was not found in the papers we read. We do not claim it is new.
+3. Main limit: the rule works because all real images, in the holdout and in every test set, are ImageNet photos that went through the same JPEG step. With real photos from another source the 5% false-alarm rate may not hold. Not tested yet (planned: our own phone photos and images from newer generators).
 
 **4. Verdict.** Partly confirmed. For Model C the threshold was most of the problem: of the five generators where it was at 50% to 66%, three are at 81% to 94% with t_95 (Midjourney, GLIDE, BigGAN). ADM (54.2%) and VQDM (62.4%) are not recovered. For Model A a better threshold does not help, which agrees with the statement of Ojha et al. about a trained CNN.
 
@@ -339,7 +344,7 @@ Runs: the main-table runs of A, B, C, D v1 and D v2 (names in F2, F3, F5 and F8)
 - t_95 has a price by design: 5% of real images are called fake, so accuracy cannot be above 97.5%. On SD v1.4, SD v1.5 and Wukong, Model C loses about 2 points.
 - t_95 and t_99 were both fixed before we looked at the test results, and both are reported. Picking the better of the two from the table would be a choice made on the test generators. At t_99 the gain for Model C is much smaller.
 - The threshold carries over because the real test images are of the same kind as the real holdout images. With other real photos (other cameras, other compression) the share of false alarms would not stay at 5%. We did not test this.
-- For the models on frozen CLIP features, t_95 calls 5.5% to 8.8% of the real test images fake, not 5%. A part of their gain at t_95 comes from these extra false alarms; "TPR at 5% FPR" is the fairer comparison for them. We did not look into the reason. Hypothesis: the holdout images are ImageNet training images and were also used to pick the epoch, the test images are ImageNet validation images.
+- For the models on frozen CLIP features, t_95 calls 5.5% to 8.8% of the real test images fake, not 5%. A part of their gain at t_95 comes from these extra false alarms, which is why "TPR at 5% FPR" is the fair comparison across models. We did not look into the reason. Hypothesis: the holdout images are ImageNet training images and were also used to pick the epoch, the test images are ImageNet validation images.
 - Noise: about 2 points per generator. A percentile from 2,000 real holdout images is uncertain by about 0.5 points of FPR. The 1% FPR numbers rest on 10 real images per test set and are rough.
 - Model C's logits are computed in half precision: the 2,000 real holdout images have only 338 different values, so ties at the threshold are possible.
 - Against the papers: they train on ProGAN and calibrate with fake test images; the numbers cannot be compared, only the direction.

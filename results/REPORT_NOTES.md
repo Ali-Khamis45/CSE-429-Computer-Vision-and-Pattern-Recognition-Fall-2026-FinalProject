@@ -1,0 +1,180 @@
+# Report notes: key messages for the final report
+
+Written by hand and updated after every experiment, like `FINDINGS.md`. Last update: 2026-12-11, after the threshold analysis (T5, F11).
+
+How to read this file:
+- Every point names its sources: a table in [`tables/`](tables/), a figure in [`figures_report/`](figures_report/) and a finding in [`FINDINGS.md`](FINDINGS.md) (F-number). "Figure: none yet" means the figure still has to be made (list in section 5).
+- No number stands here without a source. If a number changes in a table, change it here too.
+- Unless a point says otherwise: `jpeg` protocol, trained on SD v1.4 only, tested on 8 generators with 1,000 real + 1,000 fake images each, accuracy at threshold 0.5. "Unseen (7)" is the mean over the 7 generators that were not trained on. About 2 points on one generator is noise (`FINDINGS.md`, header).
+- Tables: [T1](tables/T1_format_shortcut.md) file format, [T2](tables/T2_main.md) accuracy, [T3](tables/T3_main_ap.md) average precision (AP), [T4](tables/T4_d_settings.md) Model D settings, [T5](tables/T5_threshold.md) thresholds.
+
+---
+
+## 1. Abstract (draft)
+
+**Motivation.** A detector for AI-generated images that is trained on one generator often fails on generators it has not seen. In the GenImage data there is a second trap: real images are JPEG files and fake ones PNG files, so a detector can score well by reading the file format. (Sources: F2, F1.)
+
+**Approach.** We train on Stable Diffusion v1.4 only and test on 8 generators, after passing every image, real and fake, through the same JPEG step. We compare a fine-tuned ResNet-50 (A), a linear probe on frozen CLIP ViT-L/14 (B), CLIP with LoRA (C) and two versions of the CausalCLIP feature mask (D v1, D v2). Every choice is made on a holdout of SD v1.4 images, never on the test generators. (Sources: section 3; T2.)
+
+**Main result.** CLIP with LoRA ranks fake images best (AP 92.0% over 8 generators, T3) but at the usual threshold of 0.5 it is at 66.6% accuracy on the unseen generators (T5). A threshold set from real holdout images only, with 5% of them called fake, lifts it to 81.2%, the best of our models (T5, F11). At a fixed 5% false-alarm rate it catches 68.2% of the fakes of unseen generators, against 55.9% for the linear probe (T5, F11). The CausalCLIP gains were not reproduced under our protocol (T2, F5). Limit to state in the abstract: the threshold result holds for ImageNet photos as real images; other real photos are not tested yet (F11).
+
+---
+
+## 2. Introduction
+
+**The problem.** A detector trained on one generator does well on that generator and poorly on others.
+- Our ResNet-50 has 99.1% on SD v1.4 and 49.4% to 50.3% on ADM, GLIDE, VQDM and BigGAN. Table: T2, row A. Figure: `modelA_resnet50_accuracy_per_generator.png`. Finding: F2.
+- The GenImage paper reports the same for its ResNet-50 trained on SD V1.4: 99.9% on SD V1.4, 52.0% to 61.9% on those four. Table: T2, row "ResNet-50, GenImage Table 3 (published)". Finding: F2.
+- Ojha et al. describe the reason as a "sink" class: everything that does not look like the training fakes is called real. Finding: F2 (quote and place there).
+
+**Why the file-format control matters.**
+- Real GenImage images are JPEG files, fake ones PNG. Kuturin et al. warn that a detector then partly solves "guess the format". Finding: F1 (quote and page there).
+- In our data, bringing both classes to the same format costs the linear probe 4.4 points of mean accuracy (82.3% -> 77.9%) and 15.4 points on BigGAN (71.9% -> 56.5%). Table: T1. Figures: `modelB_linear_probe_orig_no_jpeg_step_accuracy_per_generator.png` against `modelB_linear_probe_accuracy_per_generator.png`. Finding: F1.
+- So numbers measured without such a control can be too high. The published rows we compare with mention no format control. Findings: F1, F4, F5.
+
+---
+
+## 3. Approach
+
+### 3.1 The `jpeg` protocol and why we use it
+- Every image, real and fake, in training and in testing, is re-encoded to JPEG quality 95 in memory before any model sees it. Source: `README.md` (feature variants), `src/data.py` (`reencode_jpeg`).
+- Why: the part of the score that survives this step cannot come from the PNG-against-JPEG difference. Table: T1. Finding: F1.
+- What it does not do: it equalises only the last encode. Real images are then compressed twice and fake ones once, so a format cue may remain. Finding: F1, caveats.
+- `orig`, `res_only` and `jpeg_res` exist only for the comparison in K1. Table: T1.
+
+### 3.2 The models and what each one tests
+| Model | What it is | What it tests | Sources |
+|---|---|---|---|
+| A | ResNet-50 with ImageNet weights, all layers trained on the images | the classic CNN baseline | T2, F2 |
+| B | one linear layer on the frozen CLIP ViT-L/14 embedding (UnivFD-style) | do frozen CLIP features carry over to other generators? | T2, F3, F4 |
+| C | the same CLIP with LoRA (rank 8) in every block, plus a linear head | does it help to let CLIP adapt a little? | T2, T3, F8, F11 |
+| D v1 | one learnable mask over the 768 CLIP dimensions, sparsity + HSIC loss (simplified CausalCLIP) | does filtering the features help? | T2, T4, F5 |
+| D v2 | CausalCLIP as the paper describes it: per-image mask, adversary, consistency loss | can we reproduce the paper's gain? | T2, T4, F5 |
+| B + aug, D v2 + aug | B and D v2 trained with blur + JPEG augmentation | does augmentation help? | T2, F6 |
+
+### 3.3 The split and the selection rule
+- Training: 18,000 real + 18,000 fake SD v1.4 images. Holdout: 2,000 + 2,000 more SD v1.4 images. Test: the val images of 8 generators, 1,000 + 1,000 each. The same split file is used by every model. Source: `README.md` (data split), `results/split_sdv14.csv`; `FINDINGS.md`, header.
+- Rule: every choice (best epoch, early stopping, learning rate, the Model D setting, the thresholds) is made on the holdout only. The test generators are never used to choose anything. Source: `README.md`; T4 caption; T5 caption.
+- For Model D the rule was fixed before the runs: among the settings within 0.5 points of the best holdout accuracy, the sparsest mask. Table: T4. Finding: F5.
+
+### 3.4 The real-only threshold (`t_95`, `t_99`)
+- Instead of 0.5, the threshold is set from the 2,000 real holdout images alone: `t_95` is the value that 95% of their logits stay below, `t_99` the same for 99%. Then 5% (1%) of real holdout images are called fake. Source: `src/thresholds.py`; T5 caption. Finding: F11.
+- Fake images of the test generators are never used for it. Both thresholds were fixed before the test numbers were looked at, and both are reported. Table: T5. Finding: F11, caveats.
+- For comparison only, T5 also gives the share of fakes caught at exactly 5% and 1% false alarms on each test set ("TPR at 5% FPR"). This is the fair comparison across models. Table: T5. Finding: F11.
+
+### 3.5 Obstacles and how we solved them
+a) **Getting the data.** The shared GenImage copy on Google Drive hit Google's download limit. We copied it server-side into our own Drive and sampled our subset on Colab. Source: our own notes; the notebook `GenImage_subset_builder_fixed.ipynb` in the project root. (No table, figure or finding: this is a data step.)
+
+b) **QuickGELU mismatch.** `open_clip` built ViT-L/14 with the standard GELU, but the OpenAI CLIP weights were trained with QuickGELU. The model runs anyway, so all CLIP features would have been silently wrong. We caught it in the log of a 2,000-image test chunk before the full extraction, and fixed it with `force_quick_gelu=True`. No wrong features were used for any result. Source: `EXPERIMENTS_LOG.md`, entry "QuickGELU fix in feature extraction". Lesson: read the log of a short test run before a long one.
+
+c) **Under-trained probe.** At learning rate 1e-3 our PyTorch linear probe was behind a scikit-learn logistic regression on the same features (holdout 96.5% against 97.9% on `jpeg`). The cross-check showed it was under-training, not a bug. With 1e-2 the probe reaches 97.8% on the holdout, and its mean test accuracy goes from 76.8% to 77.9%. Source: `EXPERIMENTS_LOG.md`, entries "Linear probe on frozen CLIP ViT-L/14, orig vs jpeg features" and "Linear probe with a higher learning rate (1e-2)"; the cross-check table is in `RESULTS.md`. Related: the paper's learning rate of 1e-4 also under-trains Model D v2 (holdout 94.8%), F5 caveats.
+
+d) **Scores saved too coarsely.** The saved test scores were probabilities rounded to 6 digits. For Model C the real images have scores around 0.0001, so the rounding removed most of the information the threshold analysis needs. We computed the logits again from the saved checkpoints and saved those. At the usual threshold they reproduce the accuracy in every run's `metrics.json` exactly. Source: `EXPERIMENTS_LOG.md`, entry "Threshold analysis"; `scripts/threshold_analysis.py`. Table: T5. Finding: F11.
+
+e) **6 GB of GPU memory.** Without gradient checkpointing only batch size 8 fits for Model C; with it, batch size 64 fits. Source: `scripts/clip_lora.py` (docstring); `EXPERIMENTS_LOG.md`, entry "Model C". (Optional for the report.)
+
+---
+
+## 4. Experiments and results
+
+### K1. File format, not resolution, explains the drop on the low-resolution generators
+- The JPEG step costs 4.4 points of mean accuracy at original sizes (`orig` 82.3% -> `jpeg` 77.9%) and 3.8 when all images are 256 px (`res_only` 81.3% -> `jpeg_res` 77.5%). Making the resolution equal costs 1.0 point or less.
+- BigGAN (128 px): 71.9% -> 56.5% with the JPEG step; with the resize alone 71.9% -> 69.8%.
+- What we cannot say: whether the lost part was the format cue or fine generator traces that JPEG removes. One operation removes both.
+- Table: T1. Figures: `modelB_linear_probe_orig_no_jpeg_step_accuracy_per_generator.png`, `modelB_linear_probe_accuracy_per_generator.png`. Finding: F1 (verdict: partly confirmed).
+
+### K2. A CNN trained on SD v1.4 fails on other generators; frozen CLIP carries over better
+- Model A: mean accuracy 70.0%, unseen (7) 65.8%. It gets 98.6% to 98.9% of real images right everywhere and detects 0.0% to 1.7% of the fakes of ADM, GLIDE, VQDM and BigGAN. Table: T2 (accuracy), T5 (unseen mean). Figure: `modelA_resnet50_accuracy_per_generator.png`. Finding: F2 (confirmed).
+- Model B: mean accuracy 77.9%, unseen (7) 75.1%; mean AP 88.4% against 73.4% for A. Table: T2, T3, T5. Figure: `modelB_linear_probe_accuracy_per_generator.png`. Finding: F3 (confirmed in direction).
+- Our ResNet-50 (70.0%) is close to the published GenImage ResNet-50 (72.1%, GenImage Table 3, p. 6). This supports our pipeline. State the differences: we use the JPEG step, 36,000 training images and ImageNet weights; GenImage says it trains from scratch. Two generators differ by more than noise (Midjourney 66.2% against 54.9%, GLIDE 50.3% against 61.9%). Table: T2 (both rows). Finding: F2, caveats.
+- "Better" is not "good": Model B is still at 56.5% on VQDM and BigGAN. Table: T2. Finding: F3, caveats.
+
+### K3. Our UnivFD-style baseline against the published UnivFD numbers
+- On the 7 generators both report: accuracy 80.9% (ours) against 71.0% (published); AP 90.2% against 87.0%. Table: T2, T3 (column "mean w/o biggan"). Figure: none yet. Finding: F4 (partly confirmed).
+- Setup differences to state: the published row is a baseline inside the CausalCLIP paper, trained on 32,000 generated SD v1.4 images, with no JPEG step mentioned; how that baseline was trained is not in the paper. Finding: F4.
+- The AP values are close, the accuracy values are not. Hypothesis in F4: the threshold or the training of the published linear layer. Not tested.
+
+### K4. The gains of CausalCLIP were not reproduced under our protocol
+- Mean accuracy: D v1 77.5%, D v2 77.6%, D v2 + aug 77.1%; the linear probe 77.9%. On the 7 generators of the published row we have 79.4% to 80.8%; the paper reports 91.0%. Table: T2. Finding: F5 (not reproduced).
+- 18 settings for D v1, 15 for D v2, 6 for D v2 + aug; the main-table rows were chosen on the holdout only. Table: T4. Figures: `modelDv1_simplified_mask_accuracy_per_generator.png`, `modelDv2_causalclip_accuracy_per_generator.png`.
+- Hypotheses (none tested on its own; say so): (1) our format control, which the paper does not mention; (2) in our runs the adversary still read the label from the "non-causal" part, with 72% to 99% holdout accuracy in all but one run; (3) the mask shrank to about 1% of the dimensions with holdout accuracy still at 98%, so SD v1.4 alone may be too easy; (4) parts of the method are not specified in the paper (loss weights, temperature, augmentation, the "Feature Add" block). Finding: F5; `EXPERIMENTS_LOG.md`, entry "Why we could not reproduce CausalCLIP".
+
+### K5. Augmentation did not help and hurt GLIDE
+- Blur + JPEG augmentation (the recipe of Wang et al.; our choice, not from the CausalCLIP paper) changes the mean accuracy by -1.4 points for B (77.9% -> 76.5%) and -0.5 for D v2 (77.6% -> 77.1%). Both are inside the noise.
+- GLIDE loses about 11 points for both: B 79.9% -> 69.2%, D v2 75.6% -> 64.9%.
+- Hypothesis, not tested: blur teaches the model to ignore fine detail that GLIDE's traces sit in. Wang et al. report an exception of this kind for a super-resolution model.
+- Table: T2, T3. Figures: `modelB_linear_probe_aug_accuracy_per_generator.png`, `modelDv2_causalclip_aug_accuracy_per_generator.png`. Finding: F6 (partly confirmed).
+
+### K6. Model C ranks fakes best but fails at the 0.5 threshold
+- Best AP of all models: 92.0% over 8 generators (B 88.4%), 90.9% on the unseen 7 (B 86.8%). Table: T3. Finding: F8.
+- Accuracy at 0.5: 70.7% over 8 generators, 66.6% on the unseen 7 (B 77.9% and 75.1%). It is at 50.0% to 50.6% on ADM, GLIDE, VQDM and BigGAN. Table: T2, T5. Figure: `modelC_clip_lora_accuracy_per_generator.png`. Finding: F8 (partly confirmed).
+- Reason: the scores are extreme. Real images and fakes of unseen generators all sit far below 0.5, but the fakes still a little above the real ones. Finding: F8, F11 (explanation).
+- Longer training did not hurt the other generators in the two epochs we measured (analysis only, never used to choose). Figures: `modelC_clip_lora_test_per_epoch.png`, `modelC_clip_lora_test_per_epoch_ap.png`. Finding: F8.
+
+### K7. Headline result: a threshold set from real images only recovers Model C
+- With `t_95` Model C goes from 66.6% to 81.2% accuracy on the 7 unseen generators, the best of all models (B: 75.1% -> 77.3%). Over all 8 generators: 70.7% -> 83.3%. Table: T5 (parts "Accuracy at the usual threshold 0.5" and "Accuracy at t_95"). Figure: none yet. Finding: F11 (partly confirmed).
+- Per generator for Model C: Midjourney 65.5% -> 93.8%, GLIDE 50.3% -> 81.7%, BigGAN 50.0% -> 81.0%. Not recovered: ADM 54.2%, VQDM 62.4%. Table: T5. Finding: F11.
+- The gain is not just extra false alarms. At exactly 5% false alarms on every test set ("TPR at 5% FPR"), Model C catches 68.2% of the fakes of the unseen generators and Model B 55.9%. This is the fair comparison across models, because `t_95` does not carry over equally: it calls 3.8% to 5.1% of the real test images fake for Model C but 5.5% to 8.8% for the models on frozen features. Table: T5 (parts "FPR that t_95 gives" and "TPR at 5% FPR"). Finding: F11.
+- Three points to state explicitly:
+  1. The ResNet-50 does not recover with the same kind of threshold (65.8% -> 66.8%). This agrees with Ojha et al.: the failure of a trained CNN is not only a threshold problem. Table: T5. Finding: F11 (quote and page there), F2.
+  2. The papers we read that discuss thresholds (Ojha et al., Wang et al.) calibrate with fake test images. A real-only threshold was **not found in the papers we read**. Do not write "novel". Finding: F11, point 2.
+  3. Main limit: it works because all real images (holdout and test) are ImageNet photos through the same JPEG step. With real photos from another source the 5% false-alarm rate may not hold. Not tested yet. Finding: F11, caveats.
+- Other limits to keep: `t_95` costs about 2 points where Model C was already right (SD v1.4, SD v1.5, Wukong); at `t_99` the gain is much smaller (72.9%); one run, one seed. Table: T5. Finding: F11, caveats.
+
+### Placeholders (not tested yet)
+- **Heatmaps:** do the maps show what the detector uses? Deletion test against a random map and a center map. Table: T6 (to come). Finding: F9.
+- **Robustness** to JPEG, blur and resizing at test time. Finding: F10.
+- **Extra test set:** our own phone photos and images from newer generators. It also tests point 3 of K7 (does the real-only threshold hold outside ImageNet?). Finding: to be added.
+
+---
+
+## 5. Qualitative results (figures to make)
+
+Nothing here exists yet. List of figures for the report:
+- Success and failure cases per generator: for each of the 8 generators, a few fake images that Model C catches at `t_95` and a few it misses, and real images it wrongly calls fake. Source data: `runs/20261211-0714_cliplora_jpeg/logits/`.
+- The same for Model B, on the same images, to show where the two disagree.
+- Heatmap examples: input image + the three maps (Grad-CAM, occlusion, attention rollout), after F9 is done.
+- A figure for K7: accuracy at 0.5 against accuracy at `t_95` per generator for Models A, B and C (numbers from T5), and the logits of real and fake images for Model C with both thresholds drawn in.
+- Already made: accuracy per generator for every model, loss curves for A and C, test accuracy and AP after every epoch for C (`figures_report/INDEX.md`).
+
+---
+
+## 6. Conclusion and future work (draft points)
+
+- A detector trained on one generator learns that generator. The fine-tuned CNN shows it most clearly (K2). Frozen CLIP features carry over better but are far from solved: ADM, VQDM and BigGAN stay near 50% to 60% for every model at 0.5 (T2, F7).
+- Control the file format before believing a number. In our data it was worth 4.4 points on the mean and 15 on one generator (K1).
+- We could not reproduce the CausalCLIP gain under our protocol, and we can only offer hypotheses for why (K4).
+- Accuracy at 0.5 hid the best model. Model C ranks best, and a threshold from real images alone makes that usable: 81.2% on unseen generators (K6, K7). Report AP or TPR at a fixed FPR next to accuracy.
+- Even then two generators stay hard: with `t_95`, Model C is at 54.2% on ADM and 62.4% on VQDM (T5, F11).
+- Future work:
+  - test the real-only threshold on real photos that are not from ImageNet (our own phone photos) and on newer generators (K7, point 3);
+  - check the leftover format cue with a random pixel shift before the JPEG step, as Kuturin et al. suggest (F1, caveats);
+  - more seeds, and tuning of Model C's learning rates (F8, caveats);
+  - train with blur only and with JPEG only to explain the GLIDE drop (F6);
+  - a longer Model C run to see whether more training hurts the other generators (F8, caveats).
+
+---
+
+## 7. Parameters and how we set them
+
+Each value is in the `config.yaml` of the run named in T2's notes in `RESULTS.md`; the Model D values are also in T4.
+
+| Parameter | Value | How it was set | Source |
+|---|---|---|---|
+| JPEG quality of the protocol | 95 | fixed at the start; not tuned | `src/config.py`; F1 |
+| Seed | 42 everywhere; one run per model | fixed | `README.md` |
+| Model A learning rate | 1e-4, AdamW, weight decay 0.01, cosine schedule | from the plan; not tuned | `EXPERIMENTS_LOG.md`, entry "Model A" |
+| Model A epochs | at most 10, patience 3; best epoch 9 | early stopping on holdout accuracy | same entry; F2 |
+| Model A batch size | 64 | 128 does not fit in 6 GB | same entry |
+| Model B learning rate | 1e-2, Adam | 1e-3 under-trained (holdout 96.5% against 97.9% for scikit-learn); 1e-2 gives 97.8% | `EXPERIMENTS_LOG.md`, entry "Linear probe with a higher learning rate" |
+| Model B epochs | at most 100, patience 10, batch size 256 | early stopping on holdout accuracy | `scripts/linear_probe.py` defaults |
+| Model C LoRA | rank 8, alpha 16, query and value projections of all 24 blocks | from the plan; rank not tuned | `EXPERIMENTS_LOG.md`, entry "Model C"; F8 |
+| Model C learning rates | 1e-4 for LoRA (weight decay 0.01), 1e-2 for the head | 1e-2 is Model B's value; neither was tuned | same entry; F8, caveats |
+| Model C epochs | at most 5; holdout check 4 times per epoch; patience 4 checks; best at 1.25 epochs, stopped at 2.25 | early stopping on holdout accuracy | same entry; F8 |
+| Model C batch size | 64, half precision, gradient checkpointing | to fit in 6 GB | `scripts/clip_lora.py` |
+| Model D v1 | sparsity weight 0.1, HSIC weight 0, learning rate 1e-2 | 18 settings of the two weights; holdout-only rule (sparsest mask within 0.5 points of the best holdout accuracy); the learning rate is the script's default, not tuned | T4; `scripts/causal_mask.py`; F5 |
+| Model D v2 | learning rate 1e-2, alpha 1, beta 1, sparsity weight 1, HSIC weight 1, temperature 0.5, drop probability 0.1 | the paper gives only lr 1e-4, which under-trains here (holdout 94.8%); 15 settings; the same holdout-only rule | T4; F5 |
+| Model D v2 + aug | as D v2 but alpha 0.1 and sparsity weight 0.1 | the D v2 setting did not train with augmentation (holdout 79.6%); same rule over 6 settings | T4; F5, caveats |
+| Augmentation | blur with probability 0.5 (sigma 0 to 3), then JPEG with probability 0.5 (quality 30 to 100); one augmented copy | recipe of Wang et al.; our choice | `README.md`; F6 |
+| Usual threshold | score 0.5 (logit 0) | the default of every main table | T2 caption |
+| `t_95`, `t_99` | 95th and 99th percentile of the logits of the 2,000 real holdout images. Model C: -7.59 and -6.37; Model B: -0.87 and 1.91; Model A: -4.10 and 0.52 | fixed before the test numbers were looked at; real holdout images only | T5 (part "Thresholds"); F11 |

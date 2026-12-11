@@ -124,6 +124,9 @@ What is in `results\`:
 - `EXPERIMENTS_LOG.md`: written by hand, one entry per experiment (what, why, key number, what we learned).
 - `FINDINGS.md`: written by hand, updated after every experiment. Each finding is set next to
   what the papers claim, with the evidence, a verdict and the caveats.
+- `REPORT_NOTES.md`: written by hand, updated after every experiment. The key messages for the
+  final report, in the order of the report's sections; every point names its table, figure
+  and finding.
 
 ## Folders
 
