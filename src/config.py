@@ -42,15 +42,26 @@ for _g in GENERATORS:
 HOLDOUT_PER_CLASS = 2000
 
 # ---- models --------------------------------------------------------------
-# model key (used in run folder names)  ->  row label in the results tables
+# model key (used in run folder names)  ->  row label in the results tables.
+# The order here is the row order of the main tables.
 MODEL_LABELS = {
     "resnet50": "A: ResNet-50, fine-tuned",
     "linearprobe": "B: linear probe on frozen CLIP (UnivFD-style)",
-    "linearprobe-aug": "B + aug: linear probe, trained with blur + JPEG augmentation",
     "cliplora": "C: CLIP ViT-L/14 + LoRA",
     "causalmask": "D v1: CausalCLIP-style mask (simplified)",
     "causalclip": "D v2: CausalCLIP as in the paper (faithful)",
     "causalclip-aug": "D v2 + aug: CausalCLIP, trained with blur + JPEG augmentation",
+    "linearprobe-aug": "B + aug: linear probe, trained with blur + JPEG augmentation",
+}
+# short names used in the file names of results/figures_report/
+MODEL_FILE_NAMES = {
+    "resnet50": "modelA_resnet50",
+    "linearprobe": "modelB_linear_probe",
+    "cliplora": "modelC_clip_lora",
+    "causalmask": "modelDv1_simplified_mask",
+    "causalclip": "modelDv2_causalclip",
+    "causalclip-aug": "modelDv2_causalclip_aug",
+    "linearprobe-aug": "modelB_linear_probe_aug",
 }
 # Frozen results: the run that represents each model in the main table.
 # A model that is not listed here is represented by its newest run.

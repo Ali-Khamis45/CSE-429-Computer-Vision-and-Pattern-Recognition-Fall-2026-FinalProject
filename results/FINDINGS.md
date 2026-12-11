@@ -1,0 +1,280 @@
+# Findings: our results next to what the papers claim
+
+This file is written by hand and updated after every new experiment. The numbers come from the generated tables in `results/tables/` (T1 to T4) and from the run folders in `runs/`.
+
+**Setup of every result of ours.** Trained on Stable Diffusion v1.4 only (18,000 real + 18,000 fake images; 2,000 + 2,000 more as holdout). Tested on the val images of 8 generators, 1,000 real + 1,000 fake each. Unless a finding says otherwise, the `jpeg` protocol is used: every image, real and fake, is re-encoded to JPEG quality 95 before it reaches a model. Accuracy uses a threshold of 0.5. Every setting was chosen on the holdout, never on the test generators.
+
+**Noise.** With 2,000 test images per generator, a difference of about 2 points on one generator is noise. Every model was trained once, with one seed.
+
+**Where the paper claims were read.**
+- Kuturin et al., CausalCLIP (Liu et al.) and DeeCLIP: the PDFs in `docs_imp/`. Page numbers are PDF pages.
+- Ojha et al., Wang et al. and GenImage (Zhu et al.): the arXiv abstract page and the HTML version of the arXiv paper (ar5iv). That version has no page numbers, so sections and tables are given. The quotes and table numbers were taken from the HTML text by a fetch tool; **check them against the PDF by eye before they go into the final report.**
+- "Not found in the paper" means we searched the text and did not find the statement.
+
+## Overview
+
+| # | Finding | Verdict |
+|---|---|---|
+| F1 | Removing the file-format difference costs the linear probe 4.4 points of mean accuracy, up to 15 on one generator | Partly confirmed |
+| F2 | A CNN trained on one generator calls the fakes of most other generators "real" | Confirmed |
+| F3 | Frozen CLIP features carry over to unseen generators better than the CNN | Confirmed |
+| F4 | Our UnivFD-style baseline is about 10 accuracy points above the published UnivFD numbers | Partly confirmed |
+| F5 | The gains of CausalCLIP do not appear under our protocol | Not reproduced |
+| F6 | Blur + JPEG augmentation did not help, and cost 11 points on GLIDE | Partly confirmed |
+| F7 | Which generators are easy and which are hard | Partly confirmed |
+| F8 | LoRA adaptation of CLIP (Model C) | Not tested yet (running) |
+| F9 | Do heatmaps show what the detector uses? | Not tested yet |
+| F10 | Robustness to JPEG, blur and resizing at test time | Not tested yet |
+
+---
+
+## F1. File-format shortcut
+
+**1. Finding.** When real and fake images are brought to the same file format, the linear probe loses 4.4 points of mean accuracy, and almost all of the loss is on the low-resolution generators (BigGAN -15.4, VQDM -11.2).
+
+**2. What the paper says.** Kuturin et al. 2026, Section 2 (Related Work), p. 2: "Common corpora store real images as JPEG and generated ones as PNG, so a detector partly solves 'guess the format'." The authors cite earlier work for this and state in Section 1 (p. 2) that they do not claim to have discovered format bias. On their own data (real = WebP, generated = JPEG) their best model falls from 0.9999 to 0.7254 PR-AUC once the generated images are re-encoded to the format of the real ones (Section 3.4, p. 3). They also report that fixing one class only moves the shortcut instead of removing it, and that one identical final encode for both classes equalises the last step only (Abstract, p. 1).
+
+**3. Our evidence.** Table `T1_format_shortcut`, Model B (linear probe) trained and tested on each variant.
+
+| Variant | mean accuracy | mean AP | BigGAN | VQDM | GLIDE | ADM |
+|---|---:|---:|---:|---:|---:|---:|
+| `orig` (files as they are) | 82.3 | 92.8 | 71.9 | 67.7 | 86.4 | 63.4 |
+| `res_only` (all 256 px, no JPEG step) | 81.3 | 91.5 | 69.8 | 63.5 | 83.9 | 63.9 |
+| `jpeg` (JPEG step) | 77.9 | 88.4 | 56.5 | 56.5 | 79.9 | 59.6 |
+| `jpeg_res` (256 px, then JPEG step) | 77.5 | 87.8 | 55.9 | 60.9 | 76.0 | 67.8 |
+
+- The JPEG step costs 4.4 points of mean accuracy at original sizes (82.3 -> 77.9) and 3.8 when all images are 256 px (81.3 -> 77.5). Making the resolution equal costs 1.0 or less.
+- At original sizes, the four generators of 512 px or more (Midjourney, SD v1.4, SD v1.5, Wukong) change by 1 point or less with the JPEG step.
+- Runs: `20261210-2123_linearprobe_orig`, `20261210-2203_linearprobe_res_only`, `20261210-2114_linearprobe_jpeg`, `20261210-2124_linearprobe_jpeg_res`.
+
+**4. Verdict.** Partly confirmed. The direction matches the paper: scores fall when both classes get the same format. We cannot show that the lost part was a format shortcut.
+
+**5. Explanation.** In GenImage the real images are JPEG files and the fake ones PNG files. A probe trained on such data can learn "JPEG traces = real". Passing every image through the same JPEG step takes that cue away. Hypothesis: on the large generators other cues are strong enough, so nothing is lost; on BigGAN and VQDM the format cue was doing much of the work. A second hypothesis explains the same numbers: JPEG compression also wipes out fine generator traces, and those may be what the probe used on the small generators. One operation removes both, so our four variants cannot tell the two apart.
+
+**6. Caveats.**
+- Noise: about 2 points per generator. ADM and VQDM do not behave the same way in both comparisons (ADM: -3.8 at original size, +3.8 at 256 px), so only BigGAN and the mean are safe to read.
+- Each variant changes the training images and the test images, so a change can come from either side.
+- Our JPEG step equalises only the last encode. Real images have then been compressed twice and fake ones once. Kuturin et al. warn about exactly this kind of leftover cue (Appendix, "Storage format as a leakage channel", p. 13) and suggest a random shift of 0 to 7 pixels before encoding, which they did not run. We did not use it either, so a format cue may still be present in `jpeg` (hypothesis, not tested).
+- The paper measures PR-AUC on marketplace photos with WebP and JPEG; we measure accuracy on GenImage with JPEG and PNG. The sizes of the two effects cannot be compared.
+
+---
+
+## F2. A CNN trained on one generator fails on other generators
+
+**1. Finding.** The ResNet-50 trained on SD v1.4 (Model A) is at 50% accuracy on ADM, GLIDE, VQDM and BigGAN, because it calls almost all of their fake images "real".
+
+**2. What the papers say.**
+- Ojha et al. 2023, Abstract: when a network is trained for real-vs-fake classification, "the real class becomes a 'sink' class holding anything that is not fake", and this includes generated images from models that were not seen in training. Their Table 1 (Section 3.2) shows it for a ResNet-50 trained on ProGAN: on latent diffusion (LDM) it gets 99.61% of the real images right and 3.05% of the fake ones; on guided diffusion 99.14% and 4.67%; on DALL-E 99.61% and 4.9%.
+- Zhu et al. 2023 (GenImage), Table 3: a ResNet-50 trained on SD V1.4 reaches 99.9% on SD V1.4, 99.7% on SD V1.5 and 98.2% on Wukong, but 54.9% on Midjourney, 53.5% on ADM, 61.9% on GLIDE, 56.6% on VQDM and 52.0% on BigGAN (average 72.1%).
+- Wang et al. 2020 claim something narrower, and it should not be stretched. Abstract: a ResNet-50 trained on ProGAN alone "is able to generalize surprisingly well" to other generators. This holds for the 11 CNN-based generators they tested, with 720,000 training images and with blur and JPEG augmentation (Section 4.1). No diffusion model is tested. Section 4.5 limits the claim to future generators that "use similar underlying building blocks", and Section 5 adds that "this does not mean that the current situation will persist."
+
+**3. Our evidence.** Table `T2_main`, row A, and the per-image scores in `runs/20261211-0616_resnet50_jpeg/predictions/`.
+
+| | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Model A, accuracy | 66.2 | 99.1 | 98.7 | 49.5 | 50.3 | 97.0 | 49.5 | 49.4 | 70.0 |
+| GenImage Table 3, ResNet-50 | 54.9 | 99.9 | 99.7 | 53.5 | 61.9 | 98.2 | 56.6 | 52.0 | 72.1 |
+| Model A, real images right | 98.6 | 98.9 | 98.8 | 98.6 | 98.9 | 98.9 | 98.9 | 98.8 | |
+| Model A, fake images right | 33.8 | 99.2 | 98.6 | 0.4 | 1.7 | 95.2 | 0.2 | 0.0 | |
+
+Run: `20261211-0616_resnet50_jpeg` (holdout accuracy 98.95%, best epoch 9 of 10).
+
+**4. Verdict.** Confirmed, for the sink-class claim of Ojha et al. and for the cross-generator table of GenImage. The claim of Wang et al. was not tested: we have no ProGAN-trained model and no GAN-only test set.
+
+**5. Explanation.** The network only has to separate SD v1.4 images from real photos, so it learns what SD v1.4 output looks like. An image without those traces is "real" to it, whether it is a photo or the output of a different generator. That is the sink class of Ojha et al.: 99% of real images right, 0% to 2% of the fakes of ADM, GLIDE, VQDM and BigGAN. SD v1.5 and Wukong are detected because their images carry traces close to those of SD v1.4 (GenImage, Section 4.4, puts these three together as models "with similar architectures"). Our result does not contradict Wang et al.: their claim is about generators built from similar parts, and the generators that fail here are of other kinds.
+
+**6. Caveats.**
+- Noise: about 2 points per generator; the differences here are far larger.
+- Against GenImage Table 3 our setup differs: we use the JPEG step and 36,000 training images, GenImage trains on its full SD V1.4 set and mentions no format step. Midjourney (66.2 against 54.9) and GLIDE (50.3 against 61.9) differ by more than noise; we did not look into why.
+- Against Ojha et al. the training generator differs (SD v1.4 here, ProGAN there) and so do the test generators. The pattern is the same, the numbers are not comparable.
+- Model A was trained without blur or JPEG augmentation and with one seed.
+- For ADM, VQDM and BigGAN the average precision is below 50% (46% to 48%), so a different threshold would not help. For Midjourney it would (AP 86.9%, accuracy 66.2%).
+
+---
+
+## F3. Frozen CLIP features carry over better than a CNN
+
+**1. Finding.** A linear layer on frozen CLIP features (Model B) is 9 points more accurate on the 7 unseen generators than the fine-tuned ResNet-50 (Model A), although it fits the training generator less well.
+
+**2. What the paper says.** Ojha et al. 2023 propose to classify in the feature space of a model that was not trained for the task: the last layer of the CLIP ViT-L/14 image encoder, kept frozen, with nearest neighbour or a single linear layer on top (Section 4). The Abstract reports for nearest neighbour an improvement of "+15.07 mAP and +25.90% acc when tested on unseen diffusion and autoregressive models". Section 1 gives +19.49 mAP and +23.39% accuracy for the linear layer. Their models are trained on ProGAN (720,000 images, Section 3.1).
+
+**3. Our evidence.** Tables `T2_main` and `T3_main_ap`, rows A and B.
+
+| | holdout accuracy | mean accuracy (8) | mean AP (8) | unseen accuracy (7) | unseen AP (7) |
+|---|---:|---:|---:|---:|---:|
+| A: ResNet-50, fine-tuned | 98.95 | 70.0 | 73.4 | 65.8 | 69.6 |
+| B: linear probe on frozen CLIP | 97.80 | 77.9 | 88.4 | 75.1 | 86.8 |
+| B minus A | -1.15 | +7.9 | +15.0 | +9.3 | +17.2 |
+
+- Per generator, B minus A in accuracy: GLIDE +29.6, Midjourney +19.3, ADM +10.1, BigGAN +7.1, VQDM +7.0; SD v1.5 -1.7, SD v1.4 -1.9, Wukong -6.2.
+- Runs: `20261211-0616_resnet50_jpeg` (A), `20261210-2114_linearprobe_jpeg` (B). The unseen means are in each run's `metrics.json` (`mean_unseen`).
+
+**4. Verdict.** Confirmed in direction. The gain in AP (+17 on unseen generators) is of the size the paper reports; the gain in accuracy (+9) is smaller than the paper's (+23 to +26).
+
+**5. Explanation.** CLIP was trained on a very large set of images for a different task and is not changed here, so its features cannot specialise in SD v1.4 traces. The linear layer can only weigh features that already exist. The ResNet-50 changes all of its weights and builds features for exactly one generator (see F2). This is the argument of Ojha et al., and our two models behave as it predicts: A is better on SD v1.4 and its two close relatives, B is better everywhere else.
+
+**6. Caveats.**
+- "Better" is not "good": Model B is still at 56.5% on VQDM and BigGAN and 59.6% on ADM.
+- Different training data from the paper (SD v1.4 with 36,000 images here, ProGAN with 720,000 there) and different test generators, so the sizes of the gains are not a like-for-like comparison.
+- The two models differ in more than the features: ResNet-50 against ViT-L/14, 224 px random crops against the CLIP preprocess, ImageNet against CLIP pretraining. We compare two complete recipes, not one factor.
+- One seed each; noise about 2 points per generator.
+
+---
+
+## F4. Our UnivFD-style baseline against the published UnivFD numbers
+
+**1. Finding.** Our linear probe (Model B) is 9.9 points above the UnivFD row of the CausalCLIP paper in accuracy, and 3.2 points above it in average precision, on the 7 generators both report.
+
+**2. What the paper says.** Liu et al. 2026 (CausalCLIP), Table 2 (accuracy) and Table 1 (AP), row "Univfd", trained on GenImage SD v1.4: accuracy 71.6 / 83.5 / 84.8 / 53.4 / 75.3 / 73.5 / 55.1 and AP 91.1 / 96.0 / 96.3 / 66.3 / 93.7 / 91.0 / 74.5 for Midjourney / SD v1.4 / SD v1.5 / ADM / GLIDE / Wukong / VQDM. The training set is "32k high-quality generated images from Stable Diffusion v1.4", paired with real images (p. 4), and inputs are center-cropped to 224 x 224 (Implementation Details, p. 5). How the UnivFD baseline itself was trained: not found in the paper.
+
+**3. Our evidence.** Tables `T2_main` and `T3_main_ap`. Means over the 7 shared generators, computed by us for every row.
+
+| | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | mean of 7 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| UnivFD (published), accuracy | 71.6 | 83.5 | 84.8 | 53.4 | 75.3 | 73.5 | 55.1 | 71.0 |
+| Model B, accuracy | 85.5 | 97.2 | 97.0 | 59.6 | 79.9 | 90.8 | 56.5 | 80.9 |
+| UnivFD (published), AP | 91.1 | 96.0 | 96.3 | 66.3 | 93.7 | 91.0 | 74.5 | 87.0 |
+| Model B, AP | 95.7 | 99.5 | 99.5 | 75.0 | 92.5 | 97.2 | 72.5 | 90.2 |
+
+Without the JPEG step (`orig`, closer to the paper's setup) Model B is higher still: 83.8% accuracy and 93.2% AP on the same 7 generators (computed from the `orig` rows of table `T1_format_shortcut`). Runs: `20261210-2114_linearprobe_jpeg`, `20261210-2123_linearprobe_orig`.
+
+**4. Verdict.** Partly confirmed. The AP values are close and both rows order the generators the same way (SD v1.4 and v1.5 on top, ADM and VQDM at the bottom). The accuracy values are not matched.
+
+**5. Explanation.** Hypotheses, none tested.
+- The published row has 83.5% accuracy on SD v1.4, its own training generator, with an AP of 96.0%. A high AP with a low accuracy points to a decision threshold that sits in the wrong place, or to a linear layer that was not trained to the end. In our runs a linear layer on these features under-trains at learning rate 1e-4 (holdout 94.8% in the D v2 runs) and needs 1e-2 (holdout 98.4%).
+- AP does not depend on the threshold, and there the two rows differ by 3.2 points only. That fits the first hypothesis.
+- The training sets differ (32,000 generated images there, 18,000 here), and the baseline may have been trained with augmentation, as in the original UnivFD paper (Ojha et al., Section 6.7, trains the linear layer with blur + JPEG augmentation). Our augmented run (B + aug) is 1.4 points below B in accuracy.
+
+**6. Caveats.**
+- The comparison is with a baseline row in another paper, not with the UnivFD authors' own numbers (their paper trains on ProGAN).
+- Setup differences: the JPEG step (ours only), the amount of training data, the test images (we use 1,000 + 1,000 of the GenImage val images per generator).
+- The paper's BigGAN column is a different test set (ForenSynths), so it is left out.
+- Noise: about 2 points per generator.
+
+---
+
+## F5. The gains of CausalCLIP are not reproduced
+
+**1. Finding.** Our three versions of the CausalCLIP method (D v1, D v2, D v2 + aug) are within 0.8 points of the plain linear probe in mean accuracy over our 8 generators; the paper reports 20 points more than its UnivFD baseline on the same 7 generators.
+
+**2. What the paper says.** Liu et al. 2026, Abstract (p. 1): on unseen generators the method achieves "improvements of 6.83% in accuracy and 4.06% in average precision over state-of-the-art methods." Tables 2 and 1, row "Ours", trained on GenImage SD v1.4: accuracy 80.7 / 99.8 / 99.6 / 78.0 / 89.2 / 99.1 / 90.7 and AP 98.2 / 100.0 / 100.0 / 95.4 / 99.5 / 100.0 / 98.8 on the 7 generators we share. The method is a per-image mask on the frozen CLIP embedding, an adversary on the masked-out part, a sparsity + HSIC loss and a consistency loss. The paper gives Adam, learning rate 1e-4, batch size 256 and early stopping (p. 5). Loss weights, temperature, drop probability, network sizes and the augmentation shown in its Figure 2: not found in the paper.
+
+**3. Our evidence.** Tables `T2_main`, `T3_main_ap` and `T4_d_settings`.
+
+| | mean accuracy of 7 | mean AP of 7 | mean accuracy of 8 | mean AP of 8 |
+|---|---:|---:|---:|---:|
+| B: linear probe | 80.9 | 90.2 | 77.9 | 88.4 |
+| D v1 (simplified mask) | 80.8 | 90.0 | 77.5 | 87.4 |
+| D v2 (as in the paper) | 80.3 | 88.6 | 77.6 | 86.9 |
+| D v2 + aug | 79.4 | 90.0 | 77.1 | 88.6 |
+| UnivFD (published) | 71.0 | 87.0 | | |
+| CausalCLIP (published) | 91.0 | 98.8 | | |
+
+- 18 settings were tried for D v1, 15 for D v2 and 6 for D v2 + aug. The 15 D v2 settings lie between 76.6% and 78.2% mean accuracy.
+- In the D v2 runs the adversary still reads the label from the masked-out part with 72% to 99% holdout accuracy, in every run but one.
+- Main-table runs: `20261210-2140_causalmask_jpeg-2`, `20261210-2225_causalclip_jpeg`, `20261210-2245_causalclip-aug_jpeg`.
+
+**4. Verdict.** Not reproduced.
+
+**5. Explanation.** We do not know why. Hypotheses, none tested on its own:
+- The paper mentions no control for the file format. For Model B the JPEG step is worth about 3 points on these 7 generators (83.8% without, 80.9% with). We never ran D v2 without it.
+- The method needs a masked-out part without label information. In our runs the adversary never reached that, so the split into "causal" and "non-causal" features did not happen.
+- With a strong sparsity weight the mask keeps about 1% of the 768 dimensions and the holdout accuracy is still 98%. SD v1.4 alone may be too easy to force features that work elsewhere. This cannot be the whole reason, because the published row is trained on SD v1.4 too.
+- Parts of the method are not specified (see point 2), so our version may differ from the authors' in ways that matter.
+
+**6. Caveats.**
+- Our loss weights are guesses, tried one value at a time. A setting that works may exist outside what we tried.
+- The learning rate is 1e-2, chosen on the holdout; with the paper's 1e-4 the holdout accuracy was 94.8%.
+- D v2 + aug uses a different setting from D v2, because the D v2 setting did not train with augmentation (holdout 79.6%).
+- The published rows come from the paper's setup (no JPEG step mentioned, 32,000 generated training images). They are a rough reference, not a like-for-like comparison.
+- Noise: about 2 points per generator. The differences among our own rows are inside it.
+
+---
+
+## F6. Blur + JPEG augmentation did not help, and hurt GLIDE
+
+**1. Finding.** Training with the blur + JPEG augmentation of Wang et al. changes the mean accuracy by -1.4 (Model B) and -0.5 (Model D v2), and costs both models about 11 points on GLIDE.
+
+**2. What the paper says.** Wang et al. 2020, Section 4.1: images are blurred with 50% probability (sigma uniform in [0, 3]) and JPEG-compressed with 50% probability (quality 30 to 100). Section 4.2 has the heading "Augmentation (usually) improves generalization". The caption of Figure 2 says: "In general, training with augmentation helps performance. Notable exceptions are super-resolution and DeepFake." In their Table 2 the AP on the super-resolution model SAN falls from 93.6 without augmentation to 63.9 with Blur+JPEG (0.5), and on DeepFake from 98.2 to 66.3. Their reason for SAN (Section 4.2): for a super-resolution model, "only high-frequency components can differentiate between real and fake images." The same section reports that augmented models are more robust to blur and JPEG applied at test time.
+
+**3. Our evidence.** Tables `T2_main` and `T3_main_ap`.
+
+| | mean accuracy | mean AP | GLIDE accuracy | GLIDE AP |
+|---|---:|---:|---:|---:|
+| B | 77.9 | 88.4 | 79.9 | 92.5 |
+| B + aug | 76.5 | 87.9 | 69.2 | 85.7 |
+| D v2 | 77.6 | 86.9 | 75.6 | 87.1 |
+| D v2 + aug | 77.1 | 88.6 | 64.9 | 83.1 |
+
+- For Model B every generator other than GLIDE moves by 2 points or less.
+- Runs: `20261210-2242_linearprobe-aug_jpeg`, `20261210-2245_causalclip-aug_jpeg`; without augmentation `20261210-2114_linearprobe_jpeg`, `20261210-2225_causalclip_jpeg`.
+
+**4. Verdict.** Partly confirmed. The general gain ("usually improves") does not appear in our setup. What does appear is the kind of exception the paper describes: one generator on which augmentation costs a lot. The robustness claim was not tested (see F10).
+
+**5. Explanation.** Hypothesis, not tested: blur teaches the model to ignore fine high-frequency detail, and that detail may be the trace GLIDE leaves. This is the reason Wang et al. give for their SAN exception. A test would be to train with JPEG only and with blur only. A second point: in our setup the augmentation acts on a frozen CLIP that already reduces every image to 224 px, so it has less to change than in a CNN trained on pixels.
+
+**6. Caveats.**
+- The setups differ a lot. Wang et al. augment the training of a ResNet-50 on ProGAN and test on CNN-based generators. We add one augmented copy of each SD v1.4 training image to the features of a frozen CLIP and test on mostly diffusion models.
+- One augmented copy, one seed, one recipe. Choosing this recipe for CausalCLIP is our decision; the CausalCLIP paper does not say which augmentation it uses.
+- The changes of the means (-1.4, -0.5) are inside the noise. Only the GLIDE change is clearly outside it.
+
+---
+
+## F7. Which generators are easy and which are hard
+
+**1. Finding.** For every one of our models SD v1.5 and Wukong are easy (90% to 99%) and ADM, VQDM and BigGAN are hard (49% to 61%); Midjourney is hard for the ResNet-50 (66%) but not for the CLIP-based models (81% to 86%).
+
+**2. What the paper says.** Zhu et al. 2023 (GenImage), Section 4.4 (Generator Correlation Analysis): "Generators exhibiting higher similarity tend to yield superior cross-generator performance." The section names SD V1.4, SD V1.5 and Wukong as models with similar architectures, says a detector trained on Stable Diffusion carries over to Wukong, and states that "Midjourney poses the greatest challenge in terms of generalization." Their Table 3 (trained on SD V1.4) gives for ResNet-50: Midjourney 54.9, SD V1.4 99.9, SD V1.5 99.7, ADM 53.5, GLIDE 61.9, Wukong 98.2, VQDM 56.6, BigGAN 52.0. The other six detectors in that table show the same split. The paper gives the resolutions: Midjourney 1024, SD and Wukong 512, GLIDE and VQDM 256, BigGAN 128 (Section 2.2; ADM: not found in the text we read). A statement about JPEG and PNG file formats: not found in the paper.
+
+**3. Our evidence.** Table `T2_main`, accuracy.
+
+| | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A: ResNet-50 | 66.2 | 99.1 | 98.7 | 49.5 | 50.3 | 97.0 | 49.5 | 49.4 |
+| B: linear probe | 85.5 | 97.2 | 97.0 | 59.6 | 79.9 | 90.8 | 56.5 | 56.5 |
+| D v1 | 85.9 | 96.8 | 96.5 | 60.4 | 79.8 | 90.0 | 56.5 | 53.9 |
+| D v2 | 82.8 | 98.0 | 97.8 | 58.2 | 75.6 | 91.3 | 58.4 | 58.8 |
+| GenImage Table 3, ResNet-50 | 54.9 | 99.9 | 99.7 | 53.5 | 61.9 | 98.2 | 56.6 | 52.0 |
+
+Runs: the main-table runs of A, B, D v1 and D v2 (names in F2, F3 and F5).
+
+**4. Verdict.** Partly confirmed. The easy group (SD v1.5, Wukong) and the hard group (ADM, VQDM, BigGAN) match the paper for all our models. "Midjourney is the hardest" does not hold for our CLIP-based models, and GLIDE is not hard for them either (76% to 80% without augmentation).
+
+**5. Explanation.** The paper's reason fits what we see: SD v1.5 and Wukong are close to the training generator, so whatever a detector learns from SD v1.4 also fires on them. ADM, VQDM and BigGAN are built differently. Hypothesis for Midjourney and GLIDE: both make images from a text prompt, as SD v1.4 does, and frozen CLIP features may pick up something these images share that a ResNet-50 trained on SD v1.4 pixels does not. We have no test for this.
+
+**6. Caveats.**
+- Image size and difficulty are mixed up in this dataset. In our copy the fake images of the three hard generators are small (BigGAN 128 px; ADM and VQDM 256 px), but GLIDE is 256 px too and does not follow the pattern. F1 shows that size and file format interact with the scores, so "hard" may partly mean "small".
+- GenImage reports no control for the file format; our rows use the JPEG step. Without it, Model B scores 71.9% on BigGAN and 67.7% on VQDM (F1).
+- The paper's sentence about Midjourney rests on its Figure 3, which covers all training generators, not on the SD V1.4 row alone.
+- Noise: about 2 points per generator.
+
+---
+
+## F8. LoRA adaptation of CLIP (Model C): not tested yet
+
+- **What the paper says.** Keita et al. 2025 (DeeCLIP), Abstract (p. 1): to adapt the model while keeping what it learned in pretraining, "we adopt parameter-efficient fine-tuning using low-rank adaptation (LoRA) within the CLIP-ViT backbone." Trained on 4-class ProGAN data, DeeCLIP reaches an average accuracy of 89.00% on 19 test sets. DeeCLIP also has a feature-fusion module and a triplet loss; our Model C has LoRA and a linear head only.
+- **Our evidence.** None yet. Model C (CLIP ViT-L/14 + LoRA rank 8 on query and value in all 24 blocks) is training: run `20261211-0714_cliplora_jpeg`.
+- **Verdict.** Not tested yet.
+
+## F9. Do heatmaps show what the detector uses? Not tested yet
+
+- **What the paper says.** Kuturin et al. 2026, Abstract (p. 1): maps are tested causally, "deleting the highlighted region must move the score." On their selected detector perturbation-based maps lead, attention rollout is third, and no gradient-CAM variant shows a positive advantage over a control that never looks at the detector. They also state (Section 1, p. 2) that passing this test is not yet proof of a faithful explanation.
+- **Our evidence.** None. We have made no heatmaps.
+- **Verdict.** Not tested yet.
+
+## F10. Robustness to JPEG, blur and resizing at test time: not tested yet
+
+- **What the papers say.** Wang et al. 2020, Section 4.2: models trained with augmentation are more robust to the post-processing they were trained with. Zhu et al. 2023, Section 3.3 and Table 5: detectors lose accuracy on low-resolution, JPEG-compressed and blurred test images. Keita et al. 2025, Abstract: DeeCLIP is built to be robust to compression and blurring.
+- **Our evidence.** None. All our test images go through the same JPEG quality 95 step and nothing else. F1 only compares four fixed preprocessing variants that are applied to training and test images alike.
+- **Verdict.** Not tested yet.
+
+---
+
+## Papers
+
+- Kuturin, L., Sotnikov, I., Khusnutdinov, M., Potemkin, M., Baranas, P., Korepanova, A., Kalashnikov, A. "Explaining AI-Image Detection: What the Heatmap Actually Shows." arXiv preprint arXiv:2607.29581, 2026. https://arxiv.org/abs/2607.29581
+- Liu, B., Qin, Q., He, Q. "CausalCLIP: Causally-Informed Feature Disentanglement and Filtering for Generalizable Detection of Generated Images." AAAI 2026 (the PDF carries the AAAI 2026 copyright line). arXiv:2512.13285. https://arxiv.org/abs/2512.13285
+- Keita, M., Hamidouche, W., Bougueffa Eutamene, H., Taleb-Ahmed, A., Hadid, A. "DeeCLIP: A Robust and Generalizable Transformer-Based Framework for Detecting AI-Generated Images." arXiv preprint arXiv:2504.19876, 2025. https://arxiv.org/abs/2504.19876
+- Ojha, U., Li, Y., Lee, Y. J. "Towards Universal Fake Image Detectors that Generalize Across Generative Models." CVPR 2023, pp. 24480-24489 (venue and pages as cited in the CausalCLIP reference list; the arXiv page does not name the venue). arXiv:2302.10174. https://arxiv.org/abs/2302.10174
+- Wang, S.-Y., Wang, O., Zhang, R., Owens, A., Efros, A. A. "CNN-generated images are surprisingly easy to spot... for now." CVPR 2020, pp. 8695-8704 (the arXiv page says "Accepted to CVPR 2020"; pages as cited in the CausalCLIP reference list). arXiv:1912.11035. https://arxiv.org/abs/1912.11035
+- Zhu, M., Chen, H., Yan, Q., Huang, X., Lin, G., Li, W., Tu, Z., Hu, H., Hu, J., Wang, Y. "GenImage: A Million-Scale Benchmark for Detecting AI-Generated Image." Advances in Neural Information Processing Systems 36 (NeurIPS 2023), pp. 77771-77782 (venue and pages as cited in the CausalCLIP reference list; the arXiv page does not name the venue). arXiv:2306.08571. https://arxiv.org/abs/2306.08571

@@ -40,7 +40,16 @@ Always run the scripts with `.venv\Scripts\python`, from the project folder.
 | 6. Augmented copy of the training images | `.venv\Scripts\python scripts\extract_clip.py --variants jpeg_aug` | `features\jpeg_aug\sdv14\train\all.npy` |
 | 7. Models B and D v2 with augmentation | add `--aug` to the commands of step 3 and step 5 | a folder in `runs\`, `results\RESULTS.md` |
 | 8. Model A (ResNet-50, trained on the images) | `.venv\Scripts\python scripts\resnet50.py` (add `--timing-test` for a 4-minute speed test that saves nothing) | a folder in `runs\` (with `predictions\`), `results\RESULTS.md` |
-| Rebuild the report | `.venv\Scripts\python scripts\make_report.py` | `results\RESULTS.md` |
+| 9. Model C (CLIP + LoRA, trained on the images) | `.venv\Scripts\python scripts\clip_lora.py` (add `--timing-test` for a 4-minute speed test that saves nothing) | a folder in `runs\` (with `predictions\` and `test_per_epoch.csv`), `results\RESULTS.md` |
+| Rebuild the report | `.venv\Scripts\python scripts\make_report.py` | `results\RESULTS.md`, `results\tables\`, `results\figures_report\` |
+
+Model C adds small LoRA matrices (rank 8) to the attention of every block of the CLIP image
+encoder and trains them together with a linear head (`src\lora.py`). It uses the same image
+preprocessing as the saved features, so it differs from Model B only by LoRA. About 25 minutes
+per epoch on an RTX 3060 Laptop, about 2 hours for the 5 epochs. The holdout is checked 4 times
+per epoch, and `last.pt` is saved at every check. After every epoch the model is also tested on
+the 8 generators (`test_per_epoch.csv`): this is for analysis only and is never used to choose
+the checkpoint.
 
 Model A does not use the saved CLIP features. It reads the images directly: the `jpeg` step,
 shorter side resized to 256 px, a random 224 x 224 crop and a left-right flip in training, the
@@ -92,12 +101,23 @@ runs\<YYYYMMDD-HHMM>_<model>_<variant>\
     checkpoints\        last.pt, best.pt (not in git)
     figures\            accuracy_per_generator.png, loss_curve.png
 ```
-`results\RESULTS.md` is rebuilt from these folders. `results\EXPERIMENTS_LOG.md` is written by hand.
+Models A and C also have `predictions\<generator>.csv` (the score of every test image).
+
+What is in `results\`:
+- `RESULTS.md`: every table, rebuilt from the run folders by `scripts\make_report.py`.
+- `tables\`: the tables of the written report, each as `.md` and `.csv`: `T1_format_shortcut`,
+  `T2_main` (accuracy), `T3_main_ap` (average precision), `T4_d_settings`. The first line of
+  every file is its caption; read a `.csv` with `pd.read_csv(file, comment="#")`. Rebuilt too.
+- `figures_report\`: copies of the key figures under clear names; `INDEX.md` says which run
+  each one comes from. Rebuilt too.
+- `EXPERIMENTS_LOG.md`: written by hand, one entry per experiment (what, why, key number, what we learned).
+- `FINDINGS.md`: written by hand, updated after every experiment. Each finding is set next to
+  what the papers claim, with the evidence, a verdict and the caveats.
 
 ## Folders
 
 ```
-src\        shared code: config.py, data.py, runs.py, metrics.py, plots.py, report.py
+src\        shared code: config.py, data.py, runs.py, trainer.py, lora.py, metrics.py, plots.py, results.py, report.py
 scripts\    the commands in the table above
 dataset\    the images (read-only, not in git)
 features\   CLIP embeddings (not in git)
@@ -115,3 +135,8 @@ The PDFs are kept locally in `docs_imp\` and are not in git.
 - CausalCLIP: https://arxiv.org/abs/2512.13285
 - Explaining AI-Image Detection: https://arxiv.org/abs/2607.29581
 - DeeCLIP: https://arxiv.org/abs/2504.19876
+
+Not in `docs_imp\`, read on arXiv (full references are at the end of `results\FINDINGS.md`):
+- UnivFD (Ojha et al.): https://arxiv.org/abs/2302.10174
+- Wang et al., CNN-generated images: https://arxiv.org/abs/1912.11035
+- GenImage: https://arxiv.org/abs/2306.08571

@@ -1,0 +1,12 @@
+# Figures for the report
+
+Copied by `scripts/make_report.py` from the run folders. Do not edit by hand.
+
+- `modelA_resnet50_accuracy_per_generator.png`: from `runs/20261211-0616_resnet50_jpeg/figures/accuracy_per_generator.png`
+- `modelA_resnet50_loss_curve.png`: from `runs/20261211-0616_resnet50_jpeg/figures/loss_curve.png`
+- `modelB_linear_probe_accuracy_per_generator.png`: from `runs/20261210-2114_linearprobe_jpeg/figures/accuracy_per_generator.png`
+- `modelDv1_simplified_mask_accuracy_per_generator.png`: from `runs/20261210-2140_causalmask_jpeg-2/figures/accuracy_per_generator.png`
+- `modelDv2_causalclip_accuracy_per_generator.png`: from `runs/20261210-2225_causalclip_jpeg/figures/accuracy_per_generator.png`
+- `modelDv2_causalclip_aug_accuracy_per_generator.png`: from `runs/20261210-2245_causalclip-aug_jpeg/figures/accuracy_per_generator.png`
+- `modelB_linear_probe_aug_accuracy_per_generator.png`: from `runs/20261210-2242_linearprobe-aug_jpeg/figures/accuracy_per_generator.png`
+- `modelB_linear_probe_orig_no_jpeg_step_accuracy_per_generator.png`: from `runs/20261210-2123_linearprobe_orig/figures/accuracy_per_generator.png`

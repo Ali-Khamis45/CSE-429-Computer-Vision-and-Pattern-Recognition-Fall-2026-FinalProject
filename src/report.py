@@ -1,5 +1,10 @@
-"""Builds results/RESULTS.md from the run folders. Nothing is trained or evaluated here."""
+"""Builds results/RESULTS.md from the run folders. Nothing is trained or evaluated here.
+
+Also writes the report-ready copies: the tables T1 to T4 in results/tables/ (.md and
+.csv) and the key figures in results/figures_report/.
+"""
 import json
+import shutil
 
 import pandas as pd
 
@@ -9,6 +14,9 @@ from src.metrics import RANDOM_GUESS
 COLUMNS = config.GENERATORS + ["mean"]
 NO_BIGGAN = [g for g in config.GENERATORS if g != "biggan"]
 PUBLISHED_CSV = config.RESULTS_DIR / "published_baselines.csv"   # typed in by hand, with sources
+TABLES_DIR = config.RESULTS_DIR / "tables"            # report-ready tables T1 to T4 (.md and .csv)
+FIGURES_DIR = config.RESULTS_DIR / "figures_report"   # copies of the key figures
+T1_VARIANTS = ["orig", "res_only", "jpeg", "jpeg_res"]   # row order of table T1
 MISSING = "n/a"
 
 VARIANT_NOTES = {
@@ -63,7 +71,14 @@ def main_run(model, finished):
 
 
 def main_table(finished, published, metric):
-    """Rows = models A to D, published rows and random guess; columns = 8 generators + means."""
+    """The main table as markdown, with a last row for random guess."""
+    header, rows = main_table_rows(finished, published, metric)
+    rows.append(["random guess"] + [pct(RANDOM_GUESS)] * (len(header) - 1))
+    return markdown_table(header, rows)
+
+
+def main_table_rows(finished, published, metric):
+    """Rows = our models and the published rows; columns = 8 generators + means. Returns (header, rows)."""
     header = ["Model"] + COLUMNS + ["mean w/o biggan"]
     rows = []
     for model, label in config.MODEL_LABELS.items():
@@ -79,8 +94,7 @@ def main_table(finished, published, metric):
         known = [float(r[g]) for g in NO_BIGGAN if pd.notna(r[g])]
         mean7 = f"{sum(known) / len(known):.1f}" if len(known) == len(NO_BIGGAN) else MISSING
         rows.append([f"{r['method']} (published)"] + cells + [MISSING, mean7])
-    rows.append(["random guess"] + [pct(RANDOM_GUESS)] * (len(header) - 1))
-    return markdown_table(header, rows)
+    return header, rows
 
 
 def main_table_notes(finished, published):
@@ -148,38 +162,58 @@ def causal_mask_table(finished):
     tried = [r for r in finished if r["config"]["model"] == "causalmask"]
     if not tried:
         return []
-    chosen = main_run("causalmask", finished)
-    rows = []
-    for r in tried:
-        cfg, m = r["config"], r["metrics"]
-        mark = " **(main table)**" if chosen and cfg["run_name"] == chosen["config"]["run_name"] else ""
-        rows.append([f"`{cfg['run_name']}`{mark}", cfg["sparsity_weight"], cfg["hsic_weight"],
-                     f"{m['mask']['kept_dims']} / {m['mask']['total_dims']}",
-                     pct(m["holdout"]["accuracy"]), pct(m["mean"]["accuracy"]),
-                     pct(m["mean"]["average_precision"])])
+    header, rows = causal_mask_rows(finished)
     return ["## Model D v1 (simplified): settings tried", "",
             "Kept dimensions = mask value above 0.5. Holdout = 4,000 SD v1.4 images (used to choose); "
             "the mean columns are the test results over 8 generators (not used to choose).", "",
-            markdown_table(["Run", "Sparsity weight", "HSIC weight", "Kept dimensions",
-                            "Holdout accuracy (%)", "Mean accuracy (%)", "Mean AP (%)"], rows), ""]
+            markdown_table(header, code_first_column(rows), text_columns=2), ""]
 
 
-def causal_clip_table(finished):
-    """Every setting tried for Model D v2, so the choice of the main-table row can be checked."""
+def code_first_column(rows):
+    """The same rows with the run name (first column) in code style, for markdown."""
+    return [[f"`{row[0]}`"] + row[1:] for row in rows]
+
+
+def causal_mask_rows(finished):
+    """(header, rows) of the D v1 settings table. 'Main table' = yes for the chosen run."""
+    chosen = main_run("causalmask", finished)
+    rows = []
+    for r in finished:
+        cfg, m = r["config"], r["metrics"]
+        if cfg["model"] != "causalmask":
+            continue
+        mark = "yes" if chosen and cfg["run_name"] == chosen["config"]["run_name"] else ""
+        rows.append([cfg["run_name"], mark, cfg["sparsity_weight"], cfg["hsic_weight"],
+                     f"{m['mask']['kept_dims']} / {m['mask']['total_dims']}",
+                     pct(m["holdout"]["accuracy"]), pct(m["mean"]["accuracy"]),
+                     pct(m["mean"]["average_precision"])])
+    return ["Run", "Main table", "Sparsity weight", "HSIC weight", "Kept dimensions",
+            "Holdout accuracy (%)", "Mean accuracy (%)", "Mean AP (%)"], rows
+
+
+def causal_clip_rows(finished):
+    """(header, rows) of the D v2 settings table. 'Main table' = yes for the chosen run of each kind."""
     models = {"causalclip": "original", "causalclip-aug": "original + augmented"}
     tried = [r for r in finished if r["config"]["model"] in models]
-    if not tried:
-        return []
     chosen = [run["config"]["run_name"] for run in (main_run(m, finished) for m in models) if run]
     rows = []
     for r in sorted(tried, key=lambda r: list(models).index(r["config"]["model"])):   # no-aug runs first
         cfg, m = r["config"], r["metrics"]
-        mark = " **(main table)**" if cfg["run_name"] in chosen else ""
-        rows.append([f"`{cfg['run_name']}`{mark}", models[cfg["model"]], cfg["lr"], cfg["alpha"],
-                     cfg["beta"], cfg["sparsity_weight"], cfg["hsic_weight"], cfg["temperature"],
-                     cfg["drop_prob"], f"{m['mask']['mean_value']:.3f}",
+        rows.append([cfg["run_name"], "yes" if cfg["run_name"] in chosen else "", models[cfg["model"]],
+                     cfg["lr"], cfg["alpha"], cfg["beta"], cfg["sparsity_weight"], cfg["hsic_weight"],
+                     cfg["temperature"], cfg["drop_prob"], f"{m['mask']['mean_value']:.3f}",
                      pct(m["adversary_holdout_accuracy"]), pct(m["holdout"]["accuracy"]),
                      pct(m["mean"]["accuracy"]), pct(m["mean"]["average_precision"])])
+    return ["Run", "Main table", "Training features", "lr", "alpha", "beta", "Sparsity weight",
+            "HSIC weight", "Temperature", "p", "Mask mean", "Adversary (%)",
+            "Holdout accuracy (%)", "Mean accuracy (%)", "Mean AP (%)"], rows
+
+
+def causal_clip_table(finished):
+    """Every setting tried for Model D v2, so the choice of the main-table row can be checked."""
+    header, rows = causal_clip_rows(finished)
+    if not rows:
+        return []
     return ["## Model D v2 (faithful): settings tried", "",
             "The paper gives no loss weights, temperature or drop probability, so these are our "
             "choices. alpha = adversarial term, beta = consistency term, p = drop probability of the "
@@ -189,10 +223,115 @@ def causal_clip_table(finished):
             "to choose); the mean columns are the test results over 8 generators (not used to choose). "
             "The main-table run of each kind is the sparsest mask among the runs within 0.5 points of "
             "the best holdout accuracy.", "",
-            markdown_table(["Run", "Training features", "lr", "alpha", "beta", "Sparsity weight",
-                            "HSIC weight", "Temperature", "p", "Mask mean", "Adversary (%)",
-                            "Holdout accuracy (%)", "Mean accuracy (%)", "Mean AP (%)"],
-                           rows, text_columns=2), ""]
+            markdown_table(header, code_first_column(rows), text_columns=3), ""]
+
+
+# ---- report-ready tables and figures -------------------------------------------
+
+def shortcut_rows(finished):
+    """(header, rows): Model B on the four preprocessing variants, accuracy then average precision."""
+    runs_by_variant = newest_per_variant(finished, "linearprobe")
+    if main_run("linearprobe", finished):                       # jpeg: the frozen Model B run
+        runs_by_variant[config.MAIN_VARIANT] = main_run("linearprobe", finished)
+    rows = []
+    for metric, title in METRIC_TITLES.items():
+        for variant in T1_VARIANTS:
+            if variant in runs_by_variant:
+                m = runs_by_variant[variant]["metrics"]
+                values = dict(m["per_generator"], mean=m["mean"])
+                rows.append([f"B on {variant}", title] + [pct(values[c][metric]) for c in COLUMNS])
+    return ["Model", "Metric"] + COLUMNS, rows
+
+
+def write_table(name, caption, parts):
+    """Write results/tables/<name>.md and results/tables/<name>.csv.
+
+    parts = [(subtitle, header, rows, text_columns), ...]. Most tables have one
+    part with subtitle "". Both files start with the caption. In the .csv the
+    caption is a comment line starting with '#', so pandas reads the file with
+    pd.read_csv(file, comment="#").
+    """
+    TABLES_DIR.mkdir(parents=True, exist_ok=True)
+    number = name.split("_")[0]
+    md, frames = [f"**Table {number}.** {caption}", ""], []
+    for subtitle, header, rows, text_columns in parts:
+        if subtitle:
+            md += [f"{subtitle}:", ""]
+        md += [markdown_table(header, rows, text_columns), ""]
+        frame = pd.DataFrame(rows, columns=header).replace(MISSING, "")
+        if subtitle:
+            frame.insert(0, "Part", subtitle)
+        frames.append(frame)
+    (TABLES_DIR / f"{name}.md").write_text("\n".join(md), encoding="utf-8")
+    with open(TABLES_DIR / f"{name}.csv", "w", newline="", encoding="utf-8") as f:
+        f.write(f"# Table {number}. {caption}\n")
+        pd.concat(frames).to_csv(f, index=False)
+
+
+def write_report_tables(finished, published):
+    """The tables of the written report, each as its own .md and .csv file in results/tables/."""
+    setup = ("trained on SD v1.4 only, tested on the val images of 8 generators "
+             "(1,000 real + 1,000 fake each)")
+    jpeg = f"`{config.MAIN_VARIANT}` protocol (every image, real and fake, re-encoded to JPEG quality {config.JPEG_QUALITY})"
+    not_run = [label.split(":")[0] for model, label in config.MODEL_LABELS.items()
+               if main_run(model, finished) is None]
+    missing = f" Not run yet: {', '.join(not_run)}." if not_run else ""
+
+    header, rows = shortcut_rows(finished)
+    write_table("T1_format_shortcut",
+                "File-format shortcut: Model B (linear probe on frozen CLIP ViT-L/14) trained and tested "
+                "on four preprocessing variants, in %. orig = files as they are (real = JPEG, fake = PNG); "
+                "res_only = every image resized to 256 px, no JPEG step; jpeg = every image re-encoded to "
+                f"JPEG quality {config.JPEG_QUALITY} (the main protocol); jpeg_res = resized, then JPEG. "
+                f"Each row is {setup}.",
+                [("", header, rows, 2)])
+    for name, metric in (("T2_main", "accuracy"), ("T3_main_ap", "average_precision")):
+        header, rows = main_table_rows(finished, published, metric)
+        threshold = " (threshold 0.5)" if metric == "accuracy" else ""
+        write_table(name,
+                    f"Cross-generator {METRIC_TITLES[metric]}{threshold} of all models, {setup}. Our rows use "
+                    f"the {jpeg}. The published rows are copied from the CausalCLIP paper and use that "
+                    f"paper's setup, which mentions no JPEG step; {MISSING} = not reported. Random guess = "
+                    f"{pct(RANDOM_GUESS)}.{missing}",
+                    [("", header, rows, 1)])
+    v1_header, v1_rows = causal_mask_rows(finished)
+    v2_header, v2_rows = causal_clip_rows(finished)
+    write_table("T4_d_settings",
+                f"All settings tried for Model D on the {jpeg}, {setup}. The main-table run of each kind "
+                "was chosen on the holdout only (4,000 SD v1.4 images): the sparsest mask among the runs "
+                "within 0.5 points of the best holdout accuracy. The mean test columns were not used to "
+                "choose. All numbers in %, except the weights and the mask columns.",
+                [("D v1 (simplified mask)", v1_header, v1_rows, 2),
+                 ("D v2 (CausalCLIP as in the paper)", v2_header, v2_rows, 3)])
+
+
+def write_report_figures(finished):
+    """Copy the key figures from the run folders to results/figures_report/ under clear names."""
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+    for old in FIGURES_DIR.glob("*.png"):
+        old.unlink()
+    # (file name start, run, figures to copy)
+    picks = []
+    for model in config.MODEL_LABELS:
+        figures = ["accuracy_per_generator"]
+        if model in ("resnet50", "cliplora"):           # trained on images: the curves are worth showing
+            figures += ["loss_curve", "test_per_epoch"]
+        picks.append((config.MODEL_FILE_NAMES[model], main_run(model, finished), figures))
+    picks.append(("modelB_linear_probe_orig_no_jpeg_step",
+                  newest_per_variant(finished, "linearprobe").get("orig"), ["accuracy_per_generator"]))
+
+    index = ["# Figures for the report", "",
+             "Copied by `scripts/make_report.py` from the run folders. Do not edit by hand.", ""]
+    for name, run, figures in picks:
+        if run is None:
+            continue
+        run_name = run["config"]["run_name"]
+        for figure in figures:
+            source = config.RUNS_DIR / run_name / "figures" / f"{figure}.png"
+            if source.exists():
+                shutil.copyfile(source, FIGURES_DIR / f"{name}_{figure}.png")
+                index.append(f"- `{name}_{figure}.png`: from `runs/{run_name}/figures/{figure}.png`")
+    (FIGURES_DIR / "INDEX.md").write_text("\n".join(index) + "\n", encoding="utf-8")
 
 
 def flatten(d, prefix=""):
@@ -270,4 +409,8 @@ def write_results_md():
     config.RESULTS_DIR.mkdir(exist_ok=True)
     path = config.RESULTS_DIR / "RESULTS.md"
     path.write_text("\n".join(out), encoding="utf-8")
+
+    # the same numbers once more, as separate files for the written report
+    write_report_tables(finished, published)
+    write_report_figures(finished)
     return path
