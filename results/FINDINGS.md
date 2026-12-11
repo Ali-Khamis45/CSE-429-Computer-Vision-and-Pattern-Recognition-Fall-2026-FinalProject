@@ -1,14 +1,14 @@
 # Findings: our results next to what the papers claim
 
-This file is written by hand and updated after every new experiment. The numbers come from the generated tables in `results/tables/` (T1 to T4) and from the run folders in `runs/`.
+This file is written by hand and updated after every new experiment. The numbers come from the generated tables in `results/tables/` (T1 to T5) and from the run folders in `runs/`.
 
-**Setup of every result of ours.** Trained on Stable Diffusion v1.4 only (18,000 real + 18,000 fake images; 2,000 + 2,000 more as holdout). Tested on the val images of 8 generators, 1,000 real + 1,000 fake each. Unless a finding says otherwise, the `jpeg` protocol is used: every image, real and fake, is re-encoded to JPEG quality 95 before it reaches a model. Accuracy uses a threshold of 0.5. Every setting was chosen on the holdout, never on the test generators.
+**Setup of every result of ours.** Trained on Stable Diffusion v1.4 only (18,000 real + 18,000 fake images; 2,000 + 2,000 more as holdout). Tested on the val images of 8 generators, 1,000 real + 1,000 fake each. Unless a finding says otherwise, the `jpeg` protocol is used: every image, real and fake, is re-encoded to JPEG quality 95 before it reaches a model. Accuracy uses a threshold of 0.5 (F11 looks at other thresholds). Every setting was chosen on the holdout, never on the test generators.
 
 **Noise.** With 2,000 test images per generator, a difference of about 2 points on one generator is noise. Every model was trained once, with one seed.
 
 **Where the paper claims were read.**
 - Kuturin et al., CausalCLIP (Liu et al.) and DeeCLIP: the PDFs in `docs_imp/`. Page numbers are PDF pages.
-- Ojha et al., Wang et al. and GenImage (Zhu et al.): the arXiv abstract page and the HTML version of the arXiv paper (ar5iv). That version has no page numbers, so sections and tables are given. The quotes and table numbers were taken from the HTML text by a fetch tool; **check them against the PDF by eye before they go into the final report.**
+- Ojha et al., Wang et al. and GenImage (Zhu et al.): the arXiv abstract page and the HTML version of the arXiv paper (ar5iv). That version has no page numbers, so sections and tables are given. The quotes and table numbers were taken from the HTML text by a fetch tool; **check them against the PDF by eye before they go into the final report.** Exception: where a page number is given for one of these three papers (F11, and GenImage Table 3 in F2), the passage was read in the text of the arXiv PDF, and the page is a page of that PDF.
 - "Not found in the paper" means we searched the text and did not find the statement.
 
 ## Overview
@@ -25,6 +25,7 @@ This file is written by hand and updated after every new experiment. The numbers
 | F8 | LoRA on CLIP (Model C) raises average precision on unseen generators but lowers accuracy at the fixed threshold | Partly confirmed |
 | F9 | Do heatmaps show what the detector uses? | Not tested yet |
 | F10 | Robustness to JPEG, blur and resizing at test time | Not tested yet |
+| F11 | A threshold set from real holdout images only lifts Model C from 66.6% to 81.2% on the unseen generators; it does not help the ResNet-50 | Partly confirmed |
 
 ---
 
@@ -65,7 +66,7 @@ This file is written by hand and updated after every new experiment. The numbers
 
 **2. What the papers say.**
 - Ojha et al. 2023, Abstract: when a network is trained for real-vs-fake classification, "the real class becomes a 'sink' class holding anything that is not fake", and this includes generated images from models that were not seen in training. Their Table 1 (Section 3.2) shows it for a ResNet-50 trained on ProGAN: on latent diffusion (LDM) it gets 99.61% of the real images right and 3.05% of the fake ones; on guided diffusion 99.14% and 4.67%; on DALL-E 99.61% and 4.9%.
-- Zhu et al. 2023 (GenImage), Table 3: a ResNet-50 trained on SD V1.4 reaches 99.9% on SD V1.4, 99.7% on SD V1.5 and 98.2% on Wukong, but 54.9% on Midjourney, 53.5% on ADM, 61.9% on GLIDE, 56.6% on VQDM and 52.0% on BigGAN (average 72.1%).
+- Zhu et al. 2023 (GenImage), Table 3 (p. 6 of the arXiv PDF; this row is also in our `T2_main` as a published row): a ResNet-50 trained on SD V1.4 reaches 99.9% on SD V1.4, 99.7% on SD V1.5 and 98.2% on Wukong, but 54.9% on Midjourney, 53.5% on ADM, 61.9% on GLIDE, 56.6% on VQDM and 52.0% on BigGAN (average 72.1%).
 - Wang et al. 2020 claim something narrower, and it should not be stretched. Abstract: a ResNet-50 trained on ProGAN alone "is able to generalize surprisingly well" to other generators. This holds for the 11 CNN-based generators they tested, with 720,000 training images and with blur and JPEG augmentation (Section 4.1). No diffusion model is tested. Section 4.5 limits the claim to future generators that "use similar underlying building blocks", and Section 5 adds that "this does not mean that the current situation will persist."
 
 **3. Our evidence.** Table `T2_main`, row A, and the per-image scores in `runs/20261211-0616_resnet50_jpeg/predictions/`.
@@ -87,10 +88,10 @@ Model C (CLIP + LoRA, also trained on the images) shows the same pattern in accu
 
 **6. Caveats.**
 - Noise: about 2 points per generator; the differences here are far larger.
-- Against GenImage Table 3 our setup differs: we use the JPEG step and 36,000 training images, GenImage trains on its full SD V1.4 set and mentions no format step. Midjourney (66.2 against 54.9) and GLIDE (50.3 against 61.9) differ by more than noise; we did not look into why.
+- Against GenImage Table 3 our setup differs: we use the JPEG step, 36,000 training images and ImageNet weights as the starting point. GenImage trains on its SD V1.4 training subset, mentions no format step, and says of its backbones "We train them from scratch for binary classification" (Section 3.2, p. 5); it gives no image size, augmentation or optimizer. Midjourney (66.2 against 54.9) and GLIDE (50.3 against 61.9) differ by more than noise; we did not look into why.
 - Against Ojha et al. the training generator differs (SD v1.4 here, ProGAN there) and so do the test generators. The pattern is the same, the numbers are not comparable.
 - Model A was trained without blur or JPEG augmentation and with one seed.
-- For ADM, VQDM and BigGAN the average precision is below 50% (46% to 48%), so a different threshold would not help. For Midjourney it would (AP 86.9%, accuracy 66.2%).
+- For ADM, VQDM and BigGAN the average precision is below 50% (46% to 48%), so a different threshold would not help. For Midjourney it would (AP 86.9%, accuracy 66.2%). F11 tests this: with a threshold set from real holdout images, Model A goes from 66.2% to 75.9% on Midjourney and stays at 49% to 51% on ADM, GLIDE, VQDM and BigGAN.
 
 ---
 
@@ -276,12 +277,12 @@ Runs: the main-table runs of A, B, C, D v1 and D v2 (names in F2, F3, F5 and F8)
 
 **4. Verdict.** Partly confirmed. In average precision, LoRA did not cost generalization: it is higher than frozen CLIP on 6 of the 7 unseen generators. In accuracy at a fixed threshold it did.
 
-**5. Explanation.** LoRA lets the model fit SD v1.4 completely (holdout 100%). The scores then become extreme: SD-like images get scores near 1 and everything else scores near 0. Fake images from other generators still score a little higher than real images, which is why AP is high, but both sit far below 0.5, so all of them are called "real". This is the sink class of Ojha et al. (F2) again, now in a model whose ranking is still good. For the ResNet-50 the ranking was lost too (AP below 50% on three generators). Hypothesis: with a threshold fitted to a few images of other generators, Model C would be more accurate than Model B. We did not test it, and it would need data that our protocol does not allow for selection.
+**5. Explanation.** LoRA lets the model fit SD v1.4 completely (holdout 100%). The scores then become extreme: SD-like images get scores near 1 and everything else scores near 0. Fake images from other generators still score a little higher than real images, which is why AP is high, but both sit far below 0.5, so all of them are called "real". This is the sink class of Ojha et al. (F2) again, now in a model whose ranking is still good. For the ResNet-50 the ranking was lost too (AP below 50% on three generators). This was a hypothesis when Model C was run; F11 then tested it with a threshold that is set from real holdout images only. With that threshold Model C reaches 81.2% on the unseen generators, above Model B (77.3% with the same kind of threshold).
 
 **6. Caveats.**
 - We tested LoRA with a linear head only, not the DeeCLIP system, and we trained on SD v1.4, not ProGAN. This says little about DeeCLIP's own numbers.
 - One run, one seed, learning rates not tuned (1e-4 for LoRA, 1e-2 for the head).
-- The holdout is 100% right from 1.25 epochs on, so it can no longer tell checkpoints apart, and it cannot be used to place the threshold.
+- The holdout is 100% right from 1.25 epochs on, so it can no longer tell checkpoints apart, and holdout accuracy cannot be used to place the threshold (F11 uses the real holdout images alone instead).
 - The per-epoch test numbers cover two epochs only. They show no harm from the second epoch; they say little about much longer training.
 - Noise: about 2 points per generator. The AP difference on GLIDE (+1.0) is inside it; ADM (-3.1) is just outside.
 
@@ -296,6 +297,53 @@ Runs: the main-table runs of A, B, C, D v1 and D v2 (names in F2, F3, F5 and F8)
 - **What the papers say.** Wang et al. 2020, Section 4.2: models trained with augmentation are more robust to the post-processing they were trained with. Zhu et al. 2023, Section 3.3 and Table 5: detectors lose accuracy on low-resolution, JPEG-compressed and blurred test images. Keita et al. 2025, Abstract: DeeCLIP is built to be robust to compression and blurring.
 - **Our evidence.** None. All our test images go through the same JPEG quality 95 step and nothing else. F1 only compares four fixed preprocessing variants that are applied to training and test images alike.
 - **Verdict.** Not tested yet.
+
+## F11. A decision threshold set from real images only
+
+**1. Finding.** With a threshold placed by the real holdout images alone (5% of them called fake), Model C goes from 66.6% to 81.2% accuracy on the 7 unseen generators and becomes our most accurate model; ADM and VQDM stay low, and the same kind of threshold does almost nothing for the ResNet-50.
+
+**2. What the papers say.**
+- Ojha et al. 2023, Section 5.3 (p. 6): for the trained baselines the threshold is tuned on held-out validation images of the training generator. They add an "oracle" version, where the threshold is calibrated on each test set. Table 3 (p. 7): the oracle threshold raises the average accuracy of their trained CNN baseline from 64.73% to 76.26%, which is still below their nearest-neighbour model on CLIP features (84.25%). Section 6.2 (p. 7): "This shows that the issue with training neural networks for this task is not just the improper threshold at test time."
+- Wang et al. 2020, Appendix A.6 (p. 11) and Table 5 (p. 13): accuracy of the ProGAN-trained classifier with the threshold from training ("uncalibrated"), after calibration with one real and one fake image of the test set ("two-shot"), and with the best threshold on the test set ("oracle"). On their two hardest test sets: SAN 50.5 / 54.8 / 68.0, DeepFake 53.5 / 65.7 / 80.7.
+- A threshold set from real images only, or the true positive rate at a fixed false positive rate: not found in either paper. Both papers calibrate with fake images of the test set. Our threshold never sees them.
+
+**3. Our evidence.** Table `T5_threshold` (all parts and all seven models). The logits are in `runs/<run>/logits/` of the seven main-table runs; they were computed once from the saved `best.pt` by `scripts/threshold_analysis.py`. `t_95` and `t_99` are the 95th and 99th percentile of the logits of the 2,000 real holdout images. FPR = share of real images called fake, TPR = share of fake images called fake.
+
+| Accuracy (%) | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean | unseen (7) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| C at 0.5 | 65.5 | 100.0 | 99.8 | 50.0 | 50.3 | 99.8 | 50.6 | 50.0 | 70.7 | 66.6 |
+| C at t_95 | 93.8 | 97.9 | 97.9 | 54.2 | 81.7 | 97.5 | 62.4 | 81.0 | 83.3 | 81.2 |
+| C at t_99 | 88.6 | 99.7 | 99.6 | 50.3 | 64.1 | 99.5 | 54.2 | 54.1 | 76.3 | 72.9 |
+| B at 0.5 | 85.5 | 97.2 | 97.0 | 59.6 | 79.9 | 90.8 | 56.5 | 56.5 | 77.9 | 75.1 |
+| B at t_95 | 87.2 | 96.5 | 96.4 | 62.2 | 83.6 | 92.2 | 59.8 | 59.8 | 79.7 | 77.3 |
+| A at 0.5 | 66.2 | 99.1 | 98.7 | 49.5 | 50.3 | 97.0 | 49.5 | 49.4 | 70.0 | 65.8 |
+| A at t_95 | 75.9 | 98.1 | 97.5 | 48.7 | 51.2 | 96.7 | 48.9 | 48.5 | 70.7 | 66.8 |
+
+| Model C, other numbers (%) | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean | unseen (7) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| FPR of t_95 on the real test images (target 5.0) | 3.8 | 4.3 | 4.2 | 5.0 | 4.4 | 5.1 | 4.9 | 4.7 | 4.5 | 4.6 |
+| TPR at 5% FPR (comparison only) | 93.0 | 100.0 | 100.0 | 13.4 | 70.5 | 100.0 | 30.3 | 70.1 | 72.2 | 68.2 |
+| TPR at 1% FPR (comparison only) | 80.1 | 100.0 | 100.0 | 1.5 | 28.4 | 99.9 | 12.1 | 2.4 | 53.1 | 46.3 |
+
+- Accuracy on the 7 unseen generators, at 0.5 -> at t_95, all models: A 65.8 -> 66.8, B 75.1 -> 77.3, C 66.6 -> 81.2, D v1 74.7 -> 76.4, D v2 74.7 -> 76.8, D v2 + aug 74.1 -> 79.1, B + aug 73.6 -> 76.4.
+- At t_99, Model C is at 72.9% on the unseen generators. Every other model is below its own result at 0.5 (Model B 69.7%).
+- Does the threshold carry over to the test sets? t_95 should call 5% of real images fake. On the real test images it calls 3.8% to 5.1% fake for Model C and 3.4% to 5.4% for Model A, but 5.5% to 8.8% for the five models on frozen CLIP features (means 6.5% to 8.1%).
+- Where the thresholds are: for Model C, t_95 is logit -7.59 (score 0.0005); for Model B, logit -0.87 (score 0.30); for Model A, logit -4.10 (score 0.016).
+- "TPR at 5% FPR" sets the threshold on each generator's own real test images. It is the usual threshold-free comparison and is not a result of our rule. Mean over the unseen generators: C 68.2, D v2 + aug 61.4, D v2 57.9, B 55.9, D v1 54.8, B + aug 52.9, A 38.4.
+
+**4. Verdict.** Partly confirmed. For Model C the threshold was most of the problem: of the five generators where it was at 50% to 66%, three are at 81% to 94% with t_95 (Midjourney, GLIDE, BigGAN). ADM (54.2%) and VQDM (62.4%) are not recovered. For Model A a better threshold does not help, which agrees with the statement of Ojha et al. about a trained CNN.
+
+**5. Explanation.** Model C puts real photos in a narrow band of logits: the median is about -9.0 on the holdout and on every test set. SD v1.4 fakes are near +8. Fakes of the other generators lie just above the real band (median logit -3.1 for Midjourney, -7.3 for BigGAN, -8.4 for ADM), far below the usual threshold of 0. t_95 = -7.59 sits at the upper edge of the real band, so most Midjourney, GLIDE and BigGAN fakes are above it. ADM and VQDM fakes overlap the real band too much: with 5% of real images called fake, only 13% and 30% of them are caught. For the ResNet-50, the fakes of ADM, VQDM and BigGAN have the same logits as real photos (ADM: median -14.9 for fakes, -14.7 for real images), so no threshold can separate them. For the models on frozen features, 0.5 was already close to t_95 (score 0.30 for Model B), so little changes. The rule can work because all real images, in the holdout and in every test set, are ImageNet photos that went through the same JPEG step: the real band is in the same place everywhere.
+
+**6. Caveats.**
+- t_95 has a price by design: 5% of real images are called fake, so accuracy cannot be above 97.5%. On SD v1.4, SD v1.5 and Wukong, Model C loses about 2 points.
+- t_95 and t_99 were both fixed before we looked at the test results, and both are reported. Picking the better of the two from the table would be a choice made on the test generators. At t_99 the gain for Model C is much smaller.
+- The threshold carries over because the real test images are of the same kind as the real holdout images. With other real photos (other cameras, other compression) the share of false alarms would not stay at 5%. We did not test this.
+- For the models on frozen CLIP features, t_95 calls 5.5% to 8.8% of the real test images fake, not 5%. A part of their gain at t_95 comes from these extra false alarms; "TPR at 5% FPR" is the fairer comparison for them. We did not look into the reason. Hypothesis: the holdout images are ImageNet training images and were also used to pick the epoch, the test images are ImageNet validation images.
+- Noise: about 2 points per generator. A percentile from 2,000 real holdout images is uncertain by about 0.5 points of FPR. The 1% FPR numbers rest on 10 real images per test set and are rough.
+- Model C's logits are computed in half precision: the 2,000 real holdout images have only 338 different values, so ties at the threshold are possible.
+- Against the papers: they train on ProGAN and calibrate with fake test images; the numbers cannot be compared, only the direction.
+- One run per model, one seed.
 
 ---
 

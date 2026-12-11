@@ -7,6 +7,8 @@ Writes:
                                 T2_main             all models, accuracy
                                 T3_main_ap          all models, average precision
                                 T4_d_settings       the Model D settings tried
+                                T5_threshold        threshold set from real holdout images only
+                                                    (needs scripts/threshold_analysis.py first)
                               (the first line of every file is its caption; read the
                                .csv files with pd.read_csv(file, comment="#"))
   results/figures_report/     copies of the key figures, with INDEX.md saying where each is from

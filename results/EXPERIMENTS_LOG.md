@@ -180,3 +180,30 @@ Main-table run: `20261211-0714_cliplora_jpeg` (one run, frozen). Scripts: `scrip
   - Test numbers after every epoch (`test_per_epoch.csv`, analysis only, never used to choose): two epochs were completed. From epoch 1 to epoch 2 nothing got worse on the other generators. AP rose on all of them (ADM 61.3 -> 69.3, GLIDE 86.3 -> 90.7, VQDM 71.9 -> 78.9, Midjourney 95.6 -> 97.9, BigGAN 89.5 -> 90.5); accuracy stayed at 50% on four of them and rose on Midjourney (52.4 -> 63.8) and Wukong (94.7 -> 99.9). The fall from Model B's accuracy to 50% had already happened by the end of the first epoch.
 - **Figures:** `figures/test_per_epoch.png` (accuracy) and `figures/test_per_epoch_ap.png` (AP), each with the holdout curve and Model B as a level line. Model A is not in them: only its checkpoints of epoch 9 and 10 exist.
 - **Limits:** one run, one seed, learning rates not tuned. Only two points per generator in the per-epoch figure, so it says little about much longer training. We cannot fix the threshold with the holdout: every holdout image is already on the right side by a wide margin. The 2-point noise limit applies to every per-generator number.
+## 2026-12-11: Threshold analysis, threshold set from real holdout images only (no training)
+
+Scripts: `scripts/threshold_analysis.py`, `src/thresholds.py`. Table: `results/tables/T5_threshold`. Runs used: the seven main-table runs (A, B, C, D v1, D v2, D v2 + aug, B + aug).
+
+- **What we ran:** nothing was trained. For the main-table run of every model we computed the logit (the output before the sigmoid) of the 4,000 holdout images and of the 16,000 test images with the saved `best.pt`, and saved them in `runs/<run>/logits/`. Models A and C read the images again (about 2 and 5 minutes); the other models use the saved CLIP features (seconds). Check: at the usual threshold the saved logits give exactly the accuracy in `metrics.json`, for every generator and the holdout, for all seven runs. Then two thresholds were set from the 2,000 REAL holdout images only: `t_95` and `t_99`, the 95th and 99th percentile of their logits. With them 5% and 1% of the real holdout images are called fake.
+- **Why:** Model C has the best AP but 50% accuracy on four generators, so its threshold of 0.5 is in the wrong place. The holdout accuracy cannot place a better one (it is 100%). Real images can: every real image we have is an ImageNet photo, so the real holdout images tell us where real images lie without touching a test generator.
+- **Why logits:** the saved prediction files hold scores rounded to 6 digits. For Model C the real images have scores around 0.0001, so most of the information is lost in rounding.
+- **Rule kept:** fake images of the test generators are never used to choose a threshold. `t_95` and `t_99` were fixed before the test numbers were looked at, and both are reported. The two "TPR at a fixed FPR" parts of T5 set the threshold on each generator's own real test images; they are the usual threshold-free comparison and are marked "comparison only".
+- **Key numbers** (accuracy in %, mean over the 7 unseen generators, at 0.5 -> at `t_95`): A 65.8 -> 66.8, B 75.1 -> 77.3, **C 66.6 -> 81.2**, D v1 74.7 -> 76.4, D v2 74.7 -> 76.8, D v2 + aug 74.1 -> 79.1, B + aug 73.6 -> 76.4. Mean over all 8: C 70.7 -> 83.3, B 77.9 -> 79.7.
+
+| Model C | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| accuracy at 0.5 | 65.5 | 100.0 | 99.8 | 50.0 | 50.3 | 99.8 | 50.6 | 50.0 |
+| accuracy at t_95 | 93.8 | 97.9 | 97.9 | 54.2 | 81.7 | 97.5 | 62.4 | 81.0 |
+| accuracy at t_99 | 88.6 | 99.7 | 99.6 | 50.3 | 64.1 | 99.5 | 54.2 | 54.1 |
+| FPR of t_95 on the real test images | 3.8 | 4.3 | 4.2 | 5.0 | 4.4 | 5.1 | 4.9 | 4.7 |
+| TPR at 5% FPR (comparison only) | 93.0 | 100.0 | 100.0 | 13.4 | 70.5 | 100.0 | 30.3 | 70.1 |
+
+- **What we learned:**
+  - A real-only threshold recovers most of Model C's accuracy. With `t_95` it is the most accurate model we have on the unseen generators (81.2%; Model B 77.3% with its own `t_95`, 75.1% at 0.5). Midjourney, GLIDE and BigGAN go from 50-66% to 81-94%.
+  - ADM (54.2%) and VQDM (62.4%) are not recovered. Their fakes lie inside the band of the real images: with 5% of real images called fake, only 13% and 30% of them are caught.
+  - The threshold carries over for Model C: `t_95` calls 3.8% to 5.1% of the real test images fake (target 5%). Real images get a median logit of about -9.0 on the holdout and on all 8 test sets.
+  - Model A is not helped (65.8 -> 66.8). Only Midjourney moves (66.2 -> 75.9). On ADM, VQDM and BigGAN its fakes have the same logits as real photos, so no threshold can separate them. This is what Ojha et al. say about a trained CNN (the issue "is not just the improper threshold at test time").
+  - The models on frozen features gain 1.7 to 5.0 points. For them `t_95` calls 5.5% to 8.8% of the real test images fake, so a part of this gain comes from extra false alarms. At exactly 5% FPR on each test set, Model C still leads (TPR 68.2% on the unseen generators; D v2 + aug 61.4, D v2 57.9, B 55.9, D v1 54.8, B + aug 52.9, A 38.4).
+  - `t_99` is too strict for every model but C (C 72.9%; B falls to 69.7%).
+- **Also done:** the ResNet-50 row of GenImage Table 3 (p. 6 of the arXiv PDF) is now a published row in `T2_main` (accuracy only; the paper reports no AP). Its mean over 8 generators is 72.1% (Model A: 70.0%).
+- **Limits:** the rule works because the real test images are the same kind of image as the real holdout images (ImageNet, same JPEG step); with other real photos the 5% would not hold, and we did not test that. `t_95` costs up to 2.5 points where the model was already right (SD v1.4, SD v1.5, Wukong). The 1% FPR numbers rest on 10 real images per test set. Model C's logits are fp16 (338 different values among the 2,000 real holdout images). One run per model, one seed; 2-point noise per generator.

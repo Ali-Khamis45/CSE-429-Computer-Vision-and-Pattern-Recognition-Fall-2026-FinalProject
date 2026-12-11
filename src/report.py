@@ -1,20 +1,21 @@
 """Builds results/RESULTS.md from the run folders. Nothing is trained or evaluated here.
 
-Also writes the report-ready copies: the tables T1 to T4 in results/tables/ (.md and
+Also writes the report-ready copies: the tables T1 to T5 in results/tables/ (.md and
 .csv) and the key figures in results/figures_report/.
 """
 import json
+import math
 import shutil
 
 import pandas as pd
 
-from src import config, runs
+from src import config, runs, thresholds
 from src.metrics import RANDOM_GUESS
 
 COLUMNS = config.GENERATORS + ["mean"]
 NO_BIGGAN = [g for g in config.GENERATORS if g != "biggan"]
 PUBLISHED_CSV = config.RESULTS_DIR / "published_baselines.csv"   # typed in by hand, with sources
-TABLES_DIR = config.RESULTS_DIR / "tables"            # report-ready tables T1 to T4 (.md and .csv)
+TABLES_DIR = config.RESULTS_DIR / "tables"            # report-ready tables T1 to T5 (.md and .csv)
 FIGURES_DIR = config.RESULTS_DIR / "figures_report"   # copies of the key figures
 T1_VARIANTS = ["orig", "res_only", "jpeg", "jpeg_res"]   # row order of table T1
 MISSING = "n/a"
@@ -91,17 +92,26 @@ def main_table_rows(finished, published, metric):
                        f"{sum(values[g] for g in NO_BIGGAN) / len(NO_BIGGAN):.1f}"])
     for _, r in published[published.metric == metric].iterrows():
         cells = [f"{float(r[g]):.1f}" if pd.notna(r[g]) else MISSING for g in config.GENERATORS]
-        known = [float(r[g]) for g in NO_BIGGAN if pd.notna(r[g])]
-        mean7 = f"{sum(known) / len(known):.1f}" if len(known) == len(NO_BIGGAN) else MISSING
-        rows.append([f"{r['method']} (published)"] + cells + [MISSING, mean7])
+        # a mean is only given if the paper has a number for every generator in it
+        means = []
+        for generators in (config.GENERATORS, NO_BIGGAN):
+            known = [float(r[g]) for g in generators if pd.notna(r[g])]
+            means.append(f"{sum(known) / len(known):.1f}" if len(known) == len(generators) else MISSING)
+        rows.append([f"{r['method']} (published)"] + cells + means)
     return header, rows
+
+
+def published_sources(published, metric):
+    """One sentence part naming where each published row of this metric was copied from."""
+    rows = published[published.metric == metric]
+    return "; ".join(f"{r['method']}: {r['source']}" for _, r in rows.iterrows())
 
 
 def main_table_notes(finished, published):
     out = ["Notes on the main tables:", "",
-           "- `mean` is over all 8 generators. `mean w/o biggan` is over the 7 generators that the "
-           "published rows also report; it is computed by us for every row.",
-           f"- `{MISSING}`: the paper has no number for this cell."]
+           "- `mean` is over all 8 generators. `mean w/o biggan` is over the 7 generators that every "
+           "published row reports. Both are computed by us for every row.",
+           f"- `{MISSING}`: the paper has no number for this cell (or for one of the cells of this mean)."]
     not_run = []
     for model, label in config.MODEL_LABELS.items():
         run = main_run(model, finished)
@@ -290,9 +300,9 @@ def write_report_tables(finished, published):
         threshold = " (threshold 0.5)" if metric == "accuracy" else ""
         write_table(name,
                     f"Cross-generator {METRIC_TITLES[metric]}{threshold} of all models, {setup}. Our rows use "
-                    f"the {jpeg}. The published rows are copied from the CausalCLIP paper and use that "
-                    f"paper's setup, which mentions no JPEG step; {MISSING} = not reported. Random guess = "
-                    f"{pct(RANDOM_GUESS)}.{missing}",
+                    f"the {jpeg}. The published rows are copied from other papers and use those papers' "
+                    f"setups, which mention no JPEG step ({published_sources(published, metric)}); "
+                    f"{MISSING} = not reported. Random guess = {pct(RANDOM_GUESS)}.{missing}",
                     [("", header, rows, 1)])
     v1_header, v1_rows = causal_mask_rows(finished)
     v2_header, v2_rows = causal_clip_rows(finished)
@@ -303,6 +313,81 @@ def write_report_tables(finished, published):
                 "choose. All numbers in %, except the weights and the mask columns.",
                 [("D v1 (simplified mask)", v1_header, v1_rows, 2),
                  ("D v2 (CausalCLIP as in the paper)", v2_header, v2_rows, 3)])
+    parts = threshold_parts(finished)
+    if parts:                                   # only after scripts/threshold_analysis.py has run
+        write_table("T5_threshold", f"{THRESHOLD_CAPTION} Rows: our models on the {jpeg}, {setup}.", parts)
+
+
+# ---- threshold analysis (table T5) -----------------------------------------------
+
+THRESHOLD_CAPTION = (
+    "Threshold analysis. Instead of 0.5, the decision threshold is set from the 2,000 REAL holdout "
+    "images only (ImageNet photos from the SD v1.4 training folder, not trained on): t_95 and t_99 are "
+    "the 95th and 99th percentile of their logits, so 5% and 1% of the real holdout images are called "
+    "fake. Fake images of the test generators are never used to choose a threshold. The two 'TPR at a "
+    "fixed FPR' parts are for comparison only: there the threshold is set on each generator's own "
+    "real test images. FPR = share of real images called fake, TPR = share of fake images called "
+    "fake. All numbers in %, except the thresholds.")
+
+
+def threshold_parts(finished):
+    """The parts of table T5, as [(subtitle, header, rows, text_columns), ...].
+
+    One row per model whose main-table run has saved logits (runs/<run>/logits/,
+    written by scripts/threshold_analysis.py). Empty list if no run has them.
+    """
+    analysed = []                               # (model label, thresholds, per-generator table)
+    for model, label in config.MODEL_LABELS.items():
+        run = main_run(model, finished)
+        run_dir = config.RUNS_DIR / run["config"]["run_name"] if run else None
+        if run_dir and thresholds.has_logits(run_dir):
+            cut, table = thresholds.analyse(thresholds.load_logits(run_dir))
+            analysed.append((label, cut, table.set_index("generator")))
+    if not analysed:
+        return []
+
+    def sigmoid(x):
+        return 1 / (1 + math.exp(-x))
+
+    def part(subtitle, column):
+        """One part: the given column of every model's table, in %, with the two means."""
+        rows = []
+        for label, _, table in analysed:
+            values = 100 * table[column]
+            unseen = values.drop(config.TRAIN_GENERATOR)
+            rows.append([label] + [f"{values[g]:.1f}" for g in config.GENERATORS]
+                        + [f"{values.mean():.1f}", f"{unseen.mean():.1f}"])
+        return (subtitle, ["Model"] + config.GENERATORS + ["mean", "mean unseen (7)"], rows, 1)
+
+    threshold_rows = [[label, f"{cut['t_95']:.2f}", f"{sigmoid(cut['t_95']):.6f}",
+                       f"{cut['t_99']:.2f}", f"{sigmoid(cut['t_99']):.6f}"] for label, cut, _ in analysed]
+    return [
+        ("Thresholds, set on the real holdout images only (score = sigmoid of the logit; the usual "
+         "threshold is logit 0 = score 0.5)",
+         ["Model", "t_95 (logit)", "t_95 (score)", "t_99 (logit)", "t_99 (score)"], threshold_rows, 1),
+        part("Accuracy at the usual threshold 0.5, as in T2 (for comparison)", "accuracy_0.5"),
+        part("Accuracy at t_95", "accuracy_t_95"),
+        part("Accuracy at t_99", "accuracy_t_99"),
+        part("FPR that t_95 gives on each generator's real test images (5.0 on the holdout)", "fpr_t_95"),
+        part("FPR that t_99 gives on each generator's real test images (1.0 on the holdout)", "fpr_t_99"),
+        part("TPR that t_95 gives on each generator's fake test images", "tpr_t_95"),
+        part("Comparison only: TPR at 5% FPR, threshold set on each generator's own real test images",
+             "tpr_at_5pct_fpr"),
+        part("Comparison only: TPR at 1% FPR, threshold set on each generator's own real test images",
+             "tpr_at_1pct_fpr"),
+    ]
+
+
+def threshold_section(finished):
+    """The threshold analysis as a section of RESULTS.md (the same parts as table T5)."""
+    parts = threshold_parts(finished)
+    if not parts:
+        return []
+    out = ["## Threshold analysis: threshold set from real holdout images only", "",
+           THRESHOLD_CAPTION + " Made by `scripts/threshold_analysis.py` from the main-table runs.", ""]
+    for subtitle, header, rows, text_columns in parts:
+        out += [f"{subtitle}:", "", markdown_table(header, rows, text_columns), ""]
+    return out
 
 
 def write_report_figures(finished):
@@ -375,6 +460,7 @@ def write_results_md():
                 main_table(finished, published, metric), ""]
     out += main_table_notes(finished, published)
 
+    out += threshold_section(finished)
     out += causal_mask_table(finished)
     out += causal_clip_table(finished)
 

@@ -1,4 +1,4 @@
-**Table T3.** Cross-generator average precision (%) of all models, trained on SD v1.4 only, tested on the val images of 8 generators (1,000 real + 1,000 fake each). Our rows use the `jpeg` protocol (every image, real and fake, re-encoded to JPEG quality 95). The published rows are copied from the CausalCLIP paper and use that paper's setup, which mentions no JPEG step; n/a = not reported. Random guess = 50.0.
+**Table T3.** Cross-generator average precision (%) of all models, trained on SD v1.4 only, tested on the val images of 8 generators (1,000 real + 1,000 fake each). Our rows use the `jpeg` protocol (every image, real and fake, re-encoded to JPEG quality 95). The published rows are copied from other papers and use those papers' setups, which mention no JPEG step (UnivFD: CausalCLIP, arXiv:2512.13285v3, Table 1 (AP), row Univfd, trained on GenImage SD v1.4; CausalCLIP: CausalCLIP, arXiv:2512.13285v3, Table 1 (AP), row Ours, trained on GenImage SD v1.4); n/a = not reported. Random guess = 50.0.
 
 | Model | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean | mean w/o biggan |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
