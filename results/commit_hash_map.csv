@@ -1,0 +1,31 @@
+old_hash,new_hash,subject
+7b3219ab5f018da19c8683dbcb99e33d490644f7,463cffefe851402e782eb1c9c29e3aa7b578cc5b,"Project setup, data index, CLIP feature extraction and linear probe scripts"
+07271cddf1d2672c17c57367b6155522fc8d0296,a09d75038ba4983f9b4f8fb695ce3e1bd07e4a07,Fix CLIP activation (QuickGELU) and use one DataLoader per variant
+0d4dd77a8c13eaf6e7201d0c430e242953392562,9e143ae643558d6b8716ddd00c8945b27c59bd8a,"Ignore docs_imp, add paper links to README, log the QuickGELU fix"
+2a177cdbaffe40dbd67ec29ed42306893c485035,0479cf0f563be2aede0f70208e09b9084e4cadde,Linear probe results on orig and jpeg CLIP features
+932d667673a432d991940d7ee2161c6179e3b95b,1416a0eb7e0bc7d1711dc129fcabad75c3667fa9,"Make jpeg the main protocol, add the jpeg_res variant"
+6969a1898875a916c039ffa2689d739dd9da5899,4c83dc6cd7a44ddbf42e8d621ff76b9677ed1e53,"Add published UnivFD reference row, default linear probe lr 1e-2"
+341d688bae180db6c5d330fbf22522739594d935,6fcdf8ed31ffdb1d99d144dafc4a5611f73205bc,"Linear probe at lr 1e-2 on orig, jpeg and jpeg_res; published UnivFD comparison; log entries"
+c54d8ccee32f7c4973b6a3ecaa4147020e3e5b3f,95323aee0b9cf13c2a1344a1e069dd8805c160a9,Correct the published-comparison log entry (AP is higher on 5 of 7 generators)
+d4b93a691f4f278aa26bd24f4da64fa2896c21e7,3195c8c383f81b315de9875097fad0e396742ec5,"Model D (CausalCLIP-style mask), shared training loop, main table A-D"
+13dbf2e26e59e5adb7eb74eeaa03a196c26a1064,74e599b5d4e75f9667bd66d98c8fb51ba7889e3f,"Model D results (18 settings), freeze Models B and D in the main table"
+982514542f49d84decc716b4a4a6df56a60c031b,0a4e8b1f85a3a3711b69321c09dc607b93568f6c,"Add the res_only variant (resize and crop, no JPEG); log caveat on published rows"
+613da1e3776cfb6f20deb966649384652e1f3952,00cf833cbb1bfdf0210833ad979fac9d9dc6dcda,"Rename Model D row to ""D v1 (simplified)"", add the ""D v2 (faithful)"" row"
+b7d996acf7ec22f921aa00db2df6a627419a47e5,ba7b93380d39485b0934624c8530f419bb503eac,"Report: name the settings table ""Model D v1 (simplified)"""
+f944085307531b8218c68d6dd4b4c94f3e61c180,1589442e2a13dca18c19e096c3caa0dedf72ac76,Linear probe on res_only; log what the four variants say about format vs resolution
+0689c8a4029c140433a77b4c367c7b122a002ea5,34c00f7915b356a24946a82596cbd9bff3f26069,"Add Model D v2: CausalCLIP as in the paper (per-image mask, adversary, consistency loss)"
+47cca8bed9aab36968bda03f1b83a50bbac6796d,d67c60accda81cd6ef42a2feac3d54a3cdbf2144,"Model D v2 stage 1: 15 settings on cached jpeg features, freeze the main-table run"
+fc4271057a641a41b7145b18fc90a50b89058368,82f0a846128b5ba2c3d1d54c7922f7cb4723073a,Add blur + JPEG training augmentation (Wang et al. 2020) and --aug for Models B and D v2
+5ca2a99f9d3afd1279f85e945b706222d30cee75,eef5b34e49e6735432aeaac6127829dad0761619,Report: list the augmented Model D v2 runs in the settings table
+b86f5120520d8c0ad7837c524207e850e7d12234,6ff4640ceb153a3ea13d6abe8e10e6a992d64f4b,"Model D v2 stage 2: B + aug and D v2 + aug (blur + JPEG augmentation), freeze both runs"
+c5f579851424f4c2e1936d2965ccc2f31dc28122,d55bdd972ac353d32f0016571277ce25cd9563a1,Log: why we could not reproduce CausalCLIP (hypotheses); Model D closed
+b818061952ebf756889c1fc7aa9da456cb2489a8,248ff500470509ef43564709edd32a1932954f52,Add Model A script: ResNet-50 fine-tuned on the images (jpeg protocol)
+dc8f896b51b54d7d89e5166c370ae8b74398d146,46a1b937276fecba6a8f28f5d148ff0ff688eb3b,"Model A: ResNet-50 run (mean accuracy 70.0%), freeze it, log entry"
+cbc74b30ff14a54ce724003b08c2bc76801e3114,2f23fc8042de7d1798253073e49e30a4f91f8b18,"Add Model C script: CLIP ViT-L/14 + LoRA (rank 8, query/value, all blocks) + linear head"
+72218dcbbc46e851ed60e8bec907135931c507c5,76cafcea2105959f8dda63ea6517e518860f0d03,"Report tables T1-T4, figure copies, and FINDINGS.md (F1-F7 against the papers)"
+e10f527dd1556db8a573991da3e6b67422fc4ad3,0b23f45148809ee84f61c6a0c16fc7c7fd552126,"Model C run (CLIP ViT-L/14 + LoRA): results, per-epoch test figures, F8"
+1b5b85adb584fec71382131a34adc5481d192775,bb2d70fffa8c23925b0983d916b40d9b342397b3,"Threshold analysis (T5, F11) and GenImage ResNet-50 row in T2"
+1f6bd508a132d1156cc7f550bf5bef61e530f409,ce722ae6e07f774b4e86470b0090ad0052ae6bf8,Add REPORT_NOTES.md; F11 and log: fair comparison and three points for K7
+40dfad1ff6b9178338246a5fc5b35b3d22160181,bb4fecd6dca9cf08efb8e016cc3a8507f954a65f,"Heatmaps and deletion test for Models A, B, C (T6, F9)"
+ea90642b5a6247140ec11b726593d16f96c2f05f,953afb12238d5f5859d108f0636c16fd3c2dc6e5,"Heatmaps: five report points, demo shows occlusion; guide for the extra test set"
+f114d3f0b84f232520ba9c3300cf090ad6c5e29a,2e6ab5af72d9dd3c31870c9821d0341ae25601c2,Ignore extra_test/ (personal photos) and local tool settings

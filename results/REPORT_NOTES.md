@@ -86,7 +86,7 @@ e) **6 GB of GPU memory.** Without gradient checkpointing only batch size 8 fits
 - We do not show a heatmap before testing it. Deletion test after Kuturin et al.: delete the 10%, 20% and 30% of cells a map ranks highest and measure the drop of the fake logit, against two controls that never look at the model (a random map and a center map), on 800 fixed test images. Two fills, blur (main) and gray, and the fill is always reported, because the result depends on it. Table: T6. Finding: F9.
 - A small sanity check after Adebayo et al.: Model C's head is re-initialised and the maps are made again. Table: T6 (part "Sanity check"). Finding: F9.
 - **Design decision: the demo shows occlusion maps, not Grad-CAM.** Occlusion is the only method that passed the deletion test (K8). The proposal promises a heatmap in the demo without naming the method (pp. 1, 2 and 4 of the proposal PDF); it lists Grad-CAM first and names the pytorch-grad-cam library for it. Say in the report that the Grad-CAM heatmap was dropped for the demo because of the deletion-test result. Table: T6. Finding: F9, point 4.
-- Open point for the demo: the occlusion map costs 225 forward passes, about 2.3 seconds per image for a CLIP model on our laptop (30.9 minutes for 800 images), above the proposal's target of 2 seconds. A coarser map would be faster but has not been through the deletion test. Source: `EXPERIMENTS_LOG.md`, entry "Heatmaps and their deletion test"; F9, point 4.
+- **Time target for the demo: about 2.3 s per image on an RTX 3060 laptop.** Decision (2026-12-11): the demo keeps the tested occlusion map (225 positions), and the time target for the demo is changed from the proposal's "under 2 seconds" (p. 4) to about 2.3 s per image on an RTX 3060 laptop. The 2.3 s is the measured cost of the occlusion map for a CLIP model in the heatmap run (30.9 minutes for 800 images); it has not been measured in the demo itself, which is not built yet. A coarser, faster map is not used unless it passes the deletion test. Say in the report that the proposal's 2-second target was changed for this reason. Source: `EXPERIMENTS_LOG.md`, entry "Heatmaps and their deletion test"; F9, point 4.
 
 ---
 
@@ -186,7 +186,7 @@ List of figures for the report. Only the heatmap figures exist so far:
 - Future work:
   - test the real-only threshold on real photos that are not from ImageNet (our own phone photos) and on newer generators (K7, point 3);
   - repeat the deletion test with other fills and patch sizes, and with a Grad-CAM variant made for vision transformers (F9, caveats);
-  - test a coarser, faster occlusion map for the demo with the same deletion test (section 3.6);
+  - a coarser, faster occlusion map for the demo, to be used only if it passes the same deletion test (section 3.6);
   - check the leftover format cue with a random pixel shift before the JPEG step, as Kuturin et al. suggest (F1, caveats);
   - more seeds, and tuning of Model C's learning rates (F8, caveats);
   - train with blur only and with JPEG only to explain the GLIDE drop (F6);
@@ -220,6 +220,7 @@ Each value is in the `config.yaml` of the run named in T2's notes in `RESULTS.md
 | Heatmap sample | 50 fake + 50 real test images per generator, 800 in total, seed 42 | chosen in the plan to keep the run near 80 minutes; drawn once, not picked by hand | `results/heatmap_sample.csv`; T6 caption; F9 |
 | Heatmap grid | 16 x 16 cells of 14 x 14 pixels | the patch grid of CLIP ViT-L/14; the ResNet's 7 x 7 Grad-CAM map is enlarged to it | `src/heatmaps.py`; T6 caption |
 | Occlusion | gray patch of 28 x 28 pixels at 15 x 15 = 225 positions | chosen in the plan (cost: 225 forward passes per image); not tuned | `src/heatmaps.py`; F9 |
+| Time target of the demo | about 2.3 s per image on an RTX 3060 laptop (proposal: under 2 seconds) | changed on 2026-12-11: the cost of the only map that passed the deletion test (225 forward passes, CLIP model); a coarser map is not used unless it passes the test | section 3.6; `EXPERIMENTS_LOG.md`, entry "Heatmaps and their deletion test"; F9, point 4 |
 | Deletion test | 10%, 20%, 30% of the cells; fill = blur (Gaussian, kernel 31, sigma 8; main) and gray (second); controls = random map and center map | shares from the proposal; blur as the main fill and both controls after Kuturin et al.; blur strength our choice, not tuned | `src/heatmaps.py`; T6 caption; F9 |
 | Intervals of the deletion test | 95% bootstrap over the images, 2,000 resamples, seed 42 | as in Kuturin et al. (2,000 resamples) | `src/heatmaps.py`; F9 |
 | Sanity check | Model C, linear head re-initialised (seed 42), 50 images, Spearman rank correlation | a small form of the test of Adebayo et al.; size chosen to stay under 5 minutes | T6 (part "Sanity check"); F9 |

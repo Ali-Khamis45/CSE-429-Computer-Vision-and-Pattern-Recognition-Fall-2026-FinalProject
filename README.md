@@ -114,7 +114,7 @@ Data split:
 **Every number is documented automatically.** Each run has its own folder:
 ```
 runs\<YYYYMMDD-HHMM>_<model>_<variant>\
-    config.yaml         every setting, the config hash and the git commit
+    config.yaml         every setting, the config hash and the git commit (see the note below)
     train_log.csv       loss and holdout metrics per epoch
     metrics.json        accuracy and average precision per generator, and the mean
     per_generator.csv   the same table as CSV
@@ -139,6 +139,11 @@ What is in `results\`:
 - `EXPERIMENTS_LOG.md`: written by hand, one entry per experiment (what, why, key number, what we learned).
 - `FINDINGS.md`: written by hand, updated after every experiment. Each finding is set next to
   what the papers claim, with the evidence, a verdict and the caveats.
+- `commit_hash_map.csv`: old hash, new hash and subject of the first 30 commits. On 2026-12-11 we
+  rewrote the commit history once (the author details of the commits and a few lines of text in the
+  README and the two notebooks; no code and no result changed), so every commit got a new hash. The
+  `git_commit` values in the runs' `config.yaml` files are the first 7 characters of an **old** hash;
+  look them up in the `old_hash` column to find the commit as it is in this repository.
 - `EXTRA_TEST_GUIDE.md`: how we collect the extra test set (our own phone photos and images from newer
   tools): the 50 prompts, how to save the files, the folder structure. The images themselves are in
   `extra_test\`, which is not in git.
