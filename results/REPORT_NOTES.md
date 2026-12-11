@@ -71,7 +71,7 @@ a) **Getting the data.**
 - The sample (about 14.5 GB as 8 zips) was downloaded to the laptop, the counts were checked again after unzipping, and the 620 GB copy was then deleted from Drive.
 - Of the 20,000 + 20,000 training images, 18,000 + 18,000 are used for training and 2,000 + 2,000 are the holdout (section 3.3).
 
-Source: the Colab notebook `GenImage_subset_builder_fixed.ipynb` (in the repo; it holds the sampling step: 7-Zip listing, seed 42, the sample sizes and the count check) and our run notes (the read error, the `files.copy` step, the sizes and times). (No table, figure or finding: this is a data step.)
+Source: the Colab notebook `notebooks/GenImage_subset_builder_fixed.ipynb` (in the repo; it holds the sampling step: 7-Zip listing, seed 42, the sample sizes and the count check) and our run notes (the read error, the `files.copy` step, the sizes and times). (No table, figure or finding: this is a data step.)
 
 b) **QuickGELU mismatch.** `open_clip` built ViT-L/14 with the standard GELU, but the OpenAI CLIP weights were trained with QuickGELU. The model runs anyway, so all CLIP features would have been silently wrong. We caught it in the log of a 2,000-image test chunk before the full extraction, and fixed it with `force_quick_gelu=True`. No wrong features were used for any result. Source: `EXPERIMENTS_LOG.md`, entry "QuickGELU fix in feature extraction". Lesson: read the log of a short test run before a long one.
 

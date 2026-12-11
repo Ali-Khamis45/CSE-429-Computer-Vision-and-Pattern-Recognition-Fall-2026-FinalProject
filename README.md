@@ -160,10 +160,11 @@ dataset\    the images (read-only, not in git)
 features\   CLIP embeddings (not in git)
 runs\       one folder per training run
 results\    index, split, result tables
-notebooks\  notebooks for looking at results
+notebooks\  the two Colab notebooks that built the dataset
 ```
 
-`GenImage_subset_builder_fixed.ipynb` (project root) is the Colab notebook that built `dataset\` from GenImage.
+`notebooks\GenImage_subset_builder_fixed.ipynb` is the Colab notebook that built `dataset\` from GenImage.
+`notebooks\GenImage_subset_builder.ipynb` is its first version, kept for reference.
 
 ## Papers
 
