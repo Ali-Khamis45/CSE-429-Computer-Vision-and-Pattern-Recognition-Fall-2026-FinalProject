@@ -1,8 +1,10 @@
-"""The figures saved in the run folders: accuracy per generator, loss curve, test results per epoch."""
+"""The figures saved in the run folders: accuracy per generator, loss curve, test results per epoch, heatmaps."""
 import matplotlib
 
 matplotlib.use("Agg")   # draw to files, no window needed
 import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.colors import to_rgb
 
 from src import config
 from src.metrics import RANDOM_GUESS
@@ -138,5 +140,88 @@ def test_per_epoch_figure(test_table, log, best_check, title, out_path, checks_p
     fig.text(0.01, 0.925, "Dashed line: the checkpoint chosen on the holdout. Thin line at 50%: random guess. "
              "The test numbers were never used to choose.", fontsize=9, color=TEXT_SOFT)
     fig.tight_layout(rect=(0, 0.02, 1, 0.93))
+    fig.savefig(out_path, bbox_inches="tight")
+    plt.close(fig)
+
+
+def heatmap_examples(pictures, maps, row_names, column_titles, title, note, out_path):
+    """Example heatmaps: one column per image, first row the input, then one row per method.
+
+    pictures       array (images, 224, 224, 3), values 0..1: the model input as a picture
+    maps           {method: array (images, cells, cells)}
+    row_names      {method: name written at the left of its row}
+    column_titles  one short text per image
+
+    Each map is drawn in one colour on a gray copy of the image: the stronger the
+    colour, the higher the map. Every map is scaled between its own lowest and
+    highest value, and values below zero are not drawn.
+    """
+    n = len(pictures)
+    fig, axes = plt.subplots(1 + len(maps), n, figsize=(1.55 * n + 1.1, 1.62 * (1 + len(maps)) + 1.0),
+                             dpi=150, squeeze=False)
+    size = pictures.shape[1]
+    for col in range(n):
+        axes[0, col].imshow(pictures[col])
+        axes[0, col].set_title(column_titles[col], fontsize=8, color=TEXT)
+        gray = pictures[col].mean(axis=2)
+        for row, method in enumerate(maps, start=1):
+            ax = axes[row, col]
+            ax.imshow(gray, cmap="gray", vmin=0, vmax=1, alpha=0.55)
+            values = np.clip(maps[method][col], 0, None)
+            low, high = values.min(), values.max()
+            strength = (values - low) / (high - low) if high > low else np.zeros_like(values)
+            layer = np.zeros(values.shape + (4,))
+            layer[..., :3] = to_rgb(ORANGE)
+            layer[..., 3] = 0.9 * strength                       # see-through where the map is low
+            ax.imshow(layer, extent=(0, size, size, 0), interpolation="bilinear")
+    for ax in axes.flat:
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.grid(False)
+        for side in ax.spines.values():
+            side.set_visible(False)
+    axes[0, 0].set_ylabel("input", fontsize=9)
+    for row, method in enumerate(maps, start=1):
+        axes[row, 0].set_ylabel(row_names[method], fontsize=9)
+    fig.suptitle(title, x=0.01, ha="left", fontsize=11, fontweight="semibold")
+    fig.text(0.01, 0.955, note, fontsize=8.5, color=TEXT_SOFT, va="top")
+    fig.tight_layout(rect=(0, 0, 1, 0.925))
+    fig.savefig(out_path, bbox_inches="tight")
+    plt.close(fig)
+
+
+def deletion_curves(curves, names, controls, title, note, out_path):
+    """Deletion test: mean drop of the fake logit against the share of deleted cells, one line per map.
+
+    curves    {map: [drop at 0%, 10%, 20%, 30%]}
+    names     {map: label}
+    controls  the maps that are controls (drawn gray and dashed)
+    """
+    fig, ax = plt.subplots(figsize=(7.2, 4.2), dpi=150)
+    colours = iter([BLUE, ORANGE, AQUA])
+    dashes = iter([(0, (4, 2)), (0, (1, 2))])
+    shares = [0, 10, 20, 30]
+    for name, drops in curves.items():
+        if name in controls:
+            ax.plot(shares, drops, color=TEXT_SOFT, linewidth=2, linestyle=next(dashes), label=names[name])
+        else:
+            ax.plot(shares, drops, color=next(colours), linewidth=2, marker="o", markersize=5,
+                    markeredgecolor="white", markeredgewidth=1, label=names[name])
+    # the number at the end of every line; pushed up a little where two lines end close together
+    gap = 0.045 * (ax.get_ylim()[1] - ax.get_ylim()[0])
+    height = None
+    for value in sorted(drops[-1] for drops in curves.values()):
+        height = value if height is None else max(value, height + gap)
+        ax.annotate(f"{value:.2f}", (shares[-1], height), xytext=(6, 0), textcoords="offset points",
+                    va="center", fontsize=8, color=TEXT)
+    ax.set_xticks(shares)
+    ax.set_xticklabels([f"{s}%" for s in shares])
+    ax.set_xlim(-1, 34)
+    ax.set_xlabel("Share of the image deleted (cells the map ranks highest)")
+    ax.set_ylabel("Mean drop of the fake logit")
+    ax.set_title(title, loc="left", fontsize=11, fontweight="semibold")
+    ax.legend(frameon=False, labelcolor=TEXT_SOFT, fontsize=9, loc="upper left")
+    fig.text(0.01, -0.02, note, fontsize=8.5, color=TEXT_SOFT, va="top")
+    fig.tight_layout()
     fig.savefig(out_path, bbox_inches="tight")
     plt.close(fig)

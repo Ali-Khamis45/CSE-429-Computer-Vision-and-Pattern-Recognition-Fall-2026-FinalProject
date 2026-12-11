@@ -40,6 +40,10 @@ class LoRAAttention(torch.nn.Module):
         self.v_up = torch.nn.Parameter(torch.zeros(d, rank))
         torch.nn.init.kaiming_uniform_(self.q_down, a=math.sqrt(5))   # the usual LoRA start values
         torch.nn.init.kaiming_uniform_(self.v_down, a=math.sqrt(5))
+        # only for the heatmaps (attention rollout, src/heatmaps.py): when switched on,
+        # the attention weights of the last call are kept in self.attention
+        self.keep_attention = False
+        self.attention = None
 
     def forward(self, x, key=None, value=None, need_weights=False, attn_mask=None):
         """x: (images, tokens, d). Called by open_clip exactly like nn.MultiheadAttention."""
@@ -50,7 +54,15 @@ class LoRAAttention(torch.nn.Module):
         v = v + F.linear(F.linear(x, self.v_down), self.v_up) * self.scale
         # split into heads: (images, heads, tokens, d / heads)
         q, k, v = (t.view(b, n, self.heads, d // self.heads).transpose(1, 2) for t in (q, k, v))
-        out = F.scaled_dot_product_attention(q, k, v).transpose(1, 2).reshape(b, n, d)
+        if self.keep_attention:
+            # the same attention, written out, so the weights can be kept:
+            # weights[image, head, i, j] = how much token i looks at token j
+            weights = (q @ k.transpose(-2, -1) / math.sqrt(d // self.heads)).softmax(dim=-1)
+            self.attention = weights.float().mean(dim=1)       # average over the heads
+            out = weights @ v
+        else:
+            out = F.scaled_dot_product_attention(q, k, v)
+        out = out.transpose(1, 2).reshape(b, n, d)
         return self.out_proj(out), None
 
 

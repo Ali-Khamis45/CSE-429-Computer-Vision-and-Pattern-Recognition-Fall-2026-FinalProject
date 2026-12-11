@@ -42,6 +42,7 @@ Always run the scripts with `.venv\Scripts\python`, from the project folder.
 | 8. Model A (ResNet-50, trained on the images) | `.venv\Scripts\python scripts\resnet50.py` (add `--timing-test` for a 4-minute speed test that saves nothing) | a folder in `runs\` (with `predictions\`), `results\RESULTS.md` |
 | 9. Model C (CLIP + LoRA, trained on the images) | `.venv\Scripts\python scripts\clip_lora.py` (add `--timing-test` for a 4-minute speed test that saves nothing) | a folder in `runs\` (with `predictions\` and `test_per_epoch.csv`), `results\RESULTS.md` |
 | 10. Threshold analysis (no training) | `.venv\Scripts\python scripts\threshold_analysis.py` | `logits\` in the main-table run folders, `results\tables\T5_threshold`, `results\RESULTS.md` |
+| 11. Heatmaps and their deletion test (no training) | `.venv\Scripts\python scripts\heatmaps.py` (add `--timing-test` for a 3-minute test on 16 images that saves nothing) | `heatmaps\` and two figures in the run folders of Models A, B and C, `results\heatmap_sample.csv`, `results\tables\T6_faithfulness`, `results\RESULTS.md` |
 | Rebuild the report | `.venv\Scripts\python scripts\make_report.py` | `results\RESULTS.md`, `results\tables\`, `results\figures_report\` |
 
 Model C adds small LoRA matrices (rank 8) to the attention of every block of the CLIP image
@@ -58,6 +59,17 @@ value that 95% of them stay below, so 5% of real holdout images would be called 
 images of the test generators are never used to choose a threshold. The script first saves the
 logits of the main-table run of every model (once; a few minutes for models A and C, which
 read the images again), then rebuilds the report.
+
+The heatmaps (step 11) ask which part of an image made a model say "fake". Three methods draw
+a map of 16 x 16 cells (`src\heatmaps.py`): Grad-CAM, occlusion (a gray patch is moved over the
+image) and attention rollout (CLIP models only). A deletion test then checks every map: the 10%,
+20% and 30% of the cells it ranks highest are replaced by a blurred copy (and, as a second test,
+by gray), and the drop of the fake logit is compared with two controls that never look at the
+model, a random map and a center map. The images are a fixed sample of 50 fake + 50 real test
+images per generator (800 images, seed 42, `results\heatmap_sample.csv`). About 80 minutes on an
+RTX 3060 Laptop for Models A, B and C; occlusion is the slow part and is saved every 40 images,
+so a stopped run continues where it was. For Model C the maps are also made again with a
+re-initialised linear head (the sanity check of Adebayo et al., 2018).
 
 Model A does not use the saved CLIP features. It reads the images directly: the `jpeg` step,
 shorter side resized to 256 px, a random 224 x 224 crop and a left-right flip in training, the
@@ -112,12 +124,15 @@ runs\<YYYYMMDD-HHMM>_<model>_<variant>\
 Models A and C also have `predictions\<generator>.csv` (the score of every test image).
 The main-table run of every model also has `logits\<part>.csv` (the model output before the
 sigmoid, for the holdout and for every generator), written by `scripts\threshold_analysis.py`.
+The main-table runs of Models A, B and C also have `heatmaps\` (the maps of the 800 sample
+images as `.npy`, `deletion.csv`, and `sanity.csv` for Model C), written by `scripts\heatmaps.py`.
 
 What is in `results\`:
 - `RESULTS.md`: every table, rebuilt from the run folders by `scripts\make_report.py`.
 - `tables\`: the tables of the written report, each as `.md` and `.csv`: `T1_format_shortcut`,
   `T2_main` (accuracy), `T3_main_ap` (average precision), `T4_d_settings`, `T5_threshold`
-  (threshold set from real holdout images only). The first line of
+  (threshold set from real holdout images only), `T6_faithfulness` (deletion test of the
+  heatmaps). The first line of
   every file is its caption; read a `.csv` with `pd.read_csv(file, comment="#")`. Rebuilt too.
 - `figures_report\`: copies of the key figures under clear names; `INDEX.md` says which run
   each one comes from. Rebuilt too.
@@ -131,7 +146,7 @@ What is in `results\`:
 ## Folders
 
 ```
-src\        shared code: config.py, data.py, runs.py, trainer.py, lora.py, metrics.py, thresholds.py, plots.py, results.py, report.py
+src\        shared code: config.py, data.py, runs.py, trainer.py, lora.py, metrics.py, thresholds.py, heatmaps.py, plots.py, results.py, report.py
 scripts\    the commands in the table above
 dataset\    the images (read-only, not in git)
 features\   CLIP embeddings (not in git)

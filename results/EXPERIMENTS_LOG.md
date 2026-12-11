@@ -212,3 +212,31 @@ Scripts: `scripts/threshold_analysis.py`, `src/thresholds.py`. Table: `results/t
   3. Main limit: it works because all real images (holdout and test) are ImageNet photos through the same JPEG step. With real photos from another source the 5% false-alarm rate may not hold. Not tested yet.
 - **Also done:** the ResNet-50 row of GenImage Table 3 (p. 6 of the arXiv PDF) is now a published row in `T2_main` (accuracy only; the paper reports no AP). Its mean over 8 generators is 72.1% (Model A: 70.0%).
 - **Limits:** the rule works because the real test images are the same kind of image as the real holdout images (ImageNet, same JPEG step); with other real photos the 5% would not hold, and we did not test that. `t_95` costs up to 2.5 points where the model was already right (SD v1.4, SD v1.5, Wukong). The 1% FPR numbers rest on 10 real images per test set. Model C's logits are fp16 (338 different values among the 2,000 real holdout images). One run per model, one seed; 2-point noise per generator.
+
+## 2026-12-11: Heatmaps and their deletion test, Models A, B and C (no training)
+
+Scripts: `scripts/heatmaps.py`, `src/heatmaps.py`. Table: `results/tables/T6_faithfulness`. Figures: `*_heatmap_examples.png` and `*_heatmap_deletion.png` in `results/figures_report/`. Runs used: the main-table runs of A (`20261211-0616_resnet50_jpeg`), B (`20261210-2114_linearprobe_jpeg`) and C (`20261211-0714_cliplora_jpeg`); the maps and the deletion test are in their `heatmaps/` folders.
+
+- **What we ran:** nothing was trained. For 800 test images (50 fake + 50 real per generator, drawn once with seed 42, `results/heatmap_sample.csv`) we made three kinds of maps of 16 x 16 cells: Grad-CAM (our own code), occlusion (gray 28 x 28 patch at 225 positions) and attention rollout (CLIP models only). Then the deletion test: the 10%, 20% and 30% of cells a map ranks highest are replaced by a blurred copy (main test) or by gray (second test), and the drop of the fake logit is compared with two controls that never look at the model, a random map and a center map. For Model C the maps were also made again on 50 images with a re-initialised linear head (sanity check after Adebayo et al. 2018).
+- **Why:** experiment E4 of the proposal. Kuturin et al. 2026 show that a heatmap must be tested before it is used as an explanation, and that Grad-CAM variants fail such a test on their detector.
+- **Checks before the run:** a 16-image timing test predicted 80 minutes; the run took 79 (62 of them for the occlusion maps of the two CLIP models). The logits of the 800 images match the saved logits of the main-table runs (largest difference 0.000 for A, 0.042 for B, 0.036 for C), so the models are the main-table models.
+- **Key numbers** (main test: blur fill, fakes the model detects at `t_95`; advantage over the best control in logits, 95% bootstrap interval):
+
+| Model | Detected fakes | Occlusion | Grad-CAM | Attention rollout | Center map against random map |
+|---|---:|---:|---:|---:|---:|
+| A | 186 | +1.50 [+1.19, +1.83] | -0.77 [-1.17, -0.39] | (none) | -2.52 [-2.91, -2.13] |
+| B | 274 | +0.10 [-0.08, +0.28] | -0.09 [-0.23, +0.06] | -0.49 [-0.65, -0.32] | -1.40 [-1.59, -1.21] |
+| C | 296 | +0.86 [+0.70, +1.02] | -0.05 [-0.23, +0.13] | -0.32 [-0.50, -0.15] | +0.17 [-0.02, +0.37] |
+
+- **What we learned:**
+  - Only occlusion passes: it beats the best control for Models A and C, and for Model B on all fakes (+0.33 [+0.17, +0.48]) and on the five harder generators (+0.46 [+0.19, +0.74]).
+  - Grad-CAM beats no control in the main test. Attention rollout is below the random map for both CLIP models and beats the best control in none of the eight deletion parts of T6.
+  - This agrees with Kuturin et al. on three points (perturbation leads, Grad-CAM shows no advantage, the center map is worse than random on generated images for Models A and B). It differs on attention rollout, which has a positive advantage in their Table 2 and none here.
+  - The fill changes the result. With gray, Grad-CAM beats the best control for Model A (+1.19) and Model C (+0.18). Kuturin et al. warn about this (their only fill is blur).
+  - Attention rollout does not explain the detector: the maps of Models B and C are the same (rank correlation 1.00, lowest 0.99), and a random head does not change them (1.00), because rollout never uses the head. Grad-CAM (-0.04) and occlusion (-0.28) do change with a random head.
+  - On the fakes of SD v1.4, SD v1.5 and Wukong no map of Model B or C beats the random map; a random deletion already lowers the logit (mean drop 2.62 for B, 1.89 for C). Hypothesis, not tested: the traces of these generators are spread over the whole image.
+  - Even occlusion explains little: deleting 30% of the image by its ranking flips 14.5% (A), 14.2% (B) and 9.8% (C) of the detected fakes. The detected fakes lie far above `t_95` (median distance 14.1, 4.9 and 12.8 logits).
+  - Grad-CAM and occlusion maps of the same image are unrelated for the CLIP models (rank correlation 0.01 for B and C; 0.20 for A).
+- **Flat Grad-CAM maps (expected, not a bug):** for Model A 311 of the 800 Grad-CAM maps are zero in every cell (190 real images, 121 fakes, none of the 186 detected fakes). Grad-CAM keeps only positive evidence for "fake" (ReLU on the weighted activations); when the model is sure an image is real, usually no cell has any. All flat maps have a logit below `t_95` (highest -5.78, median -17.28; `t_95` = -4.10). The deletion test deletes random cells for a flat map, so the detected fakes are the main group.
+- **Also done:** obstacle (a) in `REPORT_NOTES.md` now has the facts of the data download (Drive read error, server-side copy, sampling on Colab). `src/lora.py` can return the attention weights (needed for rollout; training is unchanged). README step 11.
+- **Limits:** two artificial fills (blur adds its own trace: on real photos a random blur deletion raises the fake logit; gray favours occlusion). More than half of the detected fakes are from the three SD-like generators. One Grad-CAM variant for CLIP. The sanity check uses one random head, 50 images, and randomises only the head. The deletion test does not prove that a map is a correct explanation. One sample of 800 images, one run per model.

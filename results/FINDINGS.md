@@ -1,6 +1,6 @@
 # Findings: our results next to what the papers claim
 
-This file is written by hand and updated after every new experiment. The numbers come from the generated tables in `results/tables/` (T1 to T5) and from the run folders in `runs/`.
+This file is written by hand and updated after every new experiment. The numbers come from the generated tables in `results/tables/` (T1 to T6) and from the run folders in `runs/`.
 
 **Setup of every result of ours.** Trained on Stable Diffusion v1.4 only (18,000 real + 18,000 fake images; 2,000 + 2,000 more as holdout). Tested on the val images of 8 generators, 1,000 real + 1,000 fake each. Unless a finding says otherwise, the `jpeg` protocol is used: every image, real and fake, is re-encoded to JPEG quality 95 before it reaches a model. Accuracy uses a threshold of 0.5 (F11 looks at other thresholds). Every setting was chosen on the holdout, never on the test generators.
 
@@ -9,6 +9,7 @@ This file is written by hand and updated after every new experiment. The numbers
 **Where the paper claims were read.**
 - Kuturin et al., CausalCLIP (Liu et al.) and DeeCLIP: the PDFs in `docs_imp/`. Page numbers are PDF pages.
 - Ojha et al., Wang et al. and GenImage (Zhu et al.): the arXiv abstract page and the HTML version of the arXiv paper (ar5iv). That version has no page numbers, so sections and tables are given. The quotes and table numbers were taken from the HTML text by a fetch tool; **check them against the PDF by eye before they go into the final report.** Exception: where a page number is given for one of these three papers (F11, and GenImage Table 3 in F2), the passage was read in the text of the arXiv PDF, and the page is a page of that PDF.
+- Adebayo et al. (F9): the arXiv abstract page, the HTML version of the arXiv paper (ar5iv) and the NeurIPS proceedings page. No page numbers, so sections are given. **Check against the PDF by eye before the final report.**
 - "Not found in the paper" means we searched the text and did not find the statement.
 
 ## Overview
@@ -23,7 +24,7 @@ This file is written by hand and updated after every new experiment. The numbers
 | F6 | Blur + JPEG augmentation did not help, and cost 11 points on GLIDE | Partly confirmed |
 | F7 | Which generators are easy and which are hard | Partly confirmed |
 | F8 | LoRA on CLIP (Model C) raises average precision on unseen generators but lowers accuracy at the fixed threshold | Partly confirmed |
-| F9 | Do heatmaps show what the detector uses? | Not tested yet |
+| F9 | Only occlusion maps pass the deletion test; Grad-CAM and attention rollout show no advantage over a random map, and rollout is the same for two different detectors | Partly confirmed |
 | F10 | Robustness to JPEG, blur and resizing at test time | Not tested yet |
 | F11 | A threshold set from real holdout images only lifts Model C from 66.6% to 81.2% on the unseen generators; it does not help the ResNet-50 | Partly confirmed |
 
@@ -286,11 +287,62 @@ Runs: the main-table runs of A, B, C, D v1 and D v2 (names in F2, F3, F5 and F8)
 - The per-epoch test numbers cover two epochs only. They show no harm from the second epoch; they say little about much longer training.
 - Noise: about 2 points per generator. The AP difference on GLIDE (+1.0) is inside it; ADM (-3.1) is just outside.
 
-## F9. Do heatmaps show what the detector uses? Not tested yet
+## F9. Do heatmaps show what the detector uses?
 
-- **What the paper says.** Kuturin et al. 2026, Abstract (p. 1): maps are tested causally, "deleting the highlighted region must move the score." On their selected detector perturbation-based maps lead, attention rollout is third, and no gradient-CAM variant shows a positive advantage over a control that never looks at the detector. They also state (Section 1, p. 2) that passing this test is not yet proof of a faithful explanation.
-- **Our evidence.** None. We have made no heatmaps.
-- **Verdict.** Not tested yet.
+**1. Finding.** Of the three heatmap methods only occlusion passes the deletion test: deleting the cells it ranks highest lowers the fake logit more than deleting the cells of a random map or a center map, for Model A and Model C, and for Model B outside the three easy generators. Grad-CAM shows no advantage in the main test, and attention rollout shows none in any test. Even the occlusion maps explain little: deleting 30% of an image changes the decision for only 10% to 15% of the detected fakes.
+
+**2. What the papers say.**
+- Kuturin et al. 2026, Abstract (p. 1): maps are tested by deletion. On their selected detector perturbation-based maps lead, attention rollout is third, no gradient-CAM variant shows a positive advantage, and on generated images the center prior is worse than random. Table 2 (p. 6), generated images, advantage over the random map with 95% intervals: occlusion +0.113 [+0.062, +0.155], attention rollout +0.078 [+0.056, +0.100], ViT Grad-CAM -0.042 [-0.077, -0.011], center -0.058 [-0.120, -0.002]. Their advantage is on a normalised score, not in logits, so only the signs can be compared with ours.
+- Their rule (Appendix E, p. 17): a method counts as working only if the lower end of the interval of its advantage over random is above zero. Section 4.3 (p. 7) adds that an interval that covers zero only means the method did not show an advantage with this protocol and sample size.
+- Their stated weakness (Section 4.1, p. 5, and Section 4.3, p. 7): deleted regions are replaced by blur only, and occlusion is itself built on blur. On one of their detectors, a switch from blur to the channel mean reversed the sign of the advantage of one family of methods. "A faithfulness ranking is therefore a statement about a protocol as much as about a method." (Section 4.3, p. 7)
+- They note that the evidence in this task is spread over the frame (Section 4.2, p. 5), and that passing the deletion test is not yet proof of a faithful explanation (Section 1, p. 2).
+- Adebayo et al. 2018, Section 1: in the model parameter randomization test, the map of a method on the trained model is compared with its map on a model with random weights. A method whose map does not change cannot explain what the model has learned. Similarity is measured with the Spearman rank correlation, among others (Section 2.2). They report that Grad-CAM passes this check. Kuturin et al. use a version with a head retrained on shuffled labels (Appendix E, p. 17).
+
+**3. Our evidence.** Table `T6_faithfulness` (all parts); figures `modelA_resnet50_heatmap_examples.png`, `modelB_linear_probe_heatmap_examples.png`, `modelC_clip_lora_heatmap_examples.png` and the three `*_heatmap_deletion.png` in `results/figures_report/`; maps and the deletion test in `runs/<run>/heatmaps/` of the main-table runs of Models A, B and C; made by `scripts/heatmaps.py`.
+
+Setup. 800 test images: 50 fake + 50 real per generator, drawn at random once (seed 42, `results/heatmap_sample.csv`), the same for every model and map. A map is a 16 x 16 grid of cells over the 224 x 224 model input. Grad-CAM is our own implementation (last convolution block for the ResNet; the patch tokens entering the last block for CLIP). Occlusion moves a gray 28 x 28 patch over 225 positions. Attention rollout exists for the CLIP models only. Deletion test: the 10%, 20% and 30% of cells a map ranks highest are replaced by a blurred copy of the image (main test) or by gray (second test), and the drop of the fake logit is measured. Controls: a random map and a center map. "Advantage" = mean drop of a map minus mean drop of the control on the same image, averaged over the images, with a 95% bootstrap interval. The main group is the detected fakes: fake images with a logit above the model's `t_95` (F11).
+
+Main test (blur fill, detected fakes). Advantage over the best control, in logits:
+
+| Model | Detected fakes | Best control | Occlusion | Grad-CAM | Attention rollout | Center map against random map |
+|---|---:|---|---:|---:|---:|---:|
+| A | 186 | random | +1.50 [+1.19, +1.83] | -0.77 [-1.17, -0.39] | (none) | -2.52 [-2.91, -2.13] |
+| B | 274 | random | +0.10 [-0.08, +0.28] | -0.09 [-0.23, +0.06] | -0.49 [-0.65, -0.32] | -1.40 [-1.59, -1.21] |
+| C | 296 | center | +0.86 [+0.70, +1.02] | -0.05 [-0.23, +0.13] | -0.32 [-0.50, -0.15] | +0.17 [-0.02, +0.37] |
+
+- **Occlusion** beats the best control for Models A and C. For Model B it does not on the detected fakes, but it does on all 400 fakes (+0.33 [+0.17, +0.48]) and on the detected fakes of the five harder generators (+0.46 [+0.19, +0.74]).
+- **Grad-CAM** beats no control in the main test. For Model A it is below the random map. Against the random map alone, Model C's Grad-CAM has a small advantage (+0.13 [+0.02, +0.24]), but the center map does as well.
+- **Attention rollout** is below the random map for both CLIP models, and it beats the best control in none of the eight deletion parts of T6.
+- **The fill changes the result.** With the gray fill, Grad-CAM beats the best control for Model A (+1.19 [+0.95, +1.43]) and for Model C (+0.18 [+0.09, +0.27]), and for Model A the center map is then better than the random map (+1.47 [+0.92, +1.97]). Occlusion beats the best control for all three models with the gray fill, but its maps are made with a gray patch, so this fill favours it.
+- **Split by generator.** On the detected fakes of SD v1.4, SD v1.5 and Wukong, no map of Model B or Model C beats the random map (Model C occlusion +0.11 [-0.06, +0.29]). There a random deletion already lowers the logit clearly (mean drop 2.62 for B, 1.89 for C). On the detected fakes of the other five generators occlusion beats the best control for every model (A +2.37, B +0.46, C +0.79), and for Model A Grad-CAM does too (+0.92 [+0.17, +1.61], 36 images).
+- **Decisions rarely change.** After deleting the 30% of cells that occlusion ranks highest, 14.5% (A), 14.2% (B) and 9.8% (C) of the detected fakes fall to `t_95` or below; with the random map 5.4%, 12.8% and 0.0%. The detected fakes are far above the threshold: the median distance is 14.1 logits for A, 4.9 for B and 12.8 for C, and the mean drop at 30% is 6.8, 1.9 and 1.6.
+- **The methods do not agree with each other.** Spearman rank correlation between the Grad-CAM map and the occlusion map of the same image: 0.20 for Model A, 0.01 for Model B, 0.01 for Model C.
+- **Attention rollout is the same for two different detectors.** Between Model B and Model C the rollout maps of the same image have a rank correlation of 1.00 (lowest 0.99 over 800 images). Occlusion maps: 0.19. Grad-CAM maps: 0.13.
+- **Sanity check (Model C, 50 images).** The linear head was replaced by a random one (seed 42) and the maps were made again. Rank correlation with the maps of the trained model: Grad-CAM -0.04, occlusion -0.28, attention rollout 1.00. The Grad-CAM and occlusion maps change. The rollout map does not change at all, because rollout never uses the head.
+- **Flat Grad-CAM maps.** For Model A, 311 of the 800 Grad-CAM maps are zero in every cell: 190 of the 400 real images, 121 of the 400 fakes, and none of the 186 detected fakes. This is how the method works, not a bug. Grad-CAM keeps only positive evidence for the target class (a ReLU on the weighted activations). When the model is sure an image is real, usually no cell pushes the fake logit up, and the whole map becomes zero. All flat maps belong to images the model calls real: their median logit is -17.28 and the highest is -5.78, below `t_95` = -4.10. That also explains why no detected fake has a flat map. For a flat map the deletion test deletes random cells, which is one reason why the detected fakes are the main group. Models B and C have no flat maps.
+- Real images: with the blur fill, deleting cells of a random map *raises* the fake logit of real photos (mean drop -1.79 for A, -2.25 for B, -1.13 for C). The blurred cells themselves look a little fake to the detectors.
+- Runs: `20261211-0616_resnet50_jpeg` (A), `20261210-2114_linearprobe_jpeg` (B), `20261211-0714_cliplora_jpeg` (C). Time: 79 minutes on the RTX 3060 Laptop, of which 62 minutes are the occlusion maps of the two CLIP models.
+
+**4. Verdict.** Partly confirmed. Our results agree with Kuturin et al. on three points, with the blur fill that they also use: perturbation (occlusion) leads, Grad-CAM shows no advantage over the controls, and the center map is worse than the random map on generated images (Models A and B; not Model C, where the two controls are level). Model A alone already shows all three. One point differs: their attention rollout has a positive advantage, ours has none. And as they warn, the ranking depends on the fill: with gray, Grad-CAM passes for Models A and C.
+
+**5. Explanation.**
+- Occlusion measures directly what the deletion test measures (hide a region, look at the logit), so it is the method most likely to pass. Grad-CAM and rollout are indirect.
+- Rollout follows the attention of the CLIP encoder and ignores the head, so it shows where the encoder looks, not why the detector says "fake". It is the same for Models B and C and for a random head. LoRA changed the attention too little to change the ranking of the cells.
+- Hypothesis for the SD-like generators (not tested): the traces the models use are spread over the whole image, as Kuturin et al. also note for their task. Then deleting scattered random cells removes as much as deleting any chosen region, and no map can beat the random map. A random map is also scattered while the method maps are clumped, which may favour the random map with the blur fill.
+- Hypothesis for the fill dependence (not tested): blur removes fine detail and adds its own trace, gray removes everything. The real images show that blur is not neutral for our detectors.
+- The low share of changed decisions fits F11: detected fakes of the SD-like generators lie many logits above the threshold, and a deletion of 30% moves the logit by a few logits only.
+
+**6. Caveats.**
+- The deletion test shows whether a map finds regions that move the logit. It does not show that the map is a full or correct explanation (Kuturin et al., Section 1).
+- An interval that covers zero means "no advantage shown with 186 to 296 images and this protocol", not "the method is useless".
+- Two fills, both artificial. Blur adds its own trace; gray favours occlusion. We did not try other fills, other patch sizes or other grid sizes.
+- More than half of the detected fakes come from SD v1.4, SD v1.5 and Wukong (150 of 186 for A, 142 of 274 for B, 150 of 296 for C). The split by generator is in T6. Model A detects only 36 fakes of the other five generators, and ADM, VQDM and BigGAN are almost absent for it.
+- `t_95` decides which fakes count as detected. The test generators were not used to choose it (F11).
+- Our Grad-CAM for CLIP is one of several possible variants (tokens entering the last block, gradient averaged over the tokens). Another variant could behave differently.
+- Sanity check: one random head, 50 images, Model C only, and only the head was randomised, not the encoder (Adebayo et al. also randomise the layers one after another). The occlusion correlation is negative, not zero (-0.28): the map changed, and part of the pattern is reversed. We did not look into the reason.
+- The example figures show a few images picked by a fixed rule (the first detected fake of each generator). They illustrate the maps; the numbers above are the evidence.
+- Kuturin et al. use another detector, another dataset (review photos) and a normalised score. Only the direction of the results can be compared.
+- One run per model, one seed, one sample of 800 images.
 
 ## F10. Robustness to JPEG, blur and resizing at test time: not tested yet
 
@@ -354,6 +406,7 @@ Runs: the main-table runs of A, B, C, D v1 and D v2 (names in F2, F3, F5 and F8)
 
 ## Papers
 
+- Adebayo, J., Gilmer, J., Muelly, M., Goodfellow, I., Hardt, M., Kim, B. "Sanity Checks for Saliency Maps." Advances in Neural Information Processing Systems 31 (NeurIPS 2018). arXiv:1810.03292. https://arxiv.org/abs/1810.03292 (page numbers not found)
 - Kuturin, L., Sotnikov, I., Khusnutdinov, M., Potemkin, M., Baranas, P., Korepanova, A., Kalashnikov, A. "Explaining AI-Image Detection: What the Heatmap Actually Shows." arXiv preprint arXiv:2607.29581, 2026. https://arxiv.org/abs/2607.29581
 - Liu, B., Qin, Q., He, Q. "CausalCLIP: Causally-Informed Feature Disentanglement and Filtering for Generalizable Detection of Generated Images." AAAI 2026 (the PDF carries the AAAI 2026 copyright line). arXiv:2512.13285. https://arxiv.org/abs/2512.13285
 - Keita, M., Hamidouche, W., Bougueffa Eutamene, H., Taleb-Ahmed, A., Hadid, A. "DeeCLIP: A Robust and Generalizable Transformer-Based Framework for Detecting AI-Generated Images." arXiv preprint arXiv:2504.19876, 2025. https://arxiv.org/abs/2504.19876

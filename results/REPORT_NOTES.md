@@ -1,12 +1,12 @@
 # Report notes: key messages for the final report
 
-Written by hand and updated after every experiment, like `FINDINGS.md`. Last update: 2026-12-11, after the threshold analysis (T5, F11).
+Written by hand and updated after every experiment, like `FINDINGS.md`. Last update: 2026-12-11, after the heatmaps and their deletion test (T6, F9).
 
 How to read this file:
 - Every point names its sources: a table in [`tables/`](tables/), a figure in [`figures_report/`](figures_report/) and a finding in [`FINDINGS.md`](FINDINGS.md) (F-number). "Figure: none yet" means the figure still has to be made (list in section 5).
 - No number stands here without a source. If a number changes in a table, change it here too.
 - Unless a point says otherwise: `jpeg` protocol, trained on SD v1.4 only, tested on 8 generators with 1,000 real + 1,000 fake images each, accuracy at threshold 0.5. "Unseen (7)" is the mean over the 7 generators that were not trained on. About 2 points on one generator is noise (`FINDINGS.md`, header).
-- Tables: [T1](tables/T1_format_shortcut.md) file format, [T2](tables/T2_main.md) accuracy, [T3](tables/T3_main_ap.md) average precision (AP), [T4](tables/T4_d_settings.md) Model D settings, [T5](tables/T5_threshold.md) thresholds.
+- Tables: [T1](tables/T1_format_shortcut.md) file format, [T2](tables/T2_main.md) accuracy, [T3](tables/T3_main_ap.md) average precision (AP), [T4](tables/T4_d_settings.md) Model D settings, [T5](tables/T5_threshold.md) thresholds, [T6](tables/T6_faithfulness.md) deletion test of the heatmaps.
 
 ---
 
@@ -16,7 +16,7 @@ How to read this file:
 
 **Approach.** We train on Stable Diffusion v1.4 only and test on 8 generators, after passing every image, real and fake, through the same JPEG step. We compare a fine-tuned ResNet-50 (A), a linear probe on frozen CLIP ViT-L/14 (B), CLIP with LoRA (C) and two versions of the CausalCLIP feature mask (D v1, D v2). Every choice is made on a holdout of SD v1.4 images, never on the test generators. (Sources: section 3; T2.)
 
-**Main result.** CLIP with LoRA ranks fake images best (AP 92.0% over 8 generators, T3) but at the usual threshold of 0.5 it is at 66.6% accuracy on the unseen generators (T5). A threshold set from real holdout images only, with 5% of them called fake, lifts it to 81.2%, the best of our models (T5, F11). At a fixed 5% false-alarm rate it catches 68.2% of the fakes of unseen generators, against 55.9% for the linear probe (T5, F11). The CausalCLIP gains were not reproduced under our protocol (T2, F5). Limit to state in the abstract: the threshold result holds for ImageNet photos as real images; other real photos are not tested yet (F11).
+**Main result.** CLIP with LoRA ranks fake images best (AP 92.0% over 8 generators, T3) but at the usual threshold of 0.5 it is at 66.6% accuracy on the unseen generators (T5). A threshold set from real holdout images only, with 5% of them called fake, lifts it to 81.2%, the best of our models (T5, F11). At a fixed 5% false-alarm rate it catches 68.2% of the fakes of unseen generators, against 55.9% for the linear probe (T5, F11). The CausalCLIP gains were not reproduced under our protocol (T2, F5). Heatmaps: only occlusion maps pass a deletion test against a random map and a center map; Grad-CAM and attention rollout do not (T6, F9). Limit to state in the abstract: the threshold result holds for ImageNet photos as real images; other real photos are not tested yet (F11).
 
 ---
 
@@ -63,7 +63,15 @@ How to read this file:
 - For comparison only, T5 also gives the share of fakes caught at exactly 5% and 1% false alarms on each test set ("TPR at 5% FPR"). This is the fair comparison across models. Table: T5. Finding: F11.
 
 ### 3.5 Obstacles and how we solved them
-a) **Getting the data.** The shared GenImage copy on Google Drive hit Google's download limit. We copied it server-side into our own Drive and sampled our subset on Colab. Source: our own notes; the notebook `GenImage_subset_builder_fixed.ipynb` in the project root. (No table, figure or finding: this is a data step.)
+a) **Getting the data.**
+- The GenImage dataset is shared on Google Drive as multi-part zip archives, about 620 GB in total for the 8 generators.
+- Problem: reading the shared files from Colab failed with "Input/output error" (errno 5), even when reading only the first bytes of one part. This is Google Drive's download limit on popular shared files.
+- Fix: we copied every file server-side into our own Drive with the Drive API (`files.copy`). Nothing was downloaded. Each 3 GB part took about 1 second, and all files copied with no failures.
+- On Colab, 7-Zip listed each archive and extracted only a random sample (seed 42): 20,000 + 20,000 training images and 1,000 + 1,000 val images from SD v1.4, and 1,000 + 1,000 val images from each of the other 7 generators. Every count was checked before saving.
+- The sample (about 14.5 GB as 8 zips) was downloaded to the laptop, the counts were checked again after unzipping, and the 620 GB copy was then deleted from Drive.
+- Of the 20,000 + 20,000 training images, 18,000 + 18,000 are used for training and 2,000 + 2,000 are the holdout (section 3.3).
+
+Source: the Colab notebook `GenImage_subset_builder_fixed.ipynb` (in the repo; it holds the sampling step: 7-Zip listing, seed 42, the sample sizes and the count check) and our run notes (the read error, the `files.copy` step, the sizes and times). (No table, figure or finding: this is a data step.)
 
 b) **QuickGELU mismatch.** `open_clip` built ViT-L/14 with the standard GELU, but the OpenAI CLIP weights were trained with QuickGELU. The model runs anyway, so all CLIP features would have been silently wrong. We caught it in the log of a 2,000-image test chunk before the full extraction, and fixed it with `force_quick_gelu=True`. No wrong features were used for any result. Source: `EXPERIMENTS_LOG.md`, entry "QuickGELU fix in feature extraction". Lesson: read the log of a short test run before a long one.
 
@@ -121,8 +129,19 @@ e) **6 GB of GPU memory.** Without gradient checkpointing only batch size 8 fits
   3. Main limit: it works because all real images (holdout and test) are ImageNet photos through the same JPEG step. With real photos from another source the 5% false-alarm rate may not hold. Not tested yet. Finding: F11, caveats.
 - Other limits to keep: `t_95` costs about 2 points where Model C was already right (SD v1.4, SD v1.5, Wukong); at `t_99` the gain is much smaller (72.9%); one run, one seed. Table: T5. Finding: F11, caveats.
 
+### K8. Heatmaps: only occlusion passes the deletion test, and even it explains little
+Setup for every point here: 800 test images (50 fake + 50 real per generator, seed 42), maps of 16 x 16 cells, the 10%, 20% and 30% of cells a map ranks highest are deleted, and the drop of the fake logit is compared with a random map and a center map. Main test: deleted cells replaced by blur, on the fakes each model detects at `t_95`. Numbers are advantages over the best control in logits, with 95% intervals. Table: T6 (caption and part "Detected fakes, ... blurred copy"). Finding: F9 (partly confirmed).
+- Occlusion beats the best control for Model A (+1.50 [+1.19, +1.83]) and Model C (+0.86 [+0.70, +1.02]). For Model B it does not on the detected fakes (+0.10 [-0.08, +0.28]); it does on all fakes (+0.33 [+0.17, +0.48]). Table: T6 (parts "Detected fakes" and "All fakes", blur). Figures: `modelA_resnet50_heatmap_deletion.png`, `modelB_linear_probe_heatmap_deletion.png`, `modelC_clip_lora_heatmap_deletion.png`. Finding: F9.
+- Grad-CAM beats no control in the main test (A -0.77, B -0.09, C -0.05). Attention rollout is below the random map for both CLIP models (B -0.49, C -0.32) and beats the best control in none of the eight deletion parts of T6. Table: T6. Finding: F9.
+- This agrees with Kuturin et al. 2026 on three points, with the blur fill that they also use: perturbation leads, Grad-CAM shows no advantage, and the center map is worse than the random map on generated images (Model A -2.52, Model B -1.40; not Model C, +0.17 [-0.02, +0.37]). It differs on one: their attention rollout has a positive advantage, ours has none. Table: T6. Finding: F9 (places in the paper there).
+- The result depends on the fill, as Kuturin et al. warn. With gray instead of blur, Grad-CAM beats the best control for Model A (+1.19 [+0.95, +1.43]) and Model C (+0.18 [+0.09, +0.27]). Gray favours occlusion, because the occlusion maps are made with a gray patch. Table: T6 (part "Detected fakes, ... gray"). Finding: F9.
+- Attention rollout does not explain the detector. Its maps are the same for Model B and Model C (rank correlation 1.00, lowest 0.99) and do not change when Model C's head is replaced by a random one (1.00; Grad-CAM -0.04, occlusion -0.28; sanity check after Adebayo et al. 2018, 50 images). Rollout never uses the head. Table: T6 (parts "Agreement between two maps" and "Sanity check"). Finding: F9.
+- On the fakes of SD v1.4, SD v1.5 and Wukong no map of Model B or C beats the random map (C occlusion +0.11 [-0.06, +0.29]); on the other five generators occlusion beats the best control for every model (A +2.37, B +0.46, C +0.79). Hypothesis, not tested: the traces of the SD-like generators are spread over the whole image. Table: T6 (the two parts split by generator). Finding: F9.
+- Even occlusion explains little. Deleting the 30% of cells it ranks highest flips 14.5% (A), 14.2% (B) and 9.8% (C) of the detected fakes to "real". The detected fakes lie far above the threshold (median distance 14.1, 4.9 and 12.8 logits). Table: T6 (parts "Detected fakes", blur, and "how far their logit is above t_95"). Finding: F9.
+- Flat Grad-CAM maps, to state as expected behaviour: for Model A 311 of 800 Grad-CAM maps are zero everywhere (none of the 186 detected fakes). Grad-CAM keeps only positive evidence for "fake"; when the model is sure an image is real there usually is none. All flat maps have a logit below `t_95` (highest -5.78, `t_95` = -4.10). Table: T6 (part "Flat maps"). Finding: F9.
+- Limits to keep: two artificial fills; the detected fakes are mostly from the three SD-like generators; one Grad-CAM variant for CLIP; the deletion test does not prove an explanation is right. Finding: F9, caveats.
+
 ### Placeholders (not tested yet)
-- **Heatmaps:** do the maps show what the detector uses? Deletion test against a random map and a center map. Table: T6 (to come). Finding: F9.
 - **Robustness** to JPEG, blur and resizing at test time. Finding: F10.
 - **Extra test set:** our own phone photos and images from newer generators. It also tests point 3 of K7 (does the real-only threshold hold outside ImageNet?). Finding: to be added.
 
@@ -130,10 +149,10 @@ e) **6 GB of GPU memory.** Without gradient checkpointing only batch size 8 fits
 
 ## 5. Qualitative results (figures to make)
 
-Nothing here exists yet. List of figures for the report:
+List of figures for the report. Only the heatmap figures exist so far:
 - Success and failure cases per generator: for each of the 8 generators, a few fake images that Model C catches at `t_95` and a few it misses, and real images it wrongly calls fake. Source data: `runs/20261211-0714_cliplora_jpeg/logits/`.
 - The same for Model B, on the same images, to show where the two disagree.
-- Heatmap examples: input image + the three maps (Grad-CAM, occlusion, attention rollout), after F9 is done.
+- Made: heatmap examples, input image + the maps (Grad-CAM, occlusion, attention rollout), one detected fake per generator and two real photos, picked by a fixed rule: `modelA_resnet50_heatmap_examples.png`, `modelB_linear_probe_heatmap_examples.png`, `modelC_clip_lora_heatmap_examples.png`. Deletion curves: the three `*_heatmap_deletion.png`. Finding: F9. To say in the text: the rollout rows of B and C look alike (T6, rank correlation 1.00), and the examples illustrate, they are not the evidence.
 - A figure for K7: accuracy at 0.5 against accuracy at `t_95` per generator for Models A, B and C (numbers from T5), and the logits of real and fake images for Model C with both thresholds drawn in.
 - Already made: accuracy per generator for every model, loss curves for A and C, test accuracy and AP after every epoch for C (`figures_report/INDEX.md`).
 
@@ -145,9 +164,11 @@ Nothing here exists yet. List of figures for the report:
 - Control the file format before believing a number. In our data it was worth 4.4 points on the mean and 15 on one generator (K1).
 - We could not reproduce the CausalCLIP gain under our protocol, and we can only offer hypotheses for why (K4).
 - Accuracy at 0.5 hid the best model. Model C ranks best, and a threshold from real images alone makes that usable: 81.2% on unseen generators (K6, K7). Report AP or TPR at a fixed FPR next to accuracy.
+- Heatmaps should be tested before they are shown as explanations. In our test only occlusion beat a random map, Grad-CAM and attention rollout did not, and the ranking changed with the fill (K8).
 - Even then two generators stay hard: with `t_95`, Model C is at 54.2% on ADM and 62.4% on VQDM (T5, F11).
 - Future work:
   - test the real-only threshold on real photos that are not from ImageNet (our own phone photos) and on newer generators (K7, point 3);
+  - repeat the deletion test with other fills and patch sizes, and with a Grad-CAM variant made for vision transformers (F9, caveats);
   - check the leftover format cue with a random pixel shift before the JPEG step, as Kuturin et al. suggest (F1, caveats);
   - more seeds, and tuning of Model C's learning rates (F8, caveats);
   - train with blur only and with JPEG only to explain the GLIDE drop (F6);
@@ -178,3 +199,9 @@ Each value is in the `config.yaml` of the run named in T2's notes in `RESULTS.md
 | Augmentation | blur with probability 0.5 (sigma 0 to 3), then JPEG with probability 0.5 (quality 30 to 100); one augmented copy | recipe of Wang et al.; our choice | `README.md`; F6 |
 | Usual threshold | score 0.5 (logit 0) | the default of every main table | T2 caption |
 | `t_95`, `t_99` | 95th and 99th percentile of the logits of the 2,000 real holdout images. Model C: -7.59 and -6.37; Model B: -0.87 and 1.91; Model A: -4.10 and 0.52 | fixed before the test numbers were looked at; real holdout images only | T5 (part "Thresholds"); F11 |
+| Heatmap sample | 50 fake + 50 real test images per generator, 800 in total, seed 42 | chosen in the plan to keep the run near 80 minutes; drawn once, not picked by hand | `results/heatmap_sample.csv`; T6 caption; F9 |
+| Heatmap grid | 16 x 16 cells of 14 x 14 pixels | the patch grid of CLIP ViT-L/14; the ResNet's 7 x 7 Grad-CAM map is enlarged to it | `src/heatmaps.py`; T6 caption |
+| Occlusion | gray patch of 28 x 28 pixels at 15 x 15 = 225 positions | chosen in the plan (cost: 225 forward passes per image); not tuned | `src/heatmaps.py`; F9 |
+| Deletion test | 10%, 20%, 30% of the cells; fill = blur (Gaussian, kernel 31, sigma 8; main) and gray (second); controls = random map and center map | shares from the proposal; blur as the main fill and both controls after Kuturin et al.; blur strength our choice, not tuned | `src/heatmaps.py`; T6 caption; F9 |
+| Intervals of the deletion test | 95% bootstrap over the images, 2,000 resamples, seed 42 | as in Kuturin et al. (2,000 resamples) | `src/heatmaps.py`; F9 |
+| Sanity check | Model C, linear head re-initialised (seed 42), 50 images, Spearman rank correlation | a small form of the test of Adebayo et al.; size chosen to stay under 5 minutes | T6 (part "Sanity check"); F9 |

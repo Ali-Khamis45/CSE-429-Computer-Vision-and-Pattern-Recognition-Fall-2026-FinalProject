@@ -1,21 +1,22 @@
 """Builds results/RESULTS.md from the run folders. Nothing is trained or evaluated here.
 
-Also writes the report-ready copies: the tables T1 to T5 in results/tables/ (.md and
+Also writes the report-ready copies: the tables T1 to T6 in results/tables/ (.md and
 .csv) and the key figures in results/figures_report/.
 """
 import json
 import math
 import shutil
 
+import numpy as np
 import pandas as pd
 
-from src import config, runs, thresholds
+from src import config, heatmaps, runs, thresholds
 from src.metrics import RANDOM_GUESS
 
 COLUMNS = config.GENERATORS + ["mean"]
 NO_BIGGAN = [g for g in config.GENERATORS if g != "biggan"]
 PUBLISHED_CSV = config.RESULTS_DIR / "published_baselines.csv"   # typed in by hand, with sources
-TABLES_DIR = config.RESULTS_DIR / "tables"            # report-ready tables T1 to T5 (.md and .csv)
+TABLES_DIR = config.RESULTS_DIR / "tables"            # report-ready tables T1 to T6 (.md and .csv)
 FIGURES_DIR = config.RESULTS_DIR / "figures_report"   # copies of the key figures
 T1_VARIANTS = ["orig", "res_only", "jpeg", "jpeg_res"]   # row order of table T1
 MISSING = "n/a"
@@ -316,6 +317,9 @@ def write_report_tables(finished, published):
     parts = threshold_parts(finished)
     if parts:                                   # only after scripts/threshold_analysis.py has run
         write_table("T5_threshold", f"{THRESHOLD_CAPTION} Rows: our models on the {jpeg}, {setup}.", parts)
+    parts = faithfulness_parts(finished)
+    if parts:                                   # only after scripts/heatmaps.py has run
+        write_table("T6_faithfulness", f"{FAITHFULNESS_CAPTION} Models: A, B and C on the {jpeg}.", parts)
 
 
 # ---- threshold analysis (table T5) -----------------------------------------------
@@ -390,6 +394,198 @@ def threshold_section(finished):
     return out
 
 
+# ---- heatmaps and the deletion test (table T6) --------------------------------------
+
+HEATMAP_MODELS = ["resnet50", "linearprobe", "cliplora"]         # Models A, B and C
+EASY_GENERATORS = ["sdv14", "sdv15", "wukong"]                   # the training generator and the two closest to it (F7)
+FILL_NOTES = {"blur": "deleted cells replaced by a blurred copy of the image (main test)",
+              "gray": "deleted cells replaced by gray (second test)"}
+
+FAITHFULNESS_CAPTION = (
+    "Deletion test of the heatmaps (after Kuturin et al. 2026): does a map find the parts of the image "
+    "that the model uses? Images: a fixed random sample of 50 fake + 50 real test images per generator "
+    "(800 images, seed 42, `results/heatmap_sample.csv`), the same for every model and every map. A map "
+    "is a 16 x 16 grid of cells (one cell = 14 x 14 pixels of the 224 x 224 model input). The 10%, 20% "
+    "and 30% of the cells that a map ranks highest are deleted and the drop of the fake logit is "
+    "measured (positive = the image looks less fake to the model). Mean drop = mean of the three drops. "
+    "Two controls never look at the model: a random map and a center map (highest in the middle). "
+    "'Over random' and 'over best control' = how much larger the mean drop of a map is than the mean "
+    "drop of that control on the same image, averaged over the images, with a 95% bootstrap interval "
+    "(2,000 resamples of the images). The best control is the control with the larger mean drop in "
+    "that part of the table. A map 'beats the best control' only if the lower end of that interval is "
+    "above zero. Detected fakes = fake images with a logit above the model's t_95 (table T5); flips = "
+    "share of them that fall to t_95 or below after 30% of the cells are deleted. Occlusion maps are "
+    "made with a gray patch, so the gray fill favours occlusion; the blur fill is the main test. "
+    "Model A (a ResNet) has no attention, so it has no attention rollout. All drops are in logit units. "
+    "Two parts split the detected fakes into SD v1.4, SD v1.5 and Wukong (the training generator and the "
+    "two generators closest to it) and the other five generators.")
+
+
+def heatmap_results(finished):
+    """What scripts/heatmaps.py saved for Models A, B and C.
+
+    Returns [(model letter, run folder, t_95 of the model, its deletion.csv as a table), ...].
+    """
+    found = []
+    for model in HEATMAP_MODELS:
+        run = main_run(model, finished)
+        run_dir = config.RUNS_DIR / run["config"]["run_name"] if run else None
+        if run_dir and (run_dir / "heatmaps" / "deletion.csv").exists() and thresholds.has_logits(run_dir):
+            t_95 = thresholds.analyse(thresholds.load_logits(run_dir))[0]["t_95"]
+            found.append((config.MODEL_LABELS[model].split(":")[0], run_dir, t_95,
+                          pd.read_csv(run_dir / "heatmaps" / "deletion.csv")))
+    return found
+
+
+def with_interval(advantage):
+    """(mean, low, high) -> '+1.23 [+0.98, +1.50]'."""
+    mean, low, high = advantage
+    return f"{mean:+.2f} [{low:+.2f}, {high:+.2f}]"
+
+
+def faithfulness_parts(finished):
+    """The parts of table T6, as [(subtitle, header, rows, text_columns), ...]. Empty list before the heatmap run."""
+    results = heatmap_results(finished)
+    if not results:
+        return []
+    parts = []
+
+    def deletion_part(title, fill, group, generators=config.GENERATORS):
+        """One part: every model and map, for one fill, one group of images and some of the generators."""
+        detected = group == "detected fakes"
+        header = ["Model", "Map", "Images", "Drop at 10%", "Drop at 20%", "Drop at 30%", "Mean drop",
+                  "Over random [95% interval]", "Over best control [95% interval]", "Beats the best control"]
+        header += ["Flips (%)"] if detected else []
+        rows, best = [], []
+        for letter, _, t_95, deletion in results:
+            chosen = deletion[deletion.generator.isin(generators)]
+            summary, best_control = heatmaps.faithfulness(chosen, t_95, fill, group)
+            best.append(f"{letter}: {best_control}")
+            for r in summary:
+                name = heatmaps.METHOD_NAMES[r["map"]]
+                if r["n"] == 0:                                # the model detects no fake of the sample
+                    rows.append([letter, name, 0] + [MISSING] * (len(header) - 3))
+                    continue
+                control = r["map"] in heatmaps.CONTROLS
+                row = [letter, name, r["n"]] + [f"{r[f'drop_{round(100 * f)}']:.2f}" for f in heatmaps.FRACTIONS]
+                row += [f"{r['mean_drop']:.2f}",
+                        "-" if r["map"] == "random" else with_interval(r["over_random"]),
+                        "-" if r["map"] == best_control else with_interval(r["over_best_control"]),
+                        "(control)" if control else ("yes" if r["over_best_control"][1] > 0 else "no")]
+                row += [pct(r["flips"])] if detected else []
+                rows.append(row)
+        return (f"{title}, {FILL_NOTES[fill]}. Best control: {', '.join(best)}", header, rows, 2)
+
+    # ---- the deletion test: one part per fill and group of images ----
+    for fill in heatmaps.FILLS:
+        for group in heatmaps.GROUPS:
+            parts.append(deletion_part(group[0].upper() + group[1:], fill, group))
+
+    # ---- the main test again, split by generator group ----
+    others = [g for g in config.GENERATORS if g not in EASY_GENERATORS]
+    parts.append(deletion_part("Detected fakes of SD v1.4, SD v1.5 and Wukong only", "blur", "detected fakes",
+                               EASY_GENERATORS))
+    parts.append(deletion_part("Detected fakes of the other five generators only", "blur", "detected fakes", others))
+
+    # ---- how many fakes of the sample each model detects ----
+    rows = []
+    for letter, _, t_95, deletion in results:
+        images = deletion.drop_duplicates("image")
+        hits = images[(images.label == 1) & (images.logit_original > t_95)].generator.value_counts()
+        counts = [int(hits.get(g, 0)) for g in config.GENERATORS]
+        rows.append([letter] + counts + [sum(counts)])
+    per_generator = int((results[0][3].drop_duplicates("image").label == 1).sum() / len(config.GENERATORS))
+    parts.append((f"Detected fakes in the sample, of {per_generator} fake images per generator (logit above t_95)",
+                  ["Model"] + config.GENERATORS + ["total"], rows, 1))
+
+    # ---- how far the detected fakes are above the threshold ----
+    rows = []
+    for letter, _, t_95, deletion in results:
+        images = deletion.drop_duplicates("image")
+        margin = images[(images.label == 1) & (images.logit_original > t_95)].logit_original - t_95
+        rows.append([letter, f"{t_95:.2f}", len(margin), f"{margin.median() + t_95:.2f}", f"{margin.median():.2f}",
+                     pct((margin < 2).mean())])
+    parts.append(("Detected fakes: how far their logit is above t_95. A deletion flips the decision only if the "
+                  "drop is larger than this distance",
+                  ["Model", "t_95 (logit)", "Detected fakes", "Median logit", "Median distance above t_95",
+                   "Within 2 logits of t_95 (%)"], rows, 1))
+
+    # ---- do two maps of the same image agree? ----
+    saved = {letter: {m: np.load(run_dir / "heatmaps" / f"{m}.npy") for m in heatmaps.METHODS
+                      if (run_dir / "heatmaps" / f"{m}.npy").exists()} for letter, run_dir, _, _ in results}
+    pairs = [(f"{letter}: Grad-CAM against occlusion", maps["gradcam"], maps["occlusion"])
+             for letter, maps in saved.items()]
+    if "B" in saved and "C" in saved:
+        pairs += [(f"{heatmaps.METHOD_NAMES[m]}: Model B against Model C", saved["B"][m], saved["C"][m])
+                  for m in heatmaps.METHODS]
+    rows = []
+    for title, maps_a, maps_b in pairs:
+        agreement = heatmaps.rank_agreement(maps_a, maps_b)
+        valid = agreement[np.isfinite(agreement)]
+        rows.append([title, len(valid), f"{valid.mean():.2f}", f"{np.median(valid):.2f}",
+                     f"{valid.min():.2f}", f"{valid.max():.2f}"])
+    parts.append(("Agreement between two maps of the same image: Spearman rank correlation per image "
+                  "(1 = the same ranking of the cells, 0 = no relation). Flat maps are left out",
+                  ["Maps compared", "Images", "Mean", "Median", "Lowest", "Highest"], rows, 1))
+
+    # ---- maps that cannot rank the cells ----
+    rows = []
+    for letter, run_dir, t_95, deletion in results:
+        images = deletion.drop_duplicates("image").sort_values("image")       # one row per image, in map order
+        fake = (images.label == 1).to_numpy()
+        logit = images.logit_original.to_numpy()
+        detected = fake & (logit > t_95)
+        for method in heatmaps.METHODS:
+            file = run_dir / "heatmaps" / f"{method}.npy"
+            if file.exists():
+                maps = np.load(file)
+                flat = np.ptp(maps.reshape(len(maps), -1), axis=1) == 0
+                rows.append([letter, heatmaps.METHOD_NAMES[method], f"{flat.sum()} of {len(flat)}",
+                             f"{flat[detected].sum()} of {detected.sum()}",
+                             f"{flat[fake].sum()} of {fake.sum()}", f"{flat[~fake].sum()} of {(~fake).sum()}",
+                             f"{np.median(logit[flat]):.2f}" if flat.any() else MISSING,
+                             f"{logit[flat].max():.2f}" if flat.any() else MISSING,
+                             f"{np.median(logit[~flat]):.2f}"])
+    parts.append(("Flat maps: maps with the same value in every cell. Such a map cannot rank the cells, so the "
+                  "deletion test deletes random cells for it. For Grad-CAM this happens when no cell has "
+                  "positive evidence for 'fake' and the ReLU step sets every cell to zero. The last three "
+                  "columns are the fake logit of the images",
+                  ["Model", "Map", "All images", "Detected fakes", "All fakes", "Real images",
+                   "Median logit, flat maps", "Highest logit, flat maps", "Median logit, other maps"], rows, 2))
+
+    # ---- sanity check: the maps again after the linear head was re-initialised (Model C) ----
+    rows = []
+    for letter, run_dir, _, _ in results:
+        file = run_dir / "heatmaps" / "sanity.csv"
+        if file.exists():
+            for method, table in pd.read_csv(file).groupby("method", sort=False):
+                valid = table.spearman.dropna()
+                rows.append([letter, heatmaps.METHOD_NAMES[method], len(table), len(valid),
+                             f"{valid.mean():.2f}", f"{valid.median():.2f}",
+                             f"{valid.min():.2f}", f"{valid.max():.2f}"])
+    if rows:
+        parts.append(("Sanity check (model randomisation, Adebayo et al. 2018): the linear head is replaced by "
+                      "a random one (seed 42) and the maps are made again. Spearman rank correlation between "
+                      "the map of the trained model and the new map, per image; 1 = the map did not change. "
+                      "Compared = images where both maps can rank the cells",
+                      ["Model", "Map", "Images", "Compared", "Mean", "Median", "Lowest", "Highest"], rows, 2))
+    return parts
+
+
+def faithfulness_section(finished):
+    """The heatmap results as a section of RESULTS.md (the same parts as table T6)."""
+    parts = faithfulness_parts(finished)
+    if not parts:
+        return []
+    out = ["## Heatmaps: deletion test", "",
+           FAITHFULNESS_CAPTION + " Made by `scripts/heatmaps.py` from the main-table runs of Models A, B "
+           "and C. Example figures: `results/figures_report/*_heatmap_examples.png` and "
+           "`*_heatmap_deletion.png`.", ""]
+    for subtitle, header, rows, text_columns in parts:
+        out += [f"{subtitle}:", "", markdown_table(header, rows, text_columns), ""]
+    return out
+
+
 def write_report_figures(finished):
     """Copy the key figures from the run folders to results/figures_report/ under clear names."""
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
@@ -401,6 +597,8 @@ def write_report_figures(finished):
         figures = ["accuracy_per_generator"]
         if model in ("resnet50", "cliplora"):           # trained on images: the curves are worth showing
             figures += ["loss_curve", "test_per_epoch", "test_per_epoch_ap"]
+        if model in HEATMAP_MODELS:                     # made by scripts/heatmaps.py
+            figures += ["heatmap_examples", "heatmap_deletion"]
         picks.append((config.MODEL_FILE_NAMES[model], main_run(model, finished), figures))
     picks.append(("modelB_linear_probe_orig_no_jpeg_step",
                   newest_per_variant(finished, "linearprobe").get("orig"), ["accuracy_per_generator"]))
@@ -461,6 +659,7 @@ def write_results_md():
     out += main_table_notes(finished, published)
 
     out += threshold_section(finished)
+    out += faithfulness_section(finished)
     out += causal_mask_table(finished)
     out += causal_clip_table(finished)
 
