@@ -5,6 +5,7 @@ import zlib
 
 import numpy as np
 import pandas as pd
+import torch
 from PIL import Image
 from scipy.ndimage import gaussian_filter
 from torch.utils.data import Dataset
@@ -74,12 +75,18 @@ def resize_center_crop(img, size):
     Small images (BigGAN is 128 px) are enlarged, large ones are reduced, so
     every image reaches the model at the same resolution.
     """
+    img = resize_shorter_side(img, size)
+    new_width, new_height = img.size
+    left, top = (new_width - size) // 2, (new_height - size) // 2
+    return img.crop((left, top, left + size, top + size))
+
+
+def resize_shorter_side(img, size):
+    """Resize so the shorter side is `size` pixels. The shape of the image is kept."""
     width, height = img.size
     scale = size / min(width, height)
     new_width, new_height = max(size, round(width * scale)), max(size, round(height * scale))
-    img = img.resize((new_width, new_height), Image.BICUBIC)
-    left, top = (new_width - size) // 2, (new_height - size) // 2
-    return img.crop((left, top, left + size, top + size))
+    return img.resize((new_width, new_height), Image.BICUBIC)
 
 
 def apply_variant(img, variant, path=None):
@@ -114,6 +121,54 @@ class ImageDataset(Dataset):
         except Exception as e:
             raise RuntimeError(f"Cannot read image: {path}") from e
         return self.preprocess(apply_variant(img, self.variant, self.paths[i]))
+
+
+class CropDataset(Dataset):
+    """Images for a model that is trained on the pixels themselves (Model A, the ResNet-50).
+
+    Every image: variant step (the JPEG step for `jpeg`) -> shorter side resized to
+    `resize` pixels -> a crop of `crop` x `crop` pixels.
+      train=True   a random crop and a random left-right flip (training)
+      train=False  the central crop, no flip (holdout and test)
+
+    Returns (pixels, label, i): pixels are whole numbers 0..255, shape 3 x crop x crop.
+
+    What the DataLoader asks for:
+      train=False  an image number i
+      train=True   a pair (i, seed). The random crop and flip depend only on this
+                   pair, so a stopped and resumed run sees exactly the same crops.
+                   The training loop uses a new seed for every epoch.
+    """
+
+    def __init__(self, paths, labels, variant, train, resize=256, crop=224):
+        self.paths, self.labels = list(paths), list(labels)
+        self.variant, self.train = variant, train
+        self.resize, self.crop = resize, crop
+
+    def __len__(self):
+        return len(self.paths)
+
+    def __getitem__(self, item):
+        i, seed = item if self.train else (item, None)
+        path = config.ROOT / self.paths[i]
+        try:
+            img = Image.open(path).convert("RGB")
+        except Exception as e:
+            raise RuntimeError(f"Cannot read image: {path}") from e
+        img = resize_shorter_side(apply_variant(img, self.variant), self.resize)
+        width, height = img.size
+        if self.train:
+            rng = np.random.default_rng([seed, i])
+            left = int(rng.integers(0, width - self.crop + 1))
+            top = int(rng.integers(0, height - self.crop + 1))
+            flip = rng.random() < 0.5
+        else:
+            left, top, flip = (width - self.crop) // 2, (height - self.crop) // 2, False
+        img = img.crop((left, top, left + self.crop, top + self.crop))
+        if flip:
+            img = img.transpose(Image.FLIP_LEFT_RIGHT)
+        pixels = torch.from_numpy(np.array(img)).permute(2, 0, 1)   # height x width x 3 -> 3 x height x width
+        return pixels, int(self.labels[i]), i
 
 
 def save_npy_atomic(path, array):

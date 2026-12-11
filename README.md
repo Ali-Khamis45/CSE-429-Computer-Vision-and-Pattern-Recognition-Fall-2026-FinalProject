@@ -39,7 +39,13 @@ Always run the scripts with `.venv\Scripts\python`, from the project folder.
 | 5. Model D v2 (CausalCLIP as in the paper) | `.venv\Scripts\python scripts\causal_clip.py --lr 1e-2 --sparsity 1` | a folder in `runs\`, `results\RESULTS.md` |
 | 6. Augmented copy of the training images | `.venv\Scripts\python scripts\extract_clip.py --variants jpeg_aug` | `features\jpeg_aug\sdv14\train\all.npy` |
 | 7. Models B and D v2 with augmentation | add `--aug` to the commands of step 3 and step 5 | a folder in `runs\`, `results\RESULTS.md` |
+| 8. Model A (ResNet-50, trained on the images) | `.venv\Scripts\python scripts\resnet50.py` (add `--timing-test` for a 4-minute speed test that saves nothing) | a folder in `runs\` (with `predictions\`), `results\RESULTS.md` |
 | Rebuild the report | `.venv\Scripts\python scripts\make_report.py` | `results\RESULTS.md` |
+
+Model A does not use the saved CLIP features. It reads the images directly: the `jpeg` step,
+shorter side resized to 256 px, a random 224 x 224 crop and a left-right flip in training, the
+central 224 x 224 crop for the holdout and the test images. About 2 minutes per epoch on an
+RTX 3060 Laptop. The ImageNet weights (about 100 MB) are downloaded the first time.
 
 Feature variants (each one ends with the standard CLIP preprocess):
 - `jpeg` (**main protocol**): every image, real and fake, is re-encoded to JPEG quality 95
