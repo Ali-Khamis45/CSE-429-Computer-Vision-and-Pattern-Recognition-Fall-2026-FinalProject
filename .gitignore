@@ -16,3 +16,9 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 *.tmp
+
+# our own phone photos and images from online tools (personal, never upload)
+extra_test/
+
+# local tool settings
+.claude/
