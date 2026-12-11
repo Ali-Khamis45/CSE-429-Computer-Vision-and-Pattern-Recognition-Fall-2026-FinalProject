@@ -1,0 +1,28 @@
+model: resnet50
+variant: jpeg
+backbone: torchvision ResNet-50, ImageNet weights (IMAGENET1K_V1), all layers trained
+head: last layer replaced by one output (fake / real)
+train_preprocess: variant step, shorter side to 256 (bicubic), random 224 crop, left-right
+  flip with probability 0.5
+test_preprocess: variant step, shorter side to 256 (bicubic), center 224 crop
+normalisation: ImageNet mean and standard deviation
+optimizer: adamw
+lr: 0.0001
+weight_decay: 0.01
+scheduler: cosine
+epochs: 10
+patience: 3
+batch_size: 64
+precision: fp16 (autocast with gradient scaling)
+seed: 42
+selection_metric: holdout accuracy
+train_data:
+  generator: sdv14
+  split_file: results/split_sdv14.csv
+  split_sha1: c979eb3e52
+  n_train: 36000
+  n_holdout: 4000
+run_name: 20261211-0616_resnet50_jpeg
+config_hash: 85a09f5e51
+git_commit: b818061
+created: '2026-12-11T06:16:09'

@@ -55,6 +55,7 @@ MODEL_LABELS = {
 # Frozen results: the run that represents each model in the main table.
 # A model that is not listed here is represented by its newest run.
 FROZEN_RUNS = {
+    "resnet50": "20261211-0616_resnet50_jpeg",         # Model A (one run), frozen on 2026-12-11
     "linearprobe": "20261210-2114_linearprobe_jpeg",   # Model B, frozen on 2026-12-10
     "linearprobe-aug": "20261210-2242_linearprobe-aug_jpeg",   # Model B + aug (one run, lr 1e-2)
     # Model D: picked from 18 settings by a rule that uses only the holdout

@@ -10,6 +10,7 @@ All models are trained on Stable Diffusion v1.4 only and tested on the val image
 
 | Model | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean | mean w/o biggan |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A: ResNet-50, fine-tuned | 66.2 | 99.1 | 98.7 | 49.5 | 50.3 | 97.0 | 49.5 | 49.4 | 70.0 | 72.9 |
 | B: linear probe on frozen CLIP (UnivFD-style) | 85.5 | 97.2 | 97.0 | 59.6 | 79.9 | 90.8 | 56.5 | 56.5 | 77.9 | 80.9 |
 | B + aug: linear probe, trained with blur + JPEG augmentation | 83.9 | 96.9 | 96.2 | 59.8 | 69.2 | 90.0 | 57.6 | 58.3 | 76.5 | 79.1 |
 | D v1: CausalCLIP-style mask (simplified) | 85.9 | 96.8 | 96.5 | 60.4 | 79.8 | 90.0 | 56.5 | 53.9 | 77.5 | 80.8 |
@@ -23,6 +24,7 @@ All models are trained on Stable Diffusion v1.4 only and tested on the val image
 
 | Model | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean | mean w/o biggan |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A: ResNet-50, fine-tuned | 86.9 | 100.0 | 99.9 | 46.8 | 60.1 | 99.7 | 46.1 | 47.9 | 73.4 | 77.1 |
 | B: linear probe on frozen CLIP (UnivFD-style) | 95.7 | 99.5 | 99.5 | 75.0 | 92.5 | 97.2 | 72.5 | 75.1 | 88.4 | 90.2 |
 | B + aug: linear probe, trained with blur + JPEG augmentation | 94.6 | 99.3 | 99.2 | 76.2 | 85.7 | 96.5 | 73.5 | 78.0 | 87.9 | 89.3 |
 | D v1: CausalCLIP-style mask (simplified) | 95.7 | 99.3 | 99.3 | 75.4 | 91.9 | 96.8 | 71.2 | 69.8 | 87.4 | 90.0 |
@@ -36,12 +38,13 @@ Notes on the main tables:
 
 - `mean` is over all 8 generators. `mean w/o biggan` is over the 7 generators that the published rows also report; it is computed by us for every row.
 - `n/a`: the paper has no number for this cell.
+- A is run `20261211-0616_resnet50_jpeg` (frozen).
 - B is run `20261210-2114_linearprobe_jpeg` (frozen).
 - B + aug is run `20261210-2242_linearprobe-aug_jpeg` (frozen).
 - D v1 is run `20261210-2140_causalmask_jpeg-2` (frozen).
 - D v2 is run `20261210-2225_causalclip_jpeg` (frozen).
 - D v2 + aug is run `20261210-2245_causalclip-aug_jpeg` (frozen).
-- Not run yet, so not in the tables: A: ResNet-50, fine-tuned; C: CLIP ViT-L/14 + LoRA.
+- Not run yet, so not in the tables: C: CLIP ViT-L/14 + LoRA.
 - `+ aug` rows: the same model, trained on the original training features plus one augmented copy of every training image. The test images and the holdout are not augmented. Augmentation, applied after the JPEG step of the protocol: Gaussian blur with probability 0.5 (sigma 0 to 3), then JPEG compression with probability 0.5 (quality 30 to 100). **This recipe is our choice** (Wang et al., CVPR 2020, "CNN-generated images are surprisingly easy to spot... for now"). It is not taken from the CausalCLIP paper, which shows augmented inputs in its Figure 2 but does not say which augmentation it uses.
 - Published rows are copied by hand into `results/published_baselines.csv`. Their setups differ from ours, so they are a rough reference, not a like-for-like comparison:
   - **UnivFD, accuracy**: CausalCLIP, arXiv:2512.13285v3, Table 2 (ACC), row Univfd, trained on GenImage SD v1.4. Their setup differs from ours: training on 32k SD v1.4 generated images paired with real images (ours: 18,000 + 18,000); the paper says inputs are center-cropped to 224 x 224 and its experimental setting does not mention a JPEG step. Their BigGAN column is the ForenSynths BigGAN test set and not GenImage BigGAN, so it is left empty. Their Avg (65.37) covers 15 test sets including GANs, so it is not copied.
@@ -191,6 +194,7 @@ Accuracy (%). These rows should be close to the Model B rows above.
 | `20261210-2247_causalclip-aug_jpeg` | causalclip-aug | jpeg | 77.6 | 89.8 | 2026-12-10 |
 | `20261210-2248_causalclip-aug_jpeg` | causalclip-aug | jpeg | 77.6 | 89.5 | 2026-12-10 |
 | `20261210-2249_causalclip-aug_jpeg` | causalclip-aug | jpeg | 76.8 | 89.5 | 2026-12-10 |
+| `20261211-0616_resnet50_jpeg` | resnet50 | jpeg | 70.0 | 73.4 | 2026-12-11 |
 
 ## What changed between runs
 
@@ -240,3 +244,4 @@ Accuracy (%). These rows should be close to the Model B rows above.
 - `20261210-2247_causalclip-aug_jpeg`: alpha: 0.1 -> 1.0; beta: 1.0 -> 0.0
 - `20261210-2248_causalclip-aug_jpeg`: beta: 0.0 -> 10.0
 - `20261210-2249_causalclip-aug_jpeg`: beta: 10.0 -> 1.0
+- `20261211-0616_resnet50_jpeg`: adversary: MLP 768-256-1 (ReLU) on the non-causal part -> (not set); alpha: 1.0 -> (not set); backbone: ViT-L-14 / openai (frozen) -> torchvision ResNet-50, ImageNet weights (IMAGENET1K_V1), all layers trained; batch_size: 256 -> 64; beta: 1.0 -> (not set); classifier: linear layer on the causal part -> (not set); drop_prob: 0.1 -> (not set); epochs: 100 -> 10; features: L2-normalised image embedding -> (not set); head: (not set) -> last layer replaced by one output (fake / real); hsic_kernel: gaussian, median heuristic, per batch -> (not set); hsic_weight: 1.0 -> (not set); lr: 0.01 -> 0.0001; mask: per image: MLP 768-768-768 (ReLU), Gumbel noise in training, soft mask at test -> (not set); model: causalclip-aug -> resnet50; normalisation: (not set) -> ImageNet mean and standard deviation; optimizer: adam (one for classifier + mask network, one for the adversary) -> adamw; patience: 10 -> 3; precision: (not set) -> fp16 (autocast with gradient scaling); sparsity_term: mean of the mask values -> (not set); sparsity_weight: 0.1 -> (not set); temperature: 0.5 -> (not set); test_preprocess: (not set) -> variant step, shorter side to 256 (bicubic), center 224 crop; train_augmentation.applied: after the jpeg protocol step; one augmented copy of every training image -> (not set); train_augmentation.blur_prob: 0.5 -> (not set); train_augmentation.blur_sigma: [0.0, 3.0] -> (not set); train_augmentation.jpeg_prob: 0.5 -> (not set); train_augmentation.jpeg_quality: [30, 100] -> (not set); train_augmentation.recipe: blur + JPEG of Wang et al., CVPR 2020 (our choice, not from the CausalCLIP paper) -> (not set); train_augmentation.seed: 42 -> (not set); train_augmentation.training_set: original + augmented features; the holdout is original features only -> (not set); train_preprocess: (not set) -> variant step, shorter side to 256 (bicubic), random 224 crop, left-right flip with probability 0.5; updates: per batch: 1 adversary step, then 1 joint step of classifier and mask network -> (not set); weight_decay: (not set) -> 0.01

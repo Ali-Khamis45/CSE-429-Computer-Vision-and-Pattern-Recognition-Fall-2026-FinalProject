@@ -1,0 +1,10 @@
+classifier,generator,n_images,accuracy,average_precision
+resnet50,midjourney,2000,0.662,0.869
+resnet50,sdv14,2000,0.9905,0.9996
+resnet50,sdv15,2000,0.987,0.9985
+resnet50,adm,2000,0.495,0.4681
+resnet50,glide,2000,0.503,0.601
+resnet50,wukong,2000,0.9705,0.9974
+resnet50,vqdm,2000,0.4955,0.4607
+resnet50,biggan,2000,0.494,0.4793
+resnet50,mean,16000,0.6997,0.7342

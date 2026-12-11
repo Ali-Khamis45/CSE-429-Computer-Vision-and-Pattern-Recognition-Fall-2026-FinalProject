@@ -135,3 +135,24 @@ We do not know why. The points below are possible reasons. They are hypotheses, 
 - **Details the paper does not give.** The "Feature Add" block in its Figure 2 is never explained and we did not build it. The augmentation is not named (our blur + JPEG recipe is a guess). The exact training data is not described (we train on 36,000 SD v1.4 images, a part of the full GenImage training set). The loss weights, the temperature and the network sizes are also our guesses. Any of these could matter.
 
 **GLIDE with augmentation.** The blur + JPEG augmentation costs about 11 points on GLIDE for both models (B 79.9% -> 69.2%, D v2 75.6% -> 64.9%); no other generator moves like this. One possible reason, also a hypothesis: the blur teaches the model to ignore fine high-frequency detail, and that detail may be the trace GLIDE leaves. We did not test this (for example by training with JPEG only, or blur only).
+## 2026-12-11: Model A, ResNet-50 fine-tuned on the images (`jpeg` protocol)
+
+Main-table run: `20261211-0616_resnet50_jpeg` (one run, frozen). Script: `scripts/resnet50.py`.
+
+- **What we ran:** a ResNet-50 with ImageNet weights and a new one-output last layer, all layers trained on the 36,000 SD v1.4 training images. JPEG step, shorter side to 256 px, random 224 crop + flip in training, center crop for holdout and test. AdamW, lr 1e-4, fp16, max 10 epochs, early stopping on the holdout accuracy.
+- **Why:** the baseline without CLIP: what does a network reach that learns its own features from the SD v1.4 images?
+- **Our choices** (not fixed in the plan): batch size 64 (128 does not fit in 6 GB), cosine schedule, weight decay 0.01, patience 3, torchvision `IMAGENET1K_V1` weights.
+- **Time:** 25 minutes for everything (timing test before the run: 2.1 minutes per epoch, 25 minutes in total). All 10 epochs ran; early stopping never triggered. Best epoch 9.
+- **Key numbers:** holdout accuracy 98.95% (Model B: 97.8%). Test: mean accuracy 70.0%, mean AP 73.4% (Model B: 77.9% and 88.4%). Mean over the 7 unseen generators: 65.8% (Model B: 75.1%).
+
+| Test images classified correctly | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| real images | 98.6 | 98.9 | 98.8 | 98.6 | 98.9 | 98.9 | 98.9 | 98.8 |
+| fake images | 33.8 | 99.2 | 98.6 | 0.4 | 1.7 | 95.2 | 0.2 | 0.0 |
+
+- **What we learned:**
+  - Model A is the best model on SD v1.4 and on the two generators closest to it (SD v1.5 98.7%, Wukong 97.0%; Model B: 97.0% and 90.8%). Everywhere else it is the worst.
+  - On ADM, GLIDE, VQDM and BigGAN it is at 50%, and the table above shows why: it calls almost every fake image of these generators "real" (0% to 2% detected), while it keeps 99% of the real images right. It has learned what an SD v1.4 image looks like, not what a fake image looks like.
+  - This is not a threshold problem for ADM, VQDM and BigGAN: their AP is below 50% (46% to 48%), so their fake images get even lower fake scores than real images. For Midjourney a better threshold would help (AP 86.9%, accuracy 66.2%).
+  - So the frozen CLIP features of Model B carry over to other generators better than features learned from SD v1.4 alone: +8 points on the mean, +9 on the unseen generators, with a lower holdout accuracy. A higher holdout accuracy again did not mean a better test result (as for D v2).
+- **Limits:** one run, one seed. The holdout accuracy was still rising slowly at epoch 9, so more epochs might change the SD numbers a little; they would not fix the generators at 50%. The 2-point noise limit applies to every per-generator number. The real images of GenImage are ImageNet images and the ResNet-50 was pretrained on ImageNet; we did not test whether that matters.
