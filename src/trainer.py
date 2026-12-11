@@ -30,14 +30,21 @@ def _copy_state(obj):
     return copy.deepcopy(state)
 
 
-def fit(run_dir, cfg, parts, train_epoch, evaluate, resume, generators=None):
+def fit(run_dir, cfg, parts, train_epoch, evaluate, resume, generators=None,
+        max_epochs=None, patience=None, unit="epoch"):
     """Train until cfg["epochs"] or early stopping.
 
     parts       {"model": ..., "optimizer": ..., "scheduler": ..., (others)}: every object
                 whose state must be saved (anything with state_dict / load_state_dict)
     generators  {"name": torch.Generator}: random generators that decide e.g. the batch order
+
+    Model C checks the holdout several times per epoch. For it, one "epoch" of this
+    loop is one such check: max_epochs and patience are then counted in checks
+    (default: cfg["epochs"] and cfg["patience"]) and unit="check" is the word printed.
     """
     generators = generators or {}
+    max_epochs = max_epochs or cfg["epochs"]
+    patience = patience or cfg["patience"]
     last_path = run_dir / "checkpoints" / "last.pt"
     best_path = run_dir / "checkpoints" / "best.pt"
     log_path = run_dir / "train_log.csv"
@@ -76,7 +83,7 @@ def fit(run_dir, cfg, parts, train_epoch, evaluate, resume, generators=None):
 
     last_state = snapshot()   # state after the latest FINISHED epoch
     try:
-        while epoch < cfg["epochs"]:
+        while epoch < max_epochs:
             lr = parts["optimizer"].param_groups[0]["lr"]
             train_numbers = train_epoch()
             parts["scheduler"].step()
@@ -101,11 +108,11 @@ def fit(run_dir, cfg, parts, train_epoch, evaluate, resume, generators=None):
                 runs.save_checkpoint(best_path, last_state)
             shown = "  ".join(f"{k} {v:.4f}" for k, v in {**train_numbers, **holdout_numbers}.items()
                               if isinstance(v, float))
-            print(f"epoch {epoch:3d}  {shown}{'  (best)' if is_best else ''}")
+            print(f"{unit} {epoch:3d}  {shown}{'  (best)' if is_best else ''}")
 
             # early stopping: no better holdout accuracy for `patience` epochs
-            if epoch - best_epoch >= cfg["patience"]:
-                print(f"early stopping: best epoch was {best_epoch}")
+            if epoch - best_epoch >= patience:
+                print(f"early stopping: best {unit} was {best_epoch}")
                 break
     except KeyboardInterrupt:
         # Ctrl+C: write the state of the latest finished epoch, then stop.

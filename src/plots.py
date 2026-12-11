@@ -60,18 +60,25 @@ def accuracy_bar_chart(table, title, out_path):
     plt.close(fig)
 
 
-def loss_curve(log, best_epoch, title, out_path):
-    """Train and holdout loss per epoch, with the best epoch marked."""
+def loss_curve(log, best_epoch, title, out_path, checks_per_epoch=1):
+    """Train and holdout loss per epoch, with the best epoch marked.
+
+    checks_per_epoch: Model C has several log rows (holdout checks) per epoch.
+    The x axis is in epochs either way.
+    """
     fig, ax = plt.subplots(figsize=(8, 4.2), dpi=150)
-    ax.plot(log.epoch, log.train_loss, color=BLUE, linewidth=2, label="train loss")
-    ax.plot(log.epoch, log.holdout_loss, color=ORANGE, linewidth=2, label="holdout loss")
+    x = log.epoch / checks_per_epoch
+    ax.plot(x, log.train_loss, color=BLUE, linewidth=2, label="train loss")
+    ax.plot(x, log.holdout_loss, color=ORANGE, linewidth=2, label="holdout loss")
 
     best = log[log.epoch == best_epoch]
     if len(best):
         y = float(best.holdout_loss.iloc[0])
-        ax.plot([best_epoch], [y], "o", color=ORANGE, markersize=8,
+        best_x = best_epoch / checks_per_epoch
+        label = f"best epoch ({best_epoch})" if checks_per_epoch == 1 else f"best check (epoch {best_x:g})"
+        ax.plot([best_x], [y], "o", color=ORANGE, markersize=8,
                 markeredgecolor="white", markeredgewidth=2)
-        ax.annotate(f"best epoch ({best_epoch})", (best_epoch, y), xytext=(0, 12),
+        ax.annotate(label, (best_x, y), xytext=(0, 12),
                     textcoords="offset points", ha="center", fontsize=9, color=TEXT_SOFT)
 
     ax.set_ylim(bottom=0)
@@ -81,4 +88,46 @@ def loss_curve(log, best_epoch, title, out_path):
     ax.legend(frameon=False, labelcolor=TEXT_SOFT)
     fig.tight_layout()
     fig.savefig(out_path)
+    plt.close(fig)
+
+
+def test_per_epoch_figure(test_table, log, best_check, title, out_path, checks_per_epoch=1):
+    """One small chart per generator: test accuracy after every epoch, next to the holdout accuracy.
+
+    Shows whether longer training on SD v1.4 helps or hurts each generator. The
+    test numbers are analysis only: the checkpoint is chosen on the holdout
+    (dashed line = the chosen checkpoint).
+
+    test_table  rows of test_per_epoch.csv (epoch, generator, accuracy, ...)
+    log         train_log.csv (one row per holdout check)
+    """
+    fig, axes = plt.subplots(2, 4, figsize=(11, 5.4), dpi=150, sharex=True, sharey=True)
+    holdout_x = log.epoch / checks_per_epoch
+    best_x = best_check / checks_per_epoch
+    for ax, generator in zip(axes.flat, config.GENERATORS):
+        rows = test_table[test_table.generator == generator].sort_values("epoch")
+        ax.axvline(best_x, color=AXIS, linewidth=1, linestyle="--")
+        ax.axhline(RANDOM_GUESS * 100, color=TEXT_SOFT, linewidth=0.8)
+        ax.plot(holdout_x, log.holdout_accuracy * 100, color=ORANGE, linewidth=2,
+                label="holdout accuracy (SD v1.4)")
+        ax.plot(rows.epoch, rows.accuracy * 100, color=BLUE, linewidth=2, marker="o", markersize=5,
+                markeredgecolor="white", markeredgewidth=1, label="test accuracy of this generator")
+        if len(rows):   # the last value, written at the end of the line
+            ax.annotate(f"{rows.accuracy.iloc[-1] * 100:.1f}", (rows.epoch.iloc[-1], rows.accuracy.iloc[-1] * 100),
+                        xytext=(0, -13), textcoords="offset points", ha="center", fontsize=8, color=TEXT)
+        name = generator + (" (training generator)" if generator == config.TRAIN_GENERATOR else "")
+        ax.set_title(name, loc="left", fontsize=10)
+        ax.set_ylim(30, 102)
+        ax.set_yticks([50, 75, 100])
+        ax.set_yticklabels(["50%", "75%", "100%"])
+    for ax in axes[1]:
+        ax.set_xlabel("Epoch")
+    handles, labels = axes.flat[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=2, frameon=False, labelcolor=TEXT_SOFT,
+               bbox_to_anchor=(0.5, -0.04))
+    fig.suptitle(title, x=0.01, ha="left", fontsize=11, fontweight="semibold")
+    fig.text(0.01, 0.925, "Dashed line: the checkpoint chosen on the holdout. Thin line at 50%: random guess. "
+             "The test numbers were never used to choose.", fontsize=9, color=TEXT_SOFT)
+    fig.tight_layout(rect=(0, 0.02, 1, 0.93))
+    fig.savefig(out_path, bbox_inches="tight")
     plt.close(fig)

@@ -123,6 +123,17 @@ class ImageDataset(Dataset):
         return self.preprocess(apply_variant(img, self.variant, self.paths[i]))
 
 
+class LabelledImages(ImageDataset):
+    """Like ImageDataset, but returns (image, label, i) so a model can be trained on it (Model C)."""
+
+    def __init__(self, paths, labels, preprocess, variant):
+        super().__init__(paths, preprocess, variant)
+        self.labels = list(labels)
+
+    def __getitem__(self, i):
+        return super().__getitem__(i), int(self.labels[i]), i
+
+
 class CropDataset(Dataset):
     """Images for a model that is trained on the pixels themselves (Model A, the ResNet-50).
 
