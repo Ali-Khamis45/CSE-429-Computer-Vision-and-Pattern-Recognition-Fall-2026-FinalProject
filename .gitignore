@@ -18,7 +18,7 @@ __pycache__/
 *.tmp
 
 # our own phone photos and images from online tools (personal, never upload)
-extra_test/
+# extra_test/
 
 # local tool settings
 .claude/
