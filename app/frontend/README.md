@@ -72,7 +72,7 @@ Percentages are in % (81.2, not 0.812).
 | | `task.n_test_generators` | int | Generators in the test set |
 | | `task.n_unseen_generators` | int | Test generators never seen in training |
 | 2 Data | `data.source` | string | Dataset name |
-| | `data.real_source` | string | Where the real images come from |
+| | `data.real_source` | string | Where the real images come from, as a name (`"ImageNet"`): shown as "real photos from …" |
 | | `data.train_real`, `data.train_fake` | int | Training images |
 | | `data.holdout_real`, `data.holdout_fake` | int | Holdout images (epoch choice, threshold) |
 | | `data.test_real_per_generator`, `data.test_fake_per_generator` | int | Test images per generator |
@@ -121,7 +121,7 @@ Example (the numbers are from `results/FINDINGS.md` and the tables; the mock ret
   },
   "data": {
     "source": "GenImage",
-    "real_source": "ImageNet photos",
+    "real_source": "ImageNet",
     "train_real": 18000, "train_fake": 18000,
     "holdout_real": 2000, "holdout_fake": 2000,
     "test_real_per_generator": 1000, "test_fake_per_generator": 1000,

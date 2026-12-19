@@ -165,7 +165,7 @@ export const ABOUT = {
   },
   data: {
     source: 'GenImage',
-    real_source: 'ImageNet photos',
+    real_source: 'ImageNet',
     train_real: 18000,
     train_fake: 18000,
     holdout_real: 2000,
