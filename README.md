@@ -166,25 +166,92 @@ notebooks\  the two Colab notebooks that built the dataset
 `notebooks\GenImage_subset_builder_fixed.ipynb` is the Colab notebook that built `dataset\` from GenImage.
 `notebooks\GenImage_subset_builder.ipynb` is its first version, kept for reference.
 
+## Run the app
+
+The web app has two parts: the backend in `app\backend\` (Python; it loads the models) and the frontend
+in `app\frontend\` (the pages in the browser). `run_app.bat` starts both under one address,
+`http://localhost:8000`. The steps are the same with and without a GPU.
+
+**Once per computer**
+
+1. Do "Setup" above (Python 3.12, `.venv`, `requirements.txt`). The dataset (step 4 there) is optional
+   for the app, see the table below.
+2. Install the packages of the server:
+   `.venv\Scripts\python -m pip install -r app\backend\requirements.txt`
+3. Install Node.js 20.19 or newer (https://nodejs.org). It is only needed to build the pages.
+4. Get the files that are not in git:
+
+| Not in git | Where it goes | Without it |
+|---|---|---|
+| The checkpoints of Models A, B and C: `best.pt` (270 MB, under 1 MB, 9 MB). Copy them from the other student. | `runs\20261211-0616_resnet50_jpeg\checkpoints\`, `runs\20261210-2114_linearprobe_jpeg\checkpoints\`, `runs\20261211-0714_cliplora_jpeg\checkpoints\` | That model is not loaded. The badge in the top right of the page shows which of A, B and C are there. |
+| The CLIP ViT-L/14 weights (about 0.9 GB) | the Hugging Face cache of the user; it was filled when `scripts\extract_clip.py` first ran | The server stops at the start with "Failed to download weights": it never downloads by itself. To download them once, run `set HF_HUB_OFFLINE=0` and then `run_app.bat` in the same terminal (this one line is not tested here, our computer already has the weights). |
+| `dataset\` | the project folder | The gallery shows only the 100 ChatGPT and Gemini images (they are in git). Uploads work as usual. |
+
+**Every time**
+
+Double-click `run_app.bat`, or run it in a terminal. It does three things:
+
+1. If `app\frontend\dist` is missing, it builds the pages (`npm install` the first time, which needs the
+   internet, then `npm run build`, about one second).
+2. It starts the server from `.venv` and loads the models (about 20 seconds).
+3. It opens `http://localhost:8000` in the browser when the server is ready.
+
+Close the window (or press Ctrl+C) to stop. Two options, typed before `run_app.bat` in the same terminal:
+`set REBUILD=1` builds the pages again (do this after a `git pull` that changed `app\frontend`), and
+`set NO_BROWSER=1` does not open the browser.
+
+**With an NVIDIA GPU.** The badge in the top right says "GPU". The server holds about 3 GB of GPU memory,
+so close other programs that use the GPU (a training run, for example).
+
+**Without a GPU.** Nothing changes in the steps: `requirements.txt` installs the CUDA build of PyTorch,
+which also runs on a computer without an NVIDIA GPU. The badge says "CPU" and the answers are the same
+(the logits differ by less than 0.1). Only the times change: a prediction takes about a second, and a
+heatmap of Model C about two minutes. The progress bar stays near its end during that time; wait for it.
+
+Measured on 2026-12-19 through `run_app.bat`, on one laptop (Ryzen 7 5800H, RTX 3060 Laptop 6 GB); for
+the right column the GPU was hidden from the server (`CUDA_VISIBLE_DEVICES=-1`):
+
+| What | With the GPU | CPU only |
+|---|---|---|
+| Start, from `run_app.bat` until the server answers | 19.3 s | 16.5 s |
+| Predict, Model C, a 1024 x 1024 PNG of 1.8 MB (upload included), one request right after another | 0.09 s | 0.7 s |
+| The same, after a pause of 3 seconds or more (the laptop GPU has to wake up; this is the usual case in a demo) | about 0.4 s | 0.7 s |
+| Predict, Models A, B and C together, same image (after a pause: about 0.4 s) | 0.16 s | 1.4 s |
+| Predict, Model C, a small image (256 x 256) / a large one (1752 x 2336 JPEG, 3.2 MB) | 0.04 s / 0.16 s | not measured |
+| Heatmap, Model B or C (225 runs of the model) | 2.4 s to 2.5 s | 129 s |
+| Heatmap, Model A | 0.36 s | 9.3 s |
+| GPU memory held by the server, all models loaded, after the first heatmap | 2,860 MB (the weights alone: 1,290 MB); about 3.1 of 6 GB in use on the card | none |
+
+**Working on the frontend.** For pages that reload while you edit them, start the server
+(`set NO_BROWSER=1`, then `run_app.bat`) and, in a second terminal, `npm run dev` in `app\frontend`
+(http://localhost:5173). `app\frontend\.env` has `VITE_USE_MOCK=false`, so these pages talk to the real
+server; with `true` they answer with made-up data and need no server. More in `app\frontend\README.md`.
+
+**If something goes wrong**
+
+| What you see | What to do |
+|---|---|
+| "The frontend is not built yet and Node.js is not installed" | Install Node.js, run `run_app.bat` again. |
+| A red badge "Backend offline", or "Can't reach the backend" | The server window was closed or is still loading. Start `run_app.bat`; the badge turns green by itself, then click "Try again". |
+| The pages look old after a `git pull` | `set REBUILD=1`, then `run_app.bat`. |
+| The server stops at once with an error about port 8000 ("only one usage of each socket address") | Another copy is still running. Close its window. |
+| The badge shows only some of A, B, C | The checkpoint of the missing model is not on this computer (table above). |
+
+Screenshots of the four pages (1920 x 1080) are in `results\figures_report\app\`.
+
 ## Web app (backend)
 
-On another computer, install the web app's packages once, after the project's own `requirements.txt`:
-`.venv\Scripts\python -m pip install -r app\backend\requirements.txt`
-
 `app\backend\` is the server of the project's web app (FastAPI). It loads Models A, B and C once and
-answers the frontend (`app\frontend\`, built separately) under `/api`. The routes, with one example
-answer each, are in `docs\API.md`.
+answers the frontend (`app\frontend\`) under `/api`. The routes, with one example answer each, are in
+`docs\API.md`. How to start it: "Run the app" above.
 
 ```
-.venv\Scripts\python -m pip install -r app\backend\requirements.txt     (once)
-run_app.bat                                                              (start: the server, then the browser at http://localhost:8000)
 .venv\Scripts\python -m pytest app\backend\tests                        (the tests, about half a minute)
 ```
 
-`run_app.bat` is the same as `.venv\Scripts\python -m uvicorn app.backend.main:app --port 8000`, plus
-opening the browser when the server is ready. The page at `/` is the built frontend
-(`app\frontend\dist`, made by `npm run build` in `app\frontend`); without it the page says so and the
-API still works. The server listens on this computer only (127.0.0.1).
+The server alone, without `run_app.bat`: `.venv\Scripts\python -m uvicorn app.backend.main:app --port 8000`.
+The page at `/` is the built frontend (`app\frontend\dist`); without it the page says so and the API
+still works. The server listens on this computer only (127.0.0.1).
 
 What the server does:
 
@@ -207,19 +274,7 @@ test images; the largest difference is 0.055), the same occlusion maps as the he
 the shared CLIP with LoRA off is exactly Model B, and that an upload is never written to disk. The
 tests that need the models are skipped on a computer without `dataset\` or the checkpoints.
 
-Measured on the RTX 3060 Laptop (6 GB), 2026-12-19:
-
-| What | Time or size |
-|---|---|
-| Start, from `run_app.bat` until the server answers | 18.8 s |
-| Predict, Model C, one test image (median of 32) | 36 ms |
-| Predict, Model A / Model B | 17 ms / 36 ms |
-| Predict, Models A, B and C together | 80 ms |
-| Predict, Model C, a 1752 x 2336 JPEG of 3.5 MB (reading the file is the slow part) | about 150 ms |
-| Heatmap, Model B or C (225 runs of the model) | 2.4 s |
-| Heatmap, Model A | 0.34 s |
-| GPU memory held by the server with all models loaded, after the first heatmap | 2,860 MB (the weights alone: 1,290 MB) |
-| GPU memory in use on the whole card while the server runs | about 3.1 of 6 GB |
+Times and memory, measured through `run_app.bat`: the table in "Run the app" above.
 
 ## Web app (frontend)
 
