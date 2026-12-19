@@ -24,3 +24,6 @@ extra_test/[Rr]eal*/
 
 # local tool settings
 .claude/
+
+# the copy of checkpoints, features and test images made for the other student (large, local only)
+share_for_nadeen/
