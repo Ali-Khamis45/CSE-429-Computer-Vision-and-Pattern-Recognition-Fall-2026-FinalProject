@@ -1,0 +1,93 @@
+.dtable { display: flex; flex-direction: column; gap: var(--space-3); }
+
+.dtable__part {
+  margin-top: var(--space-4);
+  max-width: 90ch;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.dtable__part:first-child { margin-top: 0; }
+
+.dtable__scroll {
+  max-height: 72vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  scrollbar-color: var(--line-strong) transparent;
+}
+.dtable__scroll:focus-visible { outline-offset: 2px; }
+
+.dtable table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--fs-body);
+}
+
+.dtable th,
+.dtable td {
+  padding: 0.6rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+.dtable .is-num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.dtable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--raised);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: var(--fs-small);
+  font-weight: 750;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+/* first column: the row label, kept visible when the table scrolls sideways */
+.dtable tbody th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  max-width: 26rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--surface);
+  font-weight: 600;
+  box-shadow: 1px 0 0 var(--line);
+}
+.dtable thead th:first-child { left: 0; z-index: 3; }
+
+.dtable td { background: var(--bg); }
+.dtable td[style] {
+  background:
+    linear-gradient(rgb(244 241 234 / calc(var(--tint) * 0.2)), rgb(244 241 234 / calc(var(--tint) * 0.2))),
+    var(--bg);
+}
+
+.dtable tbody tr:hover td,
+.dtable tbody tr:hover th { box-shadow: inset 0 1px 0 var(--line-strong), inset 0 -1px 0 var(--line-strong); }
+
+/* the three demo models stand out, published rows step back */
+.dtable tr[class^='model-'] th { color: var(--text); font-weight: 800; }
+.dtable tr[class^='model-'] th::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 0.9em;
+  margin-right: 0.6em;
+  background: var(--text);
+  vertical-align: -0.05em;
+}
+.dtable tr.published th,
+.dtable tr.published td { color: var(--text-2); font-style: italic; }
