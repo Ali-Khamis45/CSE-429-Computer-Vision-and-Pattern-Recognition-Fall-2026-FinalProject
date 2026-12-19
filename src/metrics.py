@@ -19,6 +19,20 @@ def average_precision(labels, scores):
     return float(average_precision_score(labels, scores))
 
 
+def wilson_interval(successes, n, z=1.959964):
+    """95% Wilson score interval (low, high) of a share successes / n, as fractions.
+
+    Used for small groups (the 50 images per tool of the extra test), where the
+    simple "share +- 1.96 standard errors" interval is wrong near 0% and 100%.
+    """
+    if n == 0:
+        return float("nan"), float("nan")
+    p = successes / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return float(max(0.0, centre - half)), float(min(1.0, centre + half))
+
+
 def generator_table(classifier, scores_by_generator):
     """Build the per-generator table for one classifier.
 

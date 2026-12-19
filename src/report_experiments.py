@@ -1,0 +1,257 @@
+"""Tables T7 to T10 and their figures, from the folders of the four later experiments.
+
+Each table is written only when its experiment has run, so the report can be
+rebuilt at any point. src/report.py calls these functions; nothing is computed
+from images here, only files in runs/E*_*/ and results/error_analysis/ are read.
+
+    T7   extra test (images from outside GenImage)    runs/E1_extra_test/       scripts/extra_test.py
+    T8   error analysis                               results/error_analysis/   scripts/error_analysis.py
+    T9   robustness to image changes                  runs/E3_robustness/       scripts/robustness.py
+    T10  training data size, Model B                  runs/E4_data_size/        scripts/data_size.py
+"""
+import pandas as pd
+
+from src import config
+
+E1_DIR = config.RUNS_DIR / "E1_extra_test"
+E2_DIR = config.RESULTS_DIR / "error_analysis"
+E3_DIR = config.RUNS_DIR / "E3_robustness"
+E4_DIR = config.RUNS_DIR / "E4_data_size"
+UNSEEN = [g for g in config.GENERATORS if g != config.TRAIN_GENERATOR]
+
+# (source figure, name in results/figures_report/)
+FIGURES = [
+    (E1_DIR / "figures" / "extra_test.png", "E1_extra_test.png"),
+    (E3_DIR / "figures" / "robustness.png", "E3_robustness.png"),
+    (E4_DIR / "figures" / "accuracy_vs_size.png", "E4_data_size.png"),
+]
+
+
+def pct(x):
+    return f"{100 * x:.1f}"
+
+
+def spread(mean, low, high):
+    """'95.2 (95.0-95.5)' in %."""
+    return f"{100 * mean:.1f} ({100 * low:.1f}-{100 * high:.1f})"
+
+
+# ---- T10: training data size --------------------------------------------------------------
+
+DATA_SIZE_CAPTION = (
+    "Training data size. Model B (one linear layer on the frozen CLIP ViT-L/14 features, `jpeg` protocol) "
+    "trained on 1,000 to 18,000 images per class of the SD v1.4 training split, seeds 42, 43 and 44 (15 runs). "
+    "Same settings as Model B (Adam, lr 1e-2, cosine schedule, early stopping with patience 10 on the holdout "
+    "accuracy); the holdout (2,000 real + 2,000 fake SD v1.4 images) is the same in every run. For one seed the "
+    "smaller sets are inside the larger ones; at 18,000 per class the three seeds use the same images and differ "
+    "only in initialisation and batch order (seed 42 gives back Model B exactly). t_95 is set from each run's own "
+    "2,000 real holdout images. Mean over the 3 seeds, lowest to highest seed in brackets. 7 unseen = mean over "
+    "the 7 test generators that are not SD v1.4 (1,000 real + 1,000 fake each). All numbers in %, except the "
+    "image counts and epochs.")
+
+
+def data_size_parts():
+    summary_file, per_gen_file = E4_DIR / "summary.csv", E4_DIR / "per_generator.csv"
+    if not summary_file.exists():
+        return []
+    s = pd.read_csv(summary_file)
+    rows = []
+    for r in s.to_dict("records"):
+        def cell(key):
+            return spread(r[f"{key}_mean"], r[f"{key}_min"], r[f"{key}_max"])
+        rows.append([f"{int(r['n_per_class']):,}", f"{2 * int(r['n_per_class']):,}", cell("holdout_accuracy"),
+                     cell("mean_unseen_accuracy_0.5"), cell("mean_unseen_accuracy_t_95"),
+                     cell("mean_unseen_average_precision"), cell("mean_unseen_fpr_t_95"),
+                     f"{r['best_epoch_mean']:.0f}"])
+    header = ["Images per class", "Training images", "Holdout accuracy", "7 unseen: accuracy at 0.5",
+              "7 unseen: accuracy at t_95", "7 unseen: AP", "7 unseen: FPR of t_95 on real test images",
+              "Best epoch (mean)"]
+    parts = [("Mean over the 3 seeds (lowest-highest)", header, rows, 2)]
+
+    g = pd.read_csv(per_gen_file)
+    for column, title in (("accuracy_t_95", "Accuracy at t_95 per generator, mean over the 3 seeds"),
+                          ("average_precision", "AP per generator, mean over the 3 seeds")):
+        table = g.groupby(["n_per_class", "generator"])[column].mean().unstack()[config.GENERATORS]
+        rows = [[f"{int(n):,}"] + [pct(table.loc[n, gen]) for gen in config.GENERATORS]
+                + [pct(table.loc[n, UNSEEN].mean())] for n in table.index]
+        parts.append((title, ["Images per class"] + config.GENERATORS + ["mean unseen (7)"], rows, 1))
+    return parts
+
+
+# ---- T7: extra test -----------------------------------------------------------------------------
+
+MODEL_ORDER = list(config.MODEL_LABELS)
+SHORT = {m: config.MODEL_LABELS[m].split(":")[0] for m in MODEL_ORDER}
+
+
+def extra_test_caption():
+    images = pd.read_csv(E1_DIR / "images.csv")
+    ok = images[images.skipped.fillna("") == ""]
+    counts = ", ".join(f"{s} {len(p)}" for s, p in ok.groupby("set", sort=False))
+    rotated = ok[ok.kind == "real"].groupby("set", sort=False).rotation_note.sum()
+    rotated_text = ", ".join(f"{s} {int(v)}" for s, v in rotated.items())
+    skipped = images[images.skipped.fillna("") != ""]
+    skipped_text = (f" Not read: {len(skipped)} HEIC files ({', '.join(skipped.path.map(lambda p: p.split('/')[-1]))})."
+                    if len(skipped) else "")
+    return (
+        "Extra test on images from outside GenImage. Fake: ChatGPT and Gemini images made by us with the prompts "
+        "of `results/EXTRA_TEST_GUIDE.md` (\"a photo of a <ImageNet class>\", first image kept). Real: RealCOCO = "
+        "200 photos drawn at random (seed 42) from COCO val2017; Real = our own phone photos (when present). "
+        f"Images read: {counts}. Every image is turned upright first (EXIF orientation, "
+        f"`PIL.ImageOps.exif_transpose`; real photos with a rotation note: {rotated_text}), then re-encoded to JPEG "
+        "quality 95 (the `jpeg` protocol) and given to the seven main-table models (saved checkpoints, no "
+        "training). Thresholds: 0.5 (logit 0), t_95 and t_99, all set on the 2,000 real ImageNet holdout images "
+        "before this test; nothing is chosen on these images. Rates in %, with the 95% Wilson interval in "
+        "brackets. COCO photos are web photos, like the ImageNet photos the thresholds were set on, so they are a "
+        "milder test of the false-alarm rate than phone photos." + skipped_text)
+
+
+def extra_test_parts():
+    rates_file, ap_file = E1_DIR / "rates.csv", E1_DIR / "average_precision.csv"
+    if not rates_file.exists():
+        return []
+    rates, ap = pd.read_csv(rates_file), pd.read_csv(ap_file)
+
+    def rate_rows(condition, kind, thresholds_shown):
+        part = rates[(rates.condition == condition) & (rates.kind == kind)]
+        groups = list(dict.fromkeys(part.set))
+        header = ["Model"] + [f"{g} at {t}" for g in groups for t in thresholds_shown]
+        rows = []
+        for model in MODEL_ORDER:
+            row = [SHORT[model]]
+            for g in groups:
+                for t in thresholds_shown:
+                    r = part[(part.model == model) & (part.set == g) & (part.threshold == t)].iloc[0]
+                    row.append(f"{100 * r.rate:.0f} ({100 * r.ci_low:.0f}-{100 * r.ci_high:.0f})")
+            rows.append(row)
+        return header, rows
+
+    all_t = ["0.5", "t_95", "t_99"]
+    parts = []
+    header, rows = rate_rows("as_is", "real", all_t)
+    parts.append(("False-alarm rate: share of real photos called fake (targets: 5% at t_95, 1% at t_99)",
+                  header, rows, 1))
+    header, rows = rate_rows("as_is", "fake", all_t)
+    parts.append(("Share of fakes caught, per tool", header, rows, 1))
+    part = ap[ap.condition == "as_is"]
+    pairs = list(dict.fromkeys(zip(part.tool, part.real_set)))
+    rows = [[SHORT[m]] + [pct(part[(part.model == m) & (part.tool == t) & (part.real_set == r)]
+                              .average_precision.iloc[0]) for t, r in pairs] for m in MODEL_ORDER]
+    parts.append(("AP of each tool's fakes against each set of real photos (no threshold; 50 = random guess "
+                  "only when the two sets are equal in size)", ["Model"] + [f"{t} vs {r}" for t, r in pairs], rows, 1))
+    if (rates.condition == "size_matched").any():
+        for kind, title in (("real", "Control, size-matched pass (shorter side reduced to 1024 px first): "
+                                     "false-alarm rate at t_95"),
+                            ("fake", "Control, size-matched pass: share of fakes caught at t_95")):
+            header, rows = rate_rows("size_matched", kind, ["t_95"])
+            parts.append((title, header, rows, 1))
+    return parts
+
+
+# ---- T8: error analysis -------------------------------------------------------------------------
+
+ERROR_CAPTION = (
+    "Error analysis. Part a: Model C on the extra test at its holdout threshold t_95 (false alarm = real photo "
+    "called fake, miss = fake called real), with the decisions of Models A and B at their own t_95. Part b: the "
+    "GenImage test images that all three of Models A, B and C get wrong at their own t_95, per generator "
+    "(1,000 real + 1,000 fake each). Lists of every error, the tag sheets and the contact sheets are in "
+    "`results/error_analysis/`; pictures that show real photos of the extra test are kept out of git "
+    "(`extra_test/Real_private/`). Tags are given by hand; the error rate per tag is the share of the tagged "
+    "images with that tag that are errors (part b: the tag sheet is a random sample of 20 errors and 20 other "
+    "images per generator and class, re-weighted to the group sizes).")
+
+
+def error_parts():
+    parts = []
+    extra = E2_DIR / "extra" / "summary.csv"
+    if extra.exists():
+        s = pd.read_csv(extra)
+        rows = [[r.set, r.kind, r.images, r.errors_C, pct(r.errors_C / r.images), r.errors_A, r.errors_B,
+                 r.errors_A_B_C] for r in s.itertuples()]
+        parts.append(("Part a, extra test: errors at t_95 (Model C; and how many of the same images A and B get "
+                      "wrong at their own t_95)",
+                      ["Set", "Class", "Images", "Errors of C", "Errors of C (%)", "Errors of A", "Errors of B",
+                       "Wrong for A, B and C"], rows, 2))
+    genimage = E2_DIR / "genimage" / "summary.csv"
+    if genimage.exists():
+        s = pd.read_csv(genimage)
+        rows = []
+        for generator in config.GENERATORS:
+            g = s[s.generator == generator].set_index("kind")
+            rows.append([generator] + [f"{int(g.loc[k, c])}" for k in ("fake", "real")
+                                       for c in ("wrong_A", "wrong_B", "wrong_C", "wrong_A_B_C")])
+        header = ["Generator"] + [f"{k}: wrong {c}" for k in ("fakes", "reals") for c in ("A", "B", "C", "A+B+C")]
+        parts.append(("Part b, GenImage test: images wrong at t_95, out of 1,000 fakes and 1,000 reals per "
+                      "generator (A+B+C = wrong for all three)", header, rows, 1))
+    counts = E2_DIR / "tag_counts.csv"
+    if counts.exists():
+        t = pd.read_csv(counts)
+        t = t[t.with_tag > 0]
+        if len(t):
+            rows = []
+            for r in t.itertuples():
+                if "error_rate" in t.columns and pd.notna(getattr(r, "error_rate", float("nan"))):
+                    rate = f"{100 * r.error_rate:.0f} ({100 * r.ci_low:.0f}-{100 * r.ci_high:.0f})"
+                else:
+                    rate = f"{100 * r.weighted_error_rate:.0f} (weighted)"
+                rows.append([r.part, r.kind, r.tag, r.reviewed, r.with_tag, r.errors_with_tag, rate])
+            parts.append(("Error rate per tag (tagged by hand; only rows marked as reviewed)",
+                          ["Part", "Class", "Tag", "Rows reviewed", "With tag", "Errors with tag",
+                           "Error rate (%)"], rows, 3))
+    return parts
+
+
+# ---- T9: robustness -----------------------------------------------------------------------------
+
+ROBUSTNESS_CAPTION = (
+    "Robustness to everyday image changes. Models A, B and C on the GenImage test images of all 8 generators "
+    "(1,000 real + 1,000 fake each). The change is made to the original file, then the normal `jpeg` protocol "
+    "(JPEG quality 95) and the model's own preprocess follow. clean = no change; jpeg90/75/50 = JPEG quality 90, "
+    "75, 50; down50 = width and height halved (bicubic); blur1/blur2 = Gaussian blur with sigma 1 and 2 pixels; "
+    "whatsapp = longest side reduced to 1600 px if longer, then JPEG quality 75. t_95 is set once from the clean "
+    "real holdout images and kept for every condition. TPR at 5% FPR is for comparison only (threshold set on "
+    "each generator's own real test images under the same change). 7 unseen = mean over the 7 generators that "
+    "are not SD v1.4. All numbers in %.")
+CONDITION_ORDER = ["clean", "jpeg90", "jpeg75", "jpeg50", "down50", "blur1", "blur2", "whatsapp"]
+
+
+def robustness_parts():
+    file = E3_DIR / "metrics.csv"
+    if not file.exists():
+        return []
+    m = pd.read_csv(file)
+    unseen = m[m.generator.isin(UNSEEN)].groupby(["model", "condition"]).mean(numeric_only=True)
+    parts = []
+    for column, title in (("accuracy_t_95", "Accuracy at t_95, mean over the 7 unseen generators"),
+                          ("accuracy_0.5", "Accuracy at 0.5, mean over the 7 unseen generators"),
+                          ("tpr_at_5pct_fpr", "TPR at 5% FPR (comparison only), mean over the 7 unseen generators"),
+                          ("average_precision", "AP, mean over the 7 unseen generators"),
+                          ("fpr_t_95", "FPR that t_95 gives on the real test images, mean over the 7 unseen "
+                                       "generators (5 on the clean holdout)")):
+        rows = [[letter] + [pct(unseen.loc[(letter, c), column]) for c in CONDITION_ORDER] for letter in "ABC"]
+        parts.append((title, ["Model"] + CONDITION_ORDER, rows, 1))
+    for letter in "ABC":
+        part = m[m.model == letter].set_index(["condition", "generator"]).accuracy_t_95
+        rows = [[c] + [pct(part.loc[(c, g)]) for g in config.GENERATORS] + [pct(part.loc[c].loc[UNSEEN].mean())]
+                for c in CONDITION_ORDER]
+        parts.append((f"Model {letter}: accuracy at t_95 per generator", ["Condition"] + config.GENERATORS
+                      + ["mean unseen (7)"], rows, 1))
+    return parts
+
+
+# ---- registry -------------------------------------------------------------------------------
+
+def tables():
+    """[(name, caption, parts)] of every experiment table whose experiment has run."""
+    out = []
+    registry = (
+        ("T7_extra_test", lambda: extra_test_caption(), extra_test_parts),
+        ("T8_error_analysis", lambda: ERROR_CAPTION, error_parts),
+        ("T9_robustness", lambda: ROBUSTNESS_CAPTION, robustness_parts),
+        ("T10_data_size", lambda: DATA_SIZE_CAPTION, data_size_parts),
+    )
+    for name, caption, parts_fn in registry:
+        parts = parts_fn()
+        if parts:
+            out.append((name, caption(), parts))
+    return out
