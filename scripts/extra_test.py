@@ -241,6 +241,26 @@ def ap_table(logits, models):
     return pd.DataFrame(rows)
 
 
+def tpr_at_fpr_table(logits, models, fpr=0.05):
+    """Share of each tool's fakes caught when the threshold is set on each real set itself (5% of it called fake).
+
+    Comparison only, as "TPR at 5% FPR" in F11: it uses the real extra-test photos, so it is never a
+    result of our rule and never chooses anything. It puts every model at the same false-alarm rate.
+    """
+    rows = []
+    reals, fakes = logits[logits.kind == "real"], logits[logits.kind == "fake"]
+    for model in models:
+        for real_set, real_part in reals.groupby("set", sort=False):
+            cut = thresholds.threshold_for(real_part[model].to_numpy(), fpr)
+            for tool, fake_part in fakes.groupby("set", sort=False):
+                caught = int((fake_part[model] > cut).sum())
+                low, high = metrics.wilson_interval(caught, len(fake_part))
+                rows.append({"model": model, "tool": tool, "real_set": real_set, "fpr": fpr,
+                             "threshold_logit": cut, "n_fake": len(fake_part), "caught": caught,
+                             "rate": caught / len(fake_part), "ci_low": low, "ci_high": high})
+    return pd.DataFrame(rows)
+
+
 def figure(rates, out_path):
     """At t_95, as-is images: false alarms per real set and caught fakes per tool, with 95% intervals."""
     part = rates[(rates.condition == "as_is") & (rates.threshold == "t_95")]
@@ -261,18 +281,20 @@ def figure(rates, out_path):
         if kind == "real":
             ax.axvline(5, color=TEXT_SOFT, linewidth=1, linestyle="--")
             ax.text(5.5, len(models) - 0.45, "5% target", fontsize=8.5, color=TEXT_SOFT)
-        ax.set_xlim(0, 100)
+        ax.set_xlim(-2, 102)                       # room for markers at 0% and 100%
         ax.set_xticks([0, 25, 50, 75, 100])
         ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"])
         ax.set_title(title, loc="left", fontsize=10)
         ax.grid(axis="x", color="#e7e7e7")
         ax.grid(axis="y", visible=False)
-        ax.legend(frameon=False, fontsize=8.5, labelcolor=TEXT_SOFT, loc="lower right")
+        # legends go where the points are not: false alarms are low (right is empty), catches are high (left is empty)
+        ax.legend(frameon=False, fontsize=8.5, labelcolor=TEXT_SOFT,
+                  loc="lower right" if kind == "real" else "lower left")
     axes[0].set_yticks(np.arange(len(models)))
     axes[0].set_yticklabels([config.MODEL_LABELS[m].split(":")[0] for m in models])
     axes[0].invert_yaxis()
     fig.suptitle("Extra test at the holdout threshold t_95 (images as they are)", x=0.01, ha="left",
-                 fontsize=11, fontweight="semibold", color=TEXT)
+                 fontsize=11, fontweight="bold", color=TEXT)
     fig.text(0.01, -0.02, "Bars: 95% Wilson interval. t_95 is set on the real ImageNet holdout images, so it calls "
              "5% of them fake. Every image is turned upright, then re-encoded to JPEG quality 95.",
              fontsize=8.5, color=TEXT_SOFT, va="top")
@@ -319,7 +341,7 @@ def main():
     for row in images[images.skipped != ""].itertuples():
         say(f"  skipped {row.path}: {row.skipped}")
 
-    all_rates, all_ap = [], []
+    all_rates, all_ap, all_tpr = [], [], []
     model_columns = list(config.MODEL_LABELS)
     for condition in args.conditions:
         cache_path = OUT_DIR / f"logits_{condition}.csv"
@@ -340,11 +362,13 @@ def main():
         logits.round(6).to_csv(cache_path, index=False)
         all_rates.append(rates_table(logits, cuts).assign(condition=condition))
         all_ap.append(ap_table(logits, list(config.MODEL_LABELS)).assign(condition=condition))
+        all_tpr.append(tpr_at_fpr_table(logits, list(config.MODEL_LABELS)).assign(condition=condition))
 
     rates = pd.concat(all_rates, ignore_index=True)
     ap = pd.concat(all_ap, ignore_index=True)
     rates.to_csv(OUT_DIR / "rates.csv", index=False, float_format="%.4f")
     ap.to_csv(OUT_DIR / "average_precision.csv", index=False, float_format="%.4f")
+    pd.concat(all_tpr, ignore_index=True).to_csv(OUT_DIR / "tpr_at_5pct_fpr.csv", index=False, float_format="%.4f")
     if "as_is" in args.conditions:
         figure(rates, OUT_DIR / "figures" / "extra_test.png")
 

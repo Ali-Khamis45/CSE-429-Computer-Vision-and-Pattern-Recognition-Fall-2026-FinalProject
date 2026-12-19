@@ -137,8 +137,27 @@ def extra_test_parts():
     pairs = list(dict.fromkeys(zip(part.tool, part.real_set)))
     rows = [[SHORT[m]] + [pct(part[(part.model == m) & (part.tool == t) & (part.real_set == r)]
                               .average_precision.iloc[0]) for t, r in pairs] for m in MODEL_ORDER]
-    parts.append(("AP of each tool's fakes against each set of real photos (no threshold; 50 = random guess "
-                  "only when the two sets are equal in size)", ["Model"] + [f"{t} vs {r}" for t, r in pairs], rows, 1))
+    first = part.iloc[0]
+    chance = first.n_fake / (first.n_fake + first.n_real)          # AP of a random ranking = share of fakes
+    parts.append((f"AP of each tool's fakes against each set of real photos (no threshold; a random ranking "
+                  f"gives the share of fakes, {100 * chance:.0f} for {int(first.n_fake)} fakes against "
+                  f"{int(first.n_real)} real photos)", ["Model"] + [f"{t} vs {r}" for t, r in pairs], rows, 1))
+    tpr_file = E1_DIR / "tpr_at_5pct_fpr.csv"
+    if tpr_file.exists():
+        tpr = pd.read_csv(tpr_file)
+        tpr = tpr[tpr.condition == "as_is"]
+        pairs = list(dict.fromkeys(zip(tpr.tool, tpr.real_set)))
+        rows = []
+        for m in MODEL_ORDER:
+            row = [SHORT[m]]
+            for t, r in pairs:
+                x = tpr[(tpr.model == m) & (tpr.tool == t) & (tpr.real_set == r)].iloc[0]
+                row.append(f"{100 * x.rate:.0f} ({100 * x.ci_low:.0f}-{100 * x.ci_high:.0f})")
+            rows.append(row)
+        parts.append(("Comparison only: share of fakes caught at 5% false alarms on each real set (threshold set on "
+                      "that real set itself, so every model has the same false-alarm rate; uses the real extra-test "
+                      "photos, so it is not a result of our rule and chooses nothing)",
+                      ["Model"] + [f"{t} vs {r}" for t, r in pairs], rows, 1))
     if (rates.condition == "size_matched").any():
         for kind, title in (("real", "Control, size-matched pass (shorter side reduced to 1024 px first): "
                                      "false-alarm rate at t_95"),
