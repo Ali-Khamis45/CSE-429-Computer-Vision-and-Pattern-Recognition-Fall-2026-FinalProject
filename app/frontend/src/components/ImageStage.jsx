@@ -2,8 +2,10 @@
 // The image frame is measured, so an overlay can be drawn in exact image coordinates:
 // overlay(frame) gets {w, h} in screen pixels of the displayed image.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { MESSAGES } from '../api/client.js'
 import { ACCEPT_ATTR, fileFromTransfer } from '../lib/files.js'
 import { MAX_UPLOAD_MB } from '../config.js'
+import { useHealth, useOnReconnect } from '../state/health.jsx'
 import './ImageStage.css'
 
 function fit(natural, box) {
@@ -17,7 +19,21 @@ export function ImageStage({ selection, onFile, overlay, busy }) {
   const [box, setBox] = useState(null)
   const [natural, setNatural] = useState(null)
   const [broken, setBroken] = useState(false)
+  const [reload, setReload] = useState(0)
   const [dragging, setDragging] = useState(false)
+  const { recheck } = useHealth()
+  // A gallery image comes from the backend, so if it does not load the backend is the likely
+  // cause (an upload is shown from memory and never needs it).
+  const fromBackend = selection?.kind === 'gallery'
+
+  // Load the gallery image again once the backend answers again.
+  useOnReconnect(() => {
+    if (broken && fromBackend) {
+      setBroken(false)
+      setNatural(null)
+      setReload((n) => n + 1)
+    }
+  })
 
   useLayoutEffect(() => {
     const el = stageRef.current
@@ -60,16 +76,19 @@ export function ImageStage({ selection, onFile, overlay, busy }) {
       {selection ? (
         <div className="stage__frame" style={frame ? { width: frame.w, height: frame.h } : { visibility: 'hidden' }}>
           {broken ? (
-            <div className="stage__broken">This browser can't display the image. The models can still read it.</div>
+            <div className="stage__broken" role="status">
+              {fromBackend ? MESSAGES.offline : "This browser can't display the image. The models can still read it."}
+            </div>
           ) : (
             <img
-              key={selection.url}
-              src={selection.url}
+              key={`${selection.url}#${reload}`}
+              src={reload ? `${selection.url}${selection.url.includes('?') ? '&' : '?'}reload=${reload}` : selection.url}
               alt={selection.kind === 'gallery' ? `Gallery image ${selection.item.id}` : `Uploaded image ${selection.name}`}
               onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
               onError={() => {
                 setBroken(true)
                 setNatural({ w: 4, h: 3 })
+                if (fromBackend) recheck()
               }}
               draggable={false}
             />

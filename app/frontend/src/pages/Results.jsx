@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, isAbort } from '../api/client.js'
 import { DataTable } from '../components/DataTable.jsx'
 import { ErrorBanner } from '../components/ErrorBanner.jsx'
+import { useOnReconnect } from '../state/health.jsx'
 import './Results.css'
 
 const ORDER = ['T1', 'T2', 'T5', 'T6']
@@ -54,6 +55,9 @@ export function Results() {
   }, [attempt])
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
+  useOnReconnect(() => {
+    if (error?.kind === 'offline') retry()
+  })
   const keys = data ? [...ORDER.filter((k) => data.tables[k]), ...Object.keys(data.tables).filter((k) => !ORDER.includes(k))] : []
   const figures = Array.isArray(data?.figures) ? data.figures : []
 

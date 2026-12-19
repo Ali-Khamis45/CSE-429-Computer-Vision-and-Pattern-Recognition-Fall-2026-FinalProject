@@ -1,8 +1,8 @@
 // Strip of example images from GET /api/gallery, with filters.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, isAbort } from '../api/client.js'
 import { generatorName } from '../lib/format.js'
-import { useHealth } from '../state/health.jsx'
+import { useOnReconnect } from '../state/health.jsx'
 import './Gallery.css'
 
 let cached = null // the gallery does not change while the page is open
@@ -49,13 +49,10 @@ export function Gallery({ selectedId, onPick }) {
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
 
-  // Reload by itself when the backend comes back (only on the change down -> up).
-  const phase = useHealth().phase
-  const lastPhase = useRef(phase)
-  useEffect(() => {
-    if (lastPhase.current === 'down' && phase === 'up' && !cached) retry()
-    lastPhase.current = phase
-  }, [phase, retry])
+  // Reload by itself when the backend answers again (only on the change down -> up).
+  useOnReconnect(() => {
+    if (!cached) retry()
+  })
 
   return (
     <section className="gallery" aria-label="Gallery">
@@ -95,7 +92,7 @@ export function Gallery({ selectedId, onPick }) {
                 onClick={() => onPick(item)}
                 title={`${item.id} · ${item.source ?? ''}`}
               >
-                <img src={item.thumb_url} alt="" loading="lazy" draggable={false} />
+                <Thumb src={item.thumb_url} />
                 <span className="thumb__cap">
                   <span className={`thumb__dot thumb__dot--${item.label}`} aria-hidden="true" />
                   {item.label === 'real' ? 'Real photo' : generatorName(item.generator)}
@@ -107,4 +104,18 @@ export function Gallery({ selectedId, onPick }) {
       )}
     </section>
   )
+}
+
+/** A thumbnail that loads again by itself if it failed while the backend was down. */
+function Thumb({ src }) {
+  const [failed, setFailed] = useState(false)
+  const [reload, setReload] = useState(0)
+  useOnReconnect(() => {
+    if (failed) {
+      setFailed(false)
+      setReload((n) => n + 1)
+    }
+  })
+  const url = reload ? `${src}${src.includes('?') ? '&' : '?'}reload=${reload}` : src
+  return <img key={url} src={url} alt="" loading="lazy" draggable={false} onError={() => setFailed(true)} />
 }
