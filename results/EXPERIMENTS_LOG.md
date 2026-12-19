@@ -251,12 +251,13 @@ Scripts: `scripts/heatmaps.py`, `src/heatmaps.py`. Table: `results/tables/T6_fai
 ## 2026-12-11: Extra test set, plan and hypotheses written before any image exists (nothing run yet)
 - **What:** the plan for the test on our own images, approved on 2026-12-11. No image is collected yet and nothing has run. How we collect the images is in `results/EXTRA_TEST_GUIDE.md` (50 prompts, saving rules, `sources.csv`).
 - **Why now:** the hypotheses are written down today, before we see any of the data, so that they cannot be adjusted to the results.
-- **Inputs:** `extra_test/Real` (200 phone photos) and `extra_test/FakeChatgpt`, `FakeDesigner`, `FakeGemini`, `FakeIdeogram` (50 images each). The generator name is the part after "Fake". The folder is not in git.
+- **Inputs:** `extra_test/Real` (200 phone photos) and `extra_test/FakeChatgpt` and `extra_test/FakeGemini` (50 images each). The generator name is the part after "Fake". The two `Fake` folders are in git; the photos are not.
+- **Changed on 2026-12-19:** the plan of 2026-12-11 had four tools. Microsoft Designer and Ideogram were dropped, so there are about 100 fake images instead of 200. This entry was edited to say so. The hypotheses below were not touched.
 - **Models:** all seven (A, B, B + aug, C, D v1, D v2, D v2 + aug), saved checkpoints only, no training. Protocol: `jpeg`, the same as every other test.
 - **Thresholds:** 0.5, t_95 and t_99, all taken from the real holdout images as before. Nothing is chosen on the new images.
 - **Numbers per model:** the false-alarm rate on the phone photos at each threshold (targets 5% and 1%); the share of fakes caught per tool at each threshold, with a 95% interval; AP per tool against the 200 phone photos.
 - **Control:** a second, size-matched pass in which every image is first reduced to 1024 pixels on the shorter side, reported as a control row.
-- **Outputs planned:** table T7, one figure, finding F12, key message K9, a log entry and a README step. Predictions are saved per run, so nothing runs twice. Expected time: under 10 minutes for about 400 images.
+- **Outputs planned:** table T7, one figure, finding F12, key message K9, a log entry and a README step. Predictions are saved per run, so nothing runs twice. Expected time: under 10 minutes for about 300 images.
 - **Hypotheses (written before seeing the data, kept word for word):**
   - False alarms: the thresholds were set on ImageNet-style photos, so the 5% rate may not hold on phone photos. This is the first test of it on a different kind of real image.
   - Newer tools: we expect fewer fakes caught than on the SD-like generators, as with the other unseen generators in the main table.

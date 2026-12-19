@@ -224,7 +224,11 @@ def test_about(client):
     assert body["jpeg_protocol"]["largest_drop"]["generator"] == "biggan"
 
     assert [m["id"] for m in body["models"]] == ["A", "B", "C", "D"]
-    assert all(set(m) == {"id", "name", "input", "in_demo", "unseen_acc_05", "unseen_acc_t95", "mean_ap"} for m in body["models"])
+    assert all(set(m) == {"id", "name", "short_name", "input", "in_demo", "unseen_acc_05", "unseen_acc_t95", "mean_ap"}
+               for m in body["models"])
+    assert [m["short_name"] for m in body["models"]] == ["A · ResNet-50", "B · Frozen CLIP", "C · CLIP + LoRA", "D · CausalCLIP"]
+    t2_models = [row[0] for row in client.get("/api/results").json()["tables"]["T2"]["rows"]]
+    assert all(m["name"] in t2_models for m in body["models"])            # the name is the label of the tables
     assert [m["in_demo"] for m in body["models"]] == [letter in state.models.loaded for letter in "ABCD"]
 
     # the same numbers as table T5, read here in another way
@@ -234,6 +238,9 @@ def test_about(client):
     assert body["threshold"]["unseen_acc_at_t95"] == at_t95[column]
     assert body["models"][2]["unseen_acc_t95"] == at_t95[column]
     assert body["threshold"]["model"] == "C" and body["threshold"]["percentile"] == 95
+    fpr = next(row for row in t5["rows"] if row[0].startswith("FPR that t_95 gives") and row[1].startswith("C:"))
+    assert body["threshold"]["fpr_on_real_test_mean_unseen7"] == fpr[column]
+    assert "fpr_on_real_test_mean" not in body["threshold"]
     assert body["threshold"]["t_95_logit"] == round(state.thresholds["C"]["t_95"], 2) if "C" in state.thresholds else True
 
     heat = body["heatmap"]

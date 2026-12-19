@@ -357,7 +357,8 @@ The real answer of the server:
   "models": [
     {
       "id": "A",
-      "name": "ResNet-50, fine-tuned",
+      "name": "A: ResNet-50, fine-tuned",
+      "short_name": "A · ResNet-50",
       "input": "pixels",
       "in_demo": true,
       "unseen_acc_05": 65.8,
@@ -366,7 +367,8 @@ The real answer of the server:
     },
     {
       "id": "B",
-      "name": "linear probe on frozen CLIP (UnivFD-style)",
+      "name": "B: linear probe on frozen CLIP (UnivFD-style)",
+      "short_name": "B · Frozen CLIP",
       "input": "CLIP features",
       "in_demo": true,
       "unseen_acc_05": 75.1,
@@ -375,7 +377,8 @@ The real answer of the server:
     },
     {
       "id": "C",
-      "name": "CLIP ViT-L/14 + LoRA",
+      "name": "C: CLIP ViT-L/14 + LoRA",
+      "short_name": "C · CLIP + LoRA",
       "input": "pixels",
       "in_demo": true,
       "unseen_acc_05": 66.6,
@@ -384,7 +387,8 @@ The real answer of the server:
     },
     {
       "id": "D",
-      "name": "CausalCLIP as in the paper (faithful)",
+      "name": "D v2: CausalCLIP as in the paper (faithful)",
+      "short_name": "D · CausalCLIP",
       "input": "CLIP features",
       "in_demo": false,
       "unseen_acc_05": 74.7,
@@ -400,7 +404,7 @@ The real answer of the server:
     "real_median_logit": -8.96,
     "unseen_acc_at_05": 66.6,
     "unseen_acc_at_t95": 81.2,
-    "fpr_on_real_test_mean": 4.5,
+    "fpr_on_real_test_mean_unseen7": 4.6,
     "tpr_at_5fpr_unseen": 68.2
   },
   "heatmap": {
@@ -429,10 +433,15 @@ How the backend fills the fields where the frontend's table leaves room:
 
 - `data.generators[].resolution_px`: measured on the first 20 fake test images of each generator.
   Left out on a server without the `dataset` folder.
-- `models[].name`: the model's label in the project's tables, without the letter in front.
+- `models[].name`: the full label of the model as in the project's tables (for example
+  `"B: linear probe on frozen CLIP (UnivFD-style)"`), so it can be matched with the `Model` column of
+  T2 and T5. `models[].short_name` is the name for the screen: `"A · ResNet-50"`, `"B · Frozen CLIP"`,
+  `"C · CLIP + LoRA"`, `"D · CausalCLIP"` (the dot is the character U+00B7).
   `models[].in_demo` is true for the models that are loaded on this server.
-- `threshold.fpr_on_real_test_mean`: the mean over all 8 test generators (table T5, column "mean"),
-  4.5 for Model C. The mean over the 7 unseen generators is 4.6.
+- `threshold.fpr_on_real_test_mean_unseen7`: the share of real test images called fake at t_95, as the
+  mean over the 7 unseen generators (table T5, column "mean unseen (7)"), like the other headline
+  numbers of this section. 4.6 for Model C. **This key replaces `fpr_on_real_test_mean`** of the
+  frontend's first table; the old key is no longer sent.
 - `threshold.t_95_logit` and `threshold.real_median_logit`: rounded to two decimals.
 - `heatmap.seconds_per_image`: measured on this server, the mean time of the last heatmaps of Model C
   (the first one is made when the server starts). Left out on a CPU until a heatmap has been made.

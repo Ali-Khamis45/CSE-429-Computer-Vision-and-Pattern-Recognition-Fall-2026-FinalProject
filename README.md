@@ -168,6 +168,9 @@ notebooks\  the two Colab notebooks that built the dataset
 
 ## Web app (backend)
 
+On another computer, install the web app's packages once, after the project's own `requirements.txt`:
+`.venv\Scripts\python -m pip install -r app\backend\requirements.txt`
+
 `app\backend\` is the server of the project's web app (FastAPI). It loads Models A, B and C once and
 answers the frontend (`app\frontend\`, built separately) under `/api`. The routes, with one example
 answer each, are in `docs\API.md`.

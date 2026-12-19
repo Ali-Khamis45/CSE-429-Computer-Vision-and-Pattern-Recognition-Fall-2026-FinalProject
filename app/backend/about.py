@@ -27,9 +27,11 @@ from app.backend.results import MODEL_KEYS, model_thresholds, read_table, run_di
 QUESTION = "Is this image a real photo, or was it made by an image generator?"
 GENERATOR_NAMES = {"midjourney": "Midjourney", "sdv14": "Stable Diffusion v1.4", "sdv15": "Stable Diffusion v1.5",
                    "adm": "ADM", "glide": "GLIDE", "wukong": "Wukong", "vqdm": "VQDM", "biggan": "BigGAN"}
-# the models of the page: letter -> (name in src/config.py, what the model takes as input)
-PAGE_MODELS = {"A": ("resnet50", "pixels"), "B": ("linearprobe", "CLIP features"),
-               "C": ("cliplora", "pixels"), "D": ("causalclip", "CLIP features")}
+# the models of the page: letter -> (name in src/config.py, what the model takes as input, short name for the screen)
+PAGE_MODELS = {"A": ("resnet50", "pixels", "A · ResNet-50"),
+               "B": ("linearprobe", "CLIP features", "B · Frozen CLIP"),
+               "C": ("cliplora", "pixels", "C · CLIP + LoRA"),
+               "D": ("causalclip", "CLIP features", "D · CausalCLIP")}
 DEMO_MODEL = "C"                 # the model of the demo's verdict
 NEAR_CHANCE = 65.0               # limits.hard_generators: accuracy at t_95 below this (%); chance is 50%
 
@@ -110,10 +112,11 @@ def about_json(models_loaded, heatmap_seconds):
 
     # ---- 4: the models (tables T5 and T3)
     models = []
-    for letter, (key, model_input) in PAGE_MODELS.items():
+    for letter, (key, model_input, short_name) in PAGE_MODELS.items():
         models.append({
             "id": letter,
-            "name": config.MODEL_LABELS[key].split(": ", 1)[1],
+            "name": config.MODEL_LABELS[key],              # the full label, as in the tables
+            "short_name": short_name,
             "input": model_input,
             "in_demo": letter in models_loaded,
             "unseen_acc_05": number(model_row(part(t5, T5_ACC_05), key)["mean unseen (7)"]),
@@ -171,7 +174,7 @@ def about_json(models_loaded, heatmap_seconds):
             "real_median_logit": round(float(real_holdout.median()), 2),
             "unseen_acc_at_05": number(model_row(part(t5, T5_ACC_05), demo_key)["mean unseen (7)"]),
             "unseen_acc_at_t95": number(accuracy_t95["mean unseen (7)"]),
-            "fpr_on_real_test_mean": number(model_row(part(t5, T5_FPR_T95), demo_key)["mean"]),
+            "fpr_on_real_test_mean_unseen7": number(model_row(part(t5, T5_FPR_T95), demo_key)["mean unseen (7)"]),
             "tpr_at_5fpr_unseen": number(model_row(part(t5, T5_TPR_5FPR), demo_key)["mean unseen (7)"]),
         },
         "heatmap": without_missing({
