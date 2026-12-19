@@ -1,6 +1,7 @@
 import { Header } from './components/Header.jsx'
 import { useRoute } from './router.js'
 import { HealthProvider } from './state/health.jsx'
+import { SelectionProvider } from './state/selection.jsx'
 import { Detect } from './pages/Detect.jsx'
 import { Compare } from './pages/Compare.jsx'
 import { Results } from './pages/Results.jsx'
@@ -13,10 +14,12 @@ export function App() {
   const Page = PAGES[route]
   return (
     <HealthProvider>
-      <Header route={route} />
-      <main id="main">
-        <Page />
-      </main>
+      <SelectionProvider>
+        <Header route={route} />
+        <main id="main">
+          <Page />
+        </main>
+      </SelectionProvider>
     </HealthProvider>
   )
 }
