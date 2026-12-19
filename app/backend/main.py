@@ -7,9 +7,10 @@ Start it from the project root:
     .venv\\Scripts\\python -m uvicorn app.backend.main:app --port 8000
 or double-click run_app.bat.
 
-State of the work: /api/health, /api/predict and /api/heatmap work; the other routes answer
-501 ("not built yet") until their part is added.
+Every route of the contract is built. What is still missing is serving the
+built frontend at "/" (app/frontend/dist).
 """
+import io
 import math
 import time
 from contextlib import asynccontextmanager
@@ -18,14 +19,17 @@ import starlette.formparsers
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, Response
+from PIL import Image
 from starlette.datastructures import UploadFile
 
 from app.backend import heatmap as heatmap_code
 from app.backend import preprocess
+from app.backend.about import DEMO_MODEL, about_json
 from app.backend.cache import ImageCache
 from app.backend.gallery import build_gallery
 from app.backend.models import LETTERS, Models
-from app.backend.results import model_thresholds
+from app.backend.results import FIGURES_DIR, model_thresholds, results_json
 
 # An upload must never be written to disk. The library that reads uploads keeps
 # a file in memory up to this size and writes larger ones to a temporary file.
@@ -41,6 +45,8 @@ class State:
     thresholds = {}          # letter -> {"t_95": logit, "t_99": logit}
     gallery = {}             # gallery id -> entry (app/backend/gallery.py)
     uploads = None           # ImageCache: the last uploaded images, in memory only
+    thumbs = {}              # gallery id -> the bytes of its small JPEG (made when first asked for)
+    heatmap_seconds = []     # measured times of the last heatmaps of the demo model
     startup_seconds = None
 
 
@@ -56,6 +62,7 @@ async def lifespan(app):
     state.thresholds = {letter: model_thresholds(letter) for letter in state.models.loaded}
     state.gallery = build_gallery()
     state.uploads = ImageCache(size=16)
+    warm_up()
     state.startup_seconds = time.perf_counter() - started
     print(f"Backend ready in {state.startup_seconds:.1f} s on {state.models.device}: models {state.models.loaded}, "
           f"{len(state.gallery)} gallery images")
@@ -74,13 +81,24 @@ app.add_middleware(
 )
 
 
+def warm_up():
+    """Run every model once at startup, so the first request of a user is not the slow one.
+
+    On a GPU it also makes one heatmap of the demo model and notes how long it
+    took (/api/about reports the time). On a CPU a heatmap takes minutes, so
+    that part is skipped there.
+    """
+    models = state.models
+    picture = Image.new("RGB", (256, 256), (128, 128, 128))
+    models.predict(picture, models.loaded)
+    if models.device == "cuda" and DEMO_MODEL in models.loaded:
+        started = time.perf_counter()
+        heatmap_code.heatmap(models, DEMO_MODEL, picture)
+        state.heatmap_seconds.append(time.perf_counter() - started)
+
+
 def error(status, detail):
     raise HTTPException(status_code=status, detail=detail)
-
-
-def not_built_yet(part):
-    """The answer of a route whose part is not written yet."""
-    error(501, f"Not built yet ({part}). The response is described in docs/API.md.")
 
 
 def parse_models(text, default="C"):
@@ -188,35 +206,68 @@ async def heatmap(request: Request):
     img = find_image(body["image_id"])
     # 225 runs of the model: about 2.3 seconds for B and C on our GPU
     answer = await run_in_threadpool(heatmap_code.heatmap, state.models, letters[0], img)
+    if letters[0] == DEMO_MODEL:                                   # remember the last 20 times for /api/about
+        state.heatmap_seconds = (state.heatmap_seconds + [time.perf_counter() - started])[-20:]
     return {"image_id": body["image_id"], "model": letters[0], **answer,
             "time_ms": round(1000 * (time.perf_counter() - started), 1)}
 
 
+# ---- the gallery ---------------------------------------------------------------------------
+
+IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
+               ".bmp": "image/bmp"}
+THUMB_SIDE = 256                 # longer side of a thumbnail in pixels
+
+
+def gallery_entry(gallery_id):
+    entry = state.gallery.get(gallery_id)
+    if entry is None:
+        error(404, f"Unknown gallery id: {gallery_id!r}.")
+    return entry
+
+
 @app.get("/api/gallery")
 def gallery():
-    not_built_yet("gallery")
+    return [{"id": e["id"], "generator": e["generator"], "label": e["label"], "source": e["source"],
+             "thumb_url": f"/api/gallery/{e['id']}/thumb", "image_url": f"/api/gallery/{e['id']}/image"}
+            for e in state.gallery.values()]
 
 
 @app.get("/api/gallery/{gallery_id}/image")
 def gallery_image(gallery_id: str):
-    not_built_yet("gallery")
+    path = gallery_entry(gallery_id)["path"]
+    return FileResponse(path, media_type=IMAGE_TYPES.get(path.suffix.lower(), "application/octet-stream"))
 
 
 @app.get("/api/gallery/{gallery_id}/thumb")
 def gallery_thumb(gallery_id: str):
-    not_built_yet("gallery")
+    entry = gallery_entry(gallery_id)
+    if gallery_id not in state.thumbs:                 # made once, kept in memory, never written to disk
+        img = preprocess.open_path(entry["path"])
+        img.thumbnail((THUMB_SIDE, THUMB_SIDE), Image.LANCZOS)
+        buffer = io.BytesIO()
+        img.save(buffer, format="JPEG", quality=85)
+        state.thumbs[gallery_id] = buffer.getvalue()
+    return Response(state.thumbs[gallery_id], media_type="image/jpeg")
 
+
+# ---- results and about: read from the result files at the time of the request -------------------
 
 @app.get("/api/results")
 def results():
-    not_built_yet("results")
+    return results_json()
 
 
 @app.get("/api/results/figures/{name}")
 def results_figure(name: str):
-    not_built_yet("results")
+    # only a file that is really in results/figures_report/ can be asked for
+    files = {file.name: file for file in FIGURES_DIR.glob("*.png")}
+    if name not in files:
+        error(404, f"Unknown figure: {name!r}.")
+    return FileResponse(files[name], media_type="image/png")
 
 
 @app.get("/api/about")
 def about():
-    not_built_yet("about")
+    seconds = state.heatmap_seconds
+    return about_json(state.models.loaded, sum(seconds) / len(seconds) if seconds else None)

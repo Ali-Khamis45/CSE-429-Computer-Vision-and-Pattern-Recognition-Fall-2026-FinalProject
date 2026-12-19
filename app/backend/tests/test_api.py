@@ -144,14 +144,99 @@ def test_predict_errors(client, models):
         assert isinstance(answer.json()["detail"], str)
 
 
-# ---- the routes that are not built yet -------------------------------------------------------
+# ---- gallery ------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("method, path", [
-    ("get", "/api/gallery"),
-    ("get", "/api/gallery/midjourney_fake_1/image"), ("get", "/api/gallery/midjourney_fake_1/thumb"),
-    ("get", "/api/results"), ("get", "/api/results/figures/x.png"), ("get", "/api/about"),
-])
-def test_routes_exist_but_are_not_built_yet(client, method, path):
-    answer = getattr(client, method)(path)
-    assert answer.status_code == 501
-    assert "Not built yet" in answer.json()["detail"]
+def test_gallery(client):
+    entries = client.get("/api/gallery").json()
+    assert all(set(e) == {"id", "generator", "label", "source", "thumb_url", "image_url"} for e in entries)
+    assert len({e["id"] for e in entries}) == len(entries)
+    assert all(e["label"] in ("real", "fake") and e["source"] in ("genimage", "extra_test") for e in entries)
+    extra = [e for e in entries if e["source"] == "extra_test"]
+    assert {e["generator"] for e in extra} <= {"Chatgpt", "Gemini"} and all(e["label"] == "fake" for e in extra)
+    test_set = [e for e in entries if e["source"] == "genimage"]
+    if test_set:                                               # needs the dataset folder
+        assert len(test_set) == 32
+        assert [e["id"] for e in test_set[:4]] == ["midjourney_real_1", "midjourney_real_2",
+                                                   "midjourney_fake_1", "midjourney_fake_2"]
+        for generator in {e["generator"] for e in test_set}:
+            labels = [e["label"] for e in test_set if e["generator"] == generator]
+            assert labels == ["real", "real", "fake", "fake"]
+    if extra:                                                  # the extra images are in git
+        assert [e["id"] for e in extra if e["generator"] == "Chatgpt"][:2] == ["chatgpt_01", "chatgpt_02"]
+
+
+def test_gallery_images_and_thumbs(client):
+    entries = client.get("/api/gallery").json()
+    if not entries:
+        pytest.skip("no gallery image is on this computer")
+    for entry in (entries[0], entries[-1]):
+        image = client.get(entry["image_url"])
+        assert image.status_code == 200 and image.headers["content-type"].startswith("image/")
+        full = Image.open(io.BytesIO(image.content))
+        thumb = client.get(entry["thumb_url"])
+        assert thumb.status_code == 200 and thumb.headers["content-type"] == "image/jpeg"
+        small = Image.open(io.BytesIO(thumb.content))
+        assert max(small.size) == min(256, max(full.size))
+    assert client.get("/api/gallery/no_such_image/image").status_code == 404
+    assert client.get("/api/gallery/no_such_image/thumb").status_code == 404
+
+
+# ---- results --------------------------------------------------------------------------------
+
+def test_results(client):
+    body = client.get("/api/results").json()
+    assert set(body) == {"tables", "figures"}
+    assert set(body["tables"]) == {"T1", "T2", "T5", "T6"}
+    for name, table in body["tables"].items():
+        assert set(table) == {"caption", "columns", "rows"}
+        assert table["caption"].startswith(f"Table {name}.")
+        assert all(len(row) == len(table["columns"]) for row in table["rows"])
+    t2 = body["tables"]["T2"]
+    assert t2["columns"][0] == "Model" and t2["columns"][1:9] == ["midjourney", "sdv14", "sdv15", "adm", "glide",
+                                                                 "wukong", "vqdm", "biggan"]
+    model_c = next(row for row in t2["rows"] if row[0].startswith("C:"))
+    assert all(isinstance(value, (int, float)) for value in model_c[1:])
+    assert any(value is None for row in t2["rows"] for value in row)          # the published rows have empty cells
+    assert body["tables"]["T5"]["columns"][0] == "Part" and body["tables"]["T6"]["columns"][0] == "Part"
+
+    assert all(set(f) == {"name", "url", "caption"} for f in body["figures"])
+    figure = body["figures"][0]
+    picture = client.get(figure["url"])
+    assert picture.status_code == 200 and picture.headers["content-type"] == "image/png"
+    assert client.get("/api/results/figures/no_such_figure.png").status_code == 404
+    assert client.get("/api/results/figures/..%2F..%2FREADME.md").status_code == 404
+
+
+# ---- about ----------------------------------------------------------------------------------
+
+def test_about(client):
+    """The shape the frontend asks for in app/frontend/README.md, and a few numbers against the tables."""
+    body = client.get("/api/about").json()
+    assert set(body) == {"task", "data", "jpeg_protocol", "models", "threshold", "heatmap", "limits"}
+    assert body["task"]["train_generator"] == "sdv14"
+    assert (body["task"]["n_test_generators"], body["task"]["n_unseen_generators"]) == (8, 7)
+    data = body["data"]
+    assert (data["train_real"], data["train_fake"], data["holdout_real"], data["holdout_fake"]) == (18000, 18000, 2000, 2000)
+    assert (data["test_real_per_generator"], data["test_fake_per_generator"]) == (1000, 1000)
+    assert [g["id"] for g in data["generators"]] == ["midjourney", "sdv14", "sdv15", "adm", "glide", "wukong", "vqdm", "biggan"]
+    assert body["jpeg_protocol"]["quality"] == 95
+    assert body["jpeg_protocol"]["largest_drop"]["generator"] == "biggan"
+
+    assert [m["id"] for m in body["models"]] == ["A", "B", "C", "D"]
+    assert all(set(m) == {"id", "name", "input", "in_demo", "unseen_acc_05", "unseen_acc_t95", "mean_ap"} for m in body["models"])
+    assert [m["in_demo"] for m in body["models"]] == [letter in state.models.loaded for letter in "ABCD"]
+
+    # the same numbers as table T5, read here in another way
+    t5 = client.get("/api/results").json()["tables"]["T5"]
+    column = t5["columns"].index("mean unseen (7)")
+    at_t95 = next(row for row in t5["rows"] if row[0] == "Accuracy at t_95" and row[1].startswith("C:"))
+    assert body["threshold"]["unseen_acc_at_t95"] == at_t95[column]
+    assert body["models"][2]["unseen_acc_t95"] == at_t95[column]
+    assert body["threshold"]["model"] == "C" and body["threshold"]["percentile"] == 95
+    assert body["threshold"]["t_95_logit"] == round(state.thresholds["C"]["t_95"], 2) if "C" in state.thresholds else True
+
+    heat = body["heatmap"]
+    assert (heat["method"], heat["grid"], heat["patch_px"], heat["positions"]) == ("occlusion", 16, 28, 225)
+    assert set(heat["flips_at_30pct"]) == {"A", "B", "C"}
+    assert isinstance(heat["gradcam_passes"], bool) and isinstance(heat["rollout_passes"], bool)
+    assert all(set(g) == {"id", "acc_t95"} for g in body["limits"]["hard_generators"])

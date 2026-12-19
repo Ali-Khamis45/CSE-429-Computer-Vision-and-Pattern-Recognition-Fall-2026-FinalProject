@@ -17,11 +17,12 @@ returns the examples behaves like the real server.
 | `GET /api/health` | works |
 | `POST /api/predict` | works |
 | `POST /api/heatmap` | works |
-| `GET /api/gallery`, `/api/gallery/{id}/image`, `/api/gallery/{id}/thumb` | not built yet, answer 501 |
-| `GET /api/results`, `/api/results/figures/{name}` | not built yet, answer 501 |
-| `GET /api/about` | not built yet, answers 501 |
+| `GET /api/gallery`, `/api/gallery/{id}/image`, `/api/gallery/{id}/thumb` | work |
+| `GET /api/results`, `/api/results/figures/{name}` | work |
+| `GET /api/about` | works, in the shape the frontend asked for |
+| the built frontend at `/` | not yet |
 
-This table is updated with every backend milestone. The response shapes below are fixed.
+The response shapes below are fixed.
 
 ## Words used in this file
 
@@ -48,7 +49,6 @@ Every error is JSON of the form `{"detail": "a sentence that says what is wrong"
 | 411 | an upload without a `Content-Length` header (browsers always send it) |
 | 413 | the uploaded file is larger than 20 MB |
 | 415 | the uploaded file is not an image we can read (allowed: JPEG, PNG, WebP, BMP). For a `.heic` or `.heif` file (iPhone photos) the `detail` is exactly `HEIC not supported, export as JPEG` |
-| 501 | the route is not built yet (see the table above) |
 | 503 | a requested model is not loaded on this server (its checkpoint file is missing there) |
 
 ---
@@ -227,7 +227,8 @@ images of our extra test set (132 entries in all).
 ]
 ```
 
-(Shortened: the real list has 132 entries.)
+(Shortened: the real list has 132 entries. On a computer without the `dataset` folder only the 100
+extra images are listed, because the test images are not in git.)
 
 - `id`: `<generator>_<real|fake>_<1|2>` for the test images, `chatgpt_01` to `chatgpt_50` and
   `gemini_01` to `gemini_50` for the extra images. Send it as `gallery_id` to `/api/predict`.
@@ -280,7 +281,7 @@ The result tables and figures of the project, read from `results/tables/*.csv` a
 }
 ```
 
-(Shortened: captions are cut with "...", T2 has 10 rows, and there are about 19 figures.)
+(Shortened: captions are cut with "...", T2 has 10 rows, and there are 18 figures.)
 
 - `tables`: always the four keys `T1`, `T2`, `T5`, `T6`.
   - `caption`: the full caption text of the table (long; it explains the columns).
@@ -289,7 +290,8 @@ The result tables and figures of the project, read from `results/tables/*.csv` a
     where it is empty.
   - T5 and T6 are several small tables in one: their first column `Part` says which part a
     row belongs to. Group the rows by `Part` to show them. Columns that a part does not use are `null`.
-- `figures`: every PNG in `results/figures_report/`. `name` is the file name.
+- `figures`: every PNG in `results/figures_report/`. `name` is the file name. `caption` is a short
+  text made from the file name: the model, then what the figure shows.
 
 ## GET /api/results/figures/{name}
 
@@ -299,49 +301,139 @@ The figure file (`image/png`). `name` is a `name` from `/api/results`. 404 for a
 
 ## GET /api/about
 
-The key numbers for the "How it works" page, read from the result files (nothing is typed in by hand).
+The numbers of the "How it works" page. The shape is the one the frontend wrote down in
+`app/frontend/README.md` (section "API: /api/about shape"); that file has the table of all fields
+with their meaning. The sentences live in the frontend, the API supplies the numbers.
 
-**Not final.** The frontend writes the exact shape it needs into `app/frontend/README.md` (branch
-`frontend`). The backend will implement that shape and this section will then be replaced by it.
-Until then, the shape below is the backend's proposal; the numbers in it are the real ones.
+Every number is read from the project's result files or measured when the request comes in
+(tables T1, T3, T5 and T6, the split and index files, the saved holdout logits, `results/FINDINGS.md`).
+A number whose source is missing on the server is left out of the answer; the page should then
+leave it out too. Percentages are in % (81.2, not 0.812).
+
+The real answer of the server:
 
 ```json
 {
-  "training": {"generator": "sdv14", "train_images": 36000, "holdout_images": 4000},
-  "test": {
-    "generators": ["midjourney", "sdv14", "sdv15", "adm", "glide", "wukong", "vqdm", "biggan"],
-    "real_per_generator": 1000,
-    "fake_per_generator": 1000
+  "task": {
+    "question": "Is this image a real photo, or was it made by an image generator?",
+    "train_generator": "sdv14",
+    "n_test_generators": 8,
+    "n_unseen_generators": 7
   },
-  "protocol": {"name": "jpeg", "jpeg_quality": 95},
+  "data": {
+    "source": "GenImage",
+    "real_source": "ImageNet photos",
+    "train_real": 18000,
+    "train_fake": 18000,
+    "holdout_real": 2000,
+    "holdout_fake": 2000,
+    "test_real_per_generator": 1000,
+    "test_fake_per_generator": 1000,
+    "generators": [
+      {"id": "midjourney", "name": "Midjourney", "resolution_px": 1024},
+      {"id": "sdv14", "name": "Stable Diffusion v1.4", "resolution_px": 512},
+      {"id": "sdv15", "name": "Stable Diffusion v1.5", "resolution_px": 512},
+      {"id": "adm", "name": "ADM", "resolution_px": 256},
+      {"id": "glide", "name": "GLIDE", "resolution_px": 256},
+      {"id": "wukong", "name": "Wukong", "resolution_px": 512},
+      {"id": "vqdm", "name": "VQDM", "resolution_px": 256},
+      {"id": "biggan", "name": "BigGAN", "resolution_px": 128}
+    ]
+  },
+  "jpeg_protocol": {
+    "quality": 95,
+    "real_format": "JPEG",
+    "fake_format": "PNG",
+    "model": "B",
+    "mean_acc_orig": 82.3,
+    "mean_acc_jpeg": 77.9,
+    "largest_drop": {"generator": "biggan", "points": 15.4}
+  },
   "models": [
-    {"model": "A", "name": "A: ResNet-50, fine-tuned", "t_95": -4.097265, "t_99": 0.524282,
-     "accuracy_at_05": {"mean": 70.0, "mean_unseen": 65.8},
-     "accuracy_at_t95": {"mean": 70.7, "mean_unseen": 66.8},
-     "tpr_at_5pct_fpr": {"mean": 46.0, "mean_unseen": 38.4}},
-    {"model": "B", "name": "B: linear probe on frozen CLIP (UnivFD-style)", "t_95": -0.870976, "t_99": 1.910647,
-     "accuracy_at_05": {"mean": 77.9, "mean_unseen": 75.1},
-     "accuracy_at_t95": {"mean": 79.7, "mean_unseen": 77.3},
-     "tpr_at_5pct_fpr": {"mean": 61.3, "mean_unseen": 55.9}},
-    {"model": "C", "name": "C: CLIP ViT-L/14 + LoRA", "t_95": -7.589453, "t_99": -6.366875,
-     "accuracy_at_05": {"mean": 70.7, "mean_unseen": 66.6},
-     "accuracy_at_t95": {"mean": 83.3, "mean_unseen": 81.2},
-     "tpr_at_5pct_fpr": {"mean": 72.2, "mean_unseen": 68.2}}
-  ]
+    {
+      "id": "A",
+      "name": "ResNet-50, fine-tuned",
+      "input": "pixels",
+      "in_demo": true,
+      "unseen_acc_05": 65.8,
+      "unseen_acc_t95": 66.8,
+      "mean_ap": 73.4
+    },
+    {
+      "id": "B",
+      "name": "linear probe on frozen CLIP (UnivFD-style)",
+      "input": "CLIP features",
+      "in_demo": true,
+      "unseen_acc_05": 75.1,
+      "unseen_acc_t95": 77.3,
+      "mean_ap": 88.4
+    },
+    {
+      "id": "C",
+      "name": "CLIP ViT-L/14 + LoRA",
+      "input": "pixels",
+      "in_demo": true,
+      "unseen_acc_05": 66.6,
+      "unseen_acc_t95": 81.2,
+      "mean_ap": 92.0
+    },
+    {
+      "id": "D",
+      "name": "CausalCLIP as in the paper (faithful)",
+      "input": "CLIP features",
+      "in_demo": false,
+      "unseen_acc_05": 74.7,
+      "unseen_acc_t95": 76.8,
+      "mean_ap": 86.9
+    }
+  ],
+  "threshold": {
+    "model": "C",
+    "real_holdout_images": 2000,
+    "percentile": 95,
+    "t_95_logit": -7.59,
+    "real_median_logit": -8.96,
+    "unseen_acc_at_05": 66.6,
+    "unseen_acc_at_t95": 81.2,
+    "fpr_on_real_test_mean": 4.5,
+    "tpr_at_5fpr_unseen": 68.2
+  },
+  "heatmap": {
+    "method": "occlusion",
+    "grid": 16,
+    "patch_px": 28,
+    "positions": 225,
+    "seconds_per_image": 2.4,
+    "passes_deletion_test": ["A", "C"],
+    "gradcam_passes": false,
+    "rollout_passes": false,
+    "rollout_rank_corr_b_vs_c": 1.0,
+    "flips_at_30pct": {"A": 14.5, "B": 14.2, "C": 9.8}
+  },
+  "limits": {
+    "hard_generators": [{"id": "adm", "acc_t95": 54.2}, {"id": "vqdm", "acc_t95": 62.4}],
+    "real_photos_source": "ImageNet",
+    "seeds": 1,
+    "noise_points": 2.0,
+    "robustness_tested": false
+  }
 }
 ```
 
-(All numbers in this example are the real ones.)
+How the backend fills the fields where the frontend's table leaves room:
 
-- `training`: the models were trained on one generator only (SD v1.4). `train_images` is half
-  real and half fake; `holdout_images` were kept aside to pick settings and thresholds.
-- `test`: the 8 generators and how many test images each has.
-- `protocol`: every image, real and fake, is re-encoded to JPEG quality 95 before a model sees it.
-- `models`: all values are in % except `t_95` and `t_99` (logits).
-  - `mean` is the mean over the 8 test generators; `mean_unseen` is the mean over the 7
-    generators the models were not trained on (all but `sdv14`).
-  - `accuracy_at_05`: accuracy with the usual threshold (prob 0.5).
-  - `accuracy_at_t95`: accuracy with the threshold t_95.
-  - `tpr_at_5pct_fpr`: share of fake images caught when 5% of the real images are called fake.
-    For comparison between models only: here the threshold is set on each generator's own real
-    test images, which a real user would not have.
+- `data.generators[].resolution_px`: measured on the first 20 fake test images of each generator.
+  Left out on a server without the `dataset` folder.
+- `models[].name`: the model's label in the project's tables, without the letter in front.
+  `models[].in_demo` is true for the models that are loaded on this server.
+- `threshold.fpr_on_real_test_mean`: the mean over all 8 test generators (table T5, column "mean"),
+  4.5 for Model C. The mean over the 7 unseen generators is 4.6.
+- `threshold.t_95_logit` and `threshold.real_median_logit`: rounded to two decimals.
+- `heatmap.seconds_per_image`: measured on this server, the mean time of the last heatmaps of Model C
+  (the first one is made when the server starts). Left out on a CPU until a heatmap has been made.
+- `heatmap.passes_deletion_test`: the models for which occlusion beats the best control in the main
+  deletion test (detected fakes, blur fill). `gradcam_passes` and `rollout_passes` are true if that
+  method beats the best control for at least one model in the same test.
+- `limits.hard_generators`: the test generators on which Model C's accuracy at t_95 is below 65%.
+- `limits.noise_points` and `limits.robustness_tested`: read from `results/FINDINGS.md` (the note on
+  noise at the top, and the state of finding F10).

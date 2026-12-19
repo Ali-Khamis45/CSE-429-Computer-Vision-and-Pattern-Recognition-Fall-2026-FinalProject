@@ -43,3 +43,55 @@ def model_thresholds(letter):
             raise RuntimeError(f"Model {letter}: {name} from the holdout logits is {value:.4f} but table T5 says "
                                f"{in_table}. Run scripts/make_report.py, then start the server again.")
     return values
+
+
+# ---- /api/results: the report tables and figures ----------------------------------------------
+
+TABLES = ["T1", "T2", "T5", "T6"]
+FIGURES_DIR = config.RESULTS_DIR / "figures_report"
+# what each kind of figure shows (the end of its file name, see src/report.py write_report_figures)
+FIGURE_KINDS = {
+    "accuracy_per_generator": "Accuracy per generator (threshold 0.5).",
+    "loss_curve": "Loss curve of the training.",
+    "test_per_epoch_ap": "Average precision on the test generators after each epoch.",
+    "test_per_epoch": "Accuracy on the test generators after each epoch.",
+    "heatmap_examples": "Example heatmaps.",
+    "heatmap_deletion": "Deletion test of the heatmaps: drop of the fake logit against the share of deleted cells.",
+}
+
+
+def plain(value):
+    """A table cell as JSON can hold it: a number, a string, or None for an empty cell."""
+    if pd.isna(value):
+        return None
+    return value.item() if hasattr(value, "item") else value
+
+
+def table_json(name):
+    """One report table as {caption, columns, rows}. rows are lists in the order of columns."""
+    caption, table = read_table(name)
+    return {"caption": caption, "columns": list(table.columns),
+            "rows": [[plain(value) for value in row] for row in table.itertuples(index=False)]}
+
+
+def figure_caption(file_name):
+    """A short caption made from the file name: which model, which kind of figure."""
+    stem = file_name.removesuffix(".png")
+    kind = next((k for k in FIGURE_KINDS if stem.endswith("_" + k)), None)
+    if kind is None:
+        return stem
+    start = stem.removesuffix("_" + kind)
+    names = {file: config.MODEL_LABELS[model] for model, file in config.MODEL_FILE_NAMES.items()}
+    names["modelB_linear_probe_orig_no_jpeg_step"] = (config.MODEL_LABELS["linearprobe"]
+                                                      + ", on the original files (no JPEG step)")
+    return f"{names.get(start, start)}. {FIGURE_KINDS[kind]}"
+
+
+def figures_json():
+    """Every PNG in results/figures_report/ as {name, url, caption}."""
+    return [{"name": file.name, "url": f"/api/results/figures/{file.name}", "caption": figure_caption(file.name)}
+            for file in sorted(FIGURES_DIR.glob("*.png"))]
+
+
+def results_json():
+    return {"tables": {name: table_json(name) for name in TABLES}, "figures": figures_json()}

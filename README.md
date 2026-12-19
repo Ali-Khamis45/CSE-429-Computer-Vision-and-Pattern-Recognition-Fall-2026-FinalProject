@@ -172,12 +172,15 @@ notebooks\  the two Colab notebooks that built the dataset
 answers the frontend (`app\frontend\`, built separately) under `/api`. The routes, with one example
 answer each, are in `docs\API.md`.
 
-State: `/api/health`, `/api/predict` and `/api/heatmap` work; the other routes answer 501 until their part is added.
-The heatmap is the occlusion map in the setting that passed our deletion test (225 positions); the tests
-check it against the maps saved by the heatmap experiment.
-The tests check that the app gives the same logits as the saved runs (at most 0.1 logit apart on 48
-test images) and that an uploaded file is never written to disk. The tests that need the models are
-skipped on a computer without `dataset\` or the checkpoints.
+State: every route of `docs\API.md` works. Serving the built frontend at `/` is the next step.
+
+- The heatmap is the occlusion map in the setting that passed our deletion test (225 positions).
+- The tests check that the app gives the same logits as the saved runs (at most 0.1 logit apart on 48
+  test images), the same occlusion maps as the heatmap experiment, and that an uploaded file is never
+  written to disk. The tests that need the models are skipped on a computer without `dataset\` or the
+  checkpoints.
+- The numbers of `/api/results` and `/api/about` are read from `results\` when a request comes in, so
+  they follow `scripts\make_report.py`.
 
 ```
 .venv\Scripts\python -m pip install -r app\backend\requirements.txt     (once)
