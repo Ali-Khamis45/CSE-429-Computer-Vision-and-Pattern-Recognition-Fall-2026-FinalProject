@@ -172,7 +172,10 @@ notebooks\  the two Colab notebooks that built the dataset
 answers the frontend (`app\frontend\`, built separately) under `/api`. The routes, with one example
 answer each, are in `docs\API.md`.
 
-State: the skeleton. `/api/health` works; the other routes answer 501 until their part is added.
+State: `/api/health` and `/api/predict` work; the other routes answer 501 until their part is added.
+The tests check that the app gives the same logits as the saved runs (at most 0.1 logit apart on 48
+test images) and that an uploaded file is never written to disk. The tests that need the models are
+skipped on a computer without `dataset\` or the checkpoints.
 
 ```
 .venv\Scripts\python -m pip install -r app\backend\requirements.txt     (once)

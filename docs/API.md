@@ -15,7 +15,7 @@ returns the examples behaves like the real server.
 | Route | State |
 |---|---|
 | `GET /api/health` | works |
-| `POST /api/predict` | not built yet, answers 501 |
+| `POST /api/predict` | works |
 | `POST /api/heatmap` | not built yet, answers 501 |
 | `GET /api/gallery`, `/api/gallery/{id}/image`, `/api/gallery/{id}/thumb` | not built yet, answer 501 |
 | `GET /api/results`, `/api/results/figures/{name}` | not built yet, answer 501 |
@@ -45,9 +45,11 @@ Every error is JSON of the form `{"detail": "a sentence that says what is wrong"
 |---|---|
 | 400 | a field is missing or has a value that is not allowed (for example `models=D`) |
 | 404 | unknown `gallery_id`, figure name or `image_id` (also an `image_id` that has expired) |
+| 411 | an upload without a `Content-Length` header (browsers always send it) |
 | 413 | the uploaded file is larger than 20 MB |
 | 415 | the uploaded file is not an image we can read (allowed: JPEG, PNG, WebP, BMP). For a `.heic` or `.heif` file (iPhone photos) the `detail` is exactly `HEIC not supported, export as JPEG` |
 | 501 | the route is not built yet (see the table above) |
+| 503 | a requested model is not loaded on this server (its checkpoint file is missing there) |
 
 ---
 
@@ -66,8 +68,9 @@ Is the server up, on which device, and which models are loaded.
 
 - `device`: `"cuda"` (GPU) or `"cpu"`. On a CPU everything works but is much slower
   (a heatmap of Model B or C takes minutes).
-- `models_loaded`: the models that can be used in `/api/predict` and `/api/heatmap`.
-  In the skeleton this list is empty.
+- `models_loaded`: the models that can be used in `/api/predict` and `/api/heatmap`. On a computer
+  without the checkpoint files (they are not in git) the list is shorter or empty, and asking for a
+  model that is not in it gives 503.
 - `gpu_memory_mb`: GPU memory the server holds, in MB. `null` on a CPU. The number in the example is made up.
 
 ---
@@ -121,7 +124,7 @@ thresholds of the three models. `time_ms` is made up.)
 - `width`, `height`: size of the image in pixels, as a browser shows it (a phone photo that is
   stored rotated is turned upright first).
 - `time_ms`: server time for the whole request, in milliseconds.
-- `results`: one entry per requested model, in the order A, B, C.
+- `results`: one entry per requested model, always in the order A, B, C (whatever the order in `models`).
 - Note for the display: `prob` can be very small for Model C even when the verdict at t_95 is
   "fake" (Model C's t_95 is a logit of -7.59, a prob of 0.0005). Show the verdict, not only the prob.
 

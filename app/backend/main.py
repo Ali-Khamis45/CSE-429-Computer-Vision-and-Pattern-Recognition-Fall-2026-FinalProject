@@ -7,14 +7,61 @@ Start it from the project root:
     .venv\\Scripts\\python -m uvicorn app.backend.main:app --port 8000
 or double-click run_app.bat.
 
-State of the work: this is the skeleton. /api/health works; the other routes
-answer 501 ("not built yet") until their part is added.
+State of the work: /api/health and /api/predict work; the other routes answer
+501 ("not built yet") until their part is added.
 """
-import torch
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
+import math
+import time
+from contextlib import asynccontextmanager
 
-app = FastAPI(title="AI-image detector", docs_url="/api/docs", openapi_url="/api/openapi.json")
+import starlette.formparsers
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.cors import CORSMiddleware
+from starlette.datastructures import UploadFile
+
+from app.backend import preprocess
+from app.backend.cache import ImageCache
+from app.backend.gallery import build_gallery
+from app.backend.models import LETTERS, Models
+from app.backend.results import model_thresholds
+
+# An upload must never be written to disk. The library that reads uploads keeps
+# a file in memory up to this size and writes larger ones to a temporary file.
+# We refuse uploads over 20 MB before reading them, so with this limit above
+# 20 MB a file can never reach the disk.
+UPLOAD_SLACK = 2**20                           # room for the other form fields and the separators
+starlette.formparsers.MultiPartParser.spool_max_size = preprocess.MAX_UPLOAD_BYTES + 2 * UPLOAD_SLACK
+
+
+class State:
+    """Everything the server loads once, at startup."""
+    models = None            # Models (app/backend/models.py)
+    thresholds = {}          # letter -> {"t_95": logit, "t_99": logit}
+    gallery = {}             # gallery id -> entry (app/backend/gallery.py)
+    uploads = None           # ImageCache: the last uploaded images, in memory only
+    startup_seconds = None
+
+
+state = State()
+
+
+@asynccontextmanager
+async def lifespan(app):
+    """Runs once when the server starts: load the models and the small result files."""
+    started = time.perf_counter()
+    state.models = Models()
+    state.models.load()
+    state.thresholds = {letter: model_thresholds(letter) for letter in state.models.loaded}
+    state.gallery = build_gallery()
+    state.uploads = ImageCache(size=16)
+    state.startup_seconds = time.perf_counter() - started
+    print(f"Backend ready in {state.startup_seconds:.1f} s on {state.models.device}: models {state.models.loaded}, "
+          f"{len(state.gallery)} gallery images")
+    yield
+
+
+app = FastAPI(title="AI-image detector", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan)
 
 # The frontend's development server (Vite) runs on port 5173 and calls this
 # server on port 8000. A browser only allows that if this server says so (CORS).
@@ -25,33 +72,104 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# GPU if there is one, otherwise the CPU (slower; /api/health reports which)
-DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
-# the letters of the models that are loaded; filled when the models are added
-MODELS_LOADED = []
-
-
-def gpu_memory_mb():
-    """GPU memory that this server holds, in MB (None on a CPU)."""
-    if DEVICE != "cuda":
-        return None
-    return round(torch.cuda.memory_reserved() / 2**20)
+def error(status, detail):
+    raise HTTPException(status_code=status, detail=detail)
 
 
 def not_built_yet(part):
     """The answer of a route whose part is not written yet."""
-    raise HTTPException(status_code=501, detail=f"Not built yet ({part}). The response is described in docs/API.md.")
+    error(501, f"Not built yet ({part}). The response is described in docs/API.md.")
+
+
+def parse_models(text, default="C"):
+    """"A,B,C" -> ["A", "B", "C"] (always in this order). 400 for a letter we do not have."""
+    if text is None or text == "":
+        text = default
+    if isinstance(text, (list, tuple)):                       # a JSON list is accepted too
+        text = ",".join(str(t) for t in text)
+    wanted = {part.strip().upper() for part in str(text).split(",") if part.strip()}
+    unknown = sorted(wanted - set(LETTERS))
+    if unknown or not wanted:
+        error(400, f"models must be letters out of A, B, C separated by commas (got: {text!r}).")
+    missing = sorted(wanted - set(state.models.loaded))
+    if missing:
+        error(503, f"Model {', '.join(missing)} is not loaded on this server (its checkpoint file is missing).")
+    return [letter for letter in LETTERS if letter in wanted]
+
+
+def find_image(image_id):
+    """The image behind an image_id of /api/predict. 404 if unknown or forgotten."""
+    if image_id.startswith("g-") and image_id[2:] in state.gallery:
+        return preprocess.open_path(state.gallery[image_id[2:]]["path"])
+    img = state.uploads.get(image_id)
+    if img is None:
+        error(404, "image_id not found or expired. Send the image to /api/predict again.")
+    return img
 
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "device": DEVICE, "models_loaded": MODELS_LOADED, "gpu_memory_mb": gpu_memory_mb()}
+    return {"status": "ok", "device": state.models.device, "models_loaded": state.models.loaded,
+            "gpu_memory_mb": state.models.gpu_memory_mb()}
 
 
 @app.post("/api/predict")
-def predict():
-    not_built_yet("models and predict")
+async def predict(request: Request):
+    started = time.perf_counter()
+    content_type = request.headers.get("content-type", "")
+
+    if content_type.startswith("multipart/form-data"):            # form 1: an uploaded file
+        length = request.headers.get("content-length")
+        if length is None or not length.isdigit():
+            error(411, "The upload must say how large it is (Content-Length).")
+        if int(length) > preprocess.MAX_UPLOAD_BYTES + UPLOAD_SLACK:
+            error(413, "The file is larger than 20 MB.")
+        try:
+            form = await request.form(max_files=1, max_fields=5)
+        except Exception:
+            error(400, "The upload could not be read (expected multipart/form-data with a field 'file').")
+        upload = form.get("file")
+        if not isinstance(upload, UploadFile):
+            error(400, "The field 'file' with the image is missing.")
+        letters = parse_models(form.get("models"))
+        data = await upload.read()
+        try:
+            img = preprocess.decode_upload(data, upload.filename, upload.content_type)
+        except preprocess.BadImage as bad:
+            error(bad.status, bad.detail)
+        image_id = state.uploads.put(img)                          # kept in memory, never on disk
+    else:                                                          # form 2: {"gallery_id": ...}
+        try:
+            body = await request.json()
+        except Exception:
+            body = None
+        if not isinstance(body, dict) or not isinstance(body.get("gallery_id"), str):
+            error(400, "Send an image file (multipart field 'file') or JSON with a 'gallery_id'.")
+        letters = parse_models(body.get("models"))
+        entry = state.gallery.get(body["gallery_id"])
+        if entry is None:
+            error(404, f"Unknown gallery_id: {body['gallery_id']!r}.")
+        img = preprocess.open_path(entry["path"])
+        image_id = "g-" + entry["id"]
+
+    # the models are slow compared with everything else: run them outside the server's main loop
+    logits = await run_in_threadpool(state.models.predict, img, letters)
+
+    results = []
+    for letter in letters:
+        logit, t = logits[letter], state.thresholds[letter]
+        results.append({
+            "model": letter,
+            "logit": round(logit, 6),
+            "prob": 1 / (1 + math.exp(-logit)),
+            "t_95": round(t["t_95"], 6),
+            "t_99": round(t["t_99"], 6),
+            "verdict_at_05": "fake" if logit > 0 else "real",
+            "verdict_at_t95": "fake" if logit > t["t_95"] else "real",
+        })
+    return {"image_id": image_id, "width": img.width, "height": img.height,
+            "time_ms": round(1000 * (time.perf_counter() - started), 1), "results": results}
 
 
 @app.post("/api/heatmap")
