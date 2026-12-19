@@ -5,6 +5,7 @@ Run from the project root:
 """
 import io
 import tempfile
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -240,3 +241,38 @@ def test_about(client):
     assert set(heat["flips_at_30pct"]) == {"A", "B", "C"}
     assert isinstance(heat["gradcam_passes"], bool) and isinstance(heat["rollout_passes"], bool)
     assert all(set(g) == {"id", "acc_t95"} for g in body["limits"]["hard_generators"])
+
+
+# ---- the built frontend at "/" ---------------------------------------------------------------
+
+@pytest.fixture
+def folder():
+    """An empty temporary folder, removed after the test."""
+    with tempfile.TemporaryDirectory() as name:
+        yield Path(name)
+
+
+def test_frontend_is_served(client, folder, monkeypatch):
+    from app.backend import main
+    dist = folder / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html>the app</html>", encoding="utf-8")
+    (dist / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
+    (folder / "secret.txt").write_text("not part of the frontend", encoding="utf-8")
+    monkeypatch.setattr(main, "FRONTEND_DIST", dist)
+
+    page = client.get("/")
+    assert page.status_code == 200 and "the app" in page.text
+    script = client.get("/assets/app.js")
+    assert script.status_code == 200 and "javascript" in script.headers["content-type"]
+    assert client.get("/assets/missing.js").status_code == 404
+    assert client.get("/..%2Fsecret.txt").status_code == 404           # nothing outside dist
+    assert client.get("/api/no_such_route").status_code == 404
+    assert client.get("/api/health").status_code == 200               # the API still wins
+
+
+def test_without_a_built_frontend_the_root_page_says_so(client, folder, monkeypatch):
+    from app.backend import main
+    monkeypatch.setattr(main, "FRONTEND_DIST", folder / "no_dist_here")
+    page = client.get("/")
+    assert page.status_code == 200 and "has not been built yet" in page.text

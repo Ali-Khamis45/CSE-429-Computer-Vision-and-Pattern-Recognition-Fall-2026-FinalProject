@@ -7,8 +7,8 @@ Start it from the project root:
     .venv\\Scripts\\python -m uvicorn app.backend.main:app --port 8000
 or double-click run_app.bat.
 
-Every route of the contract is built. What is still missing is serving the
-built frontend at "/" (app/frontend/dist).
+Besides the API, the server hands out the built frontend (app/frontend/dist,
+made by "npm run build" in app/frontend) at "/".
 """
 import io
 import math
@@ -19,10 +19,11 @@ import starlette.formparsers
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from PIL import Image
 from starlette.datastructures import UploadFile
 
+from app.backend import ROOT
 from app.backend import heatmap as heatmap_code
 from app.backend import preprocess
 from app.backend.about import DEMO_MODEL, about_json
@@ -37,6 +38,10 @@ from app.backend.results import FIGURES_DIR, model_thresholds, results_json
 # 20 MB a file can never reach the disk.
 UPLOAD_SLACK = 2**20                           # room for the other form fields and the separators
 starlette.formparsers.MultiPartParser.spool_max_size = preprocess.MAX_UPLOAD_BYTES + 2 * UPLOAD_SLACK
+
+
+# the built frontend: "npm run build" in app/frontend writes it here (the folder is not in git)
+FRONTEND_DIST = ROOT / "app" / "frontend" / "dist"
 
 
 class State:
@@ -271,3 +276,37 @@ def results_figure(name: str):
 def about():
     seconds = state.heatmap_seconds
     return about_json(state.models.loaded, sum(seconds) / len(seconds) if seconds else None)
+
+
+# ---- the frontend ----------------------------------------------------------------------------
+
+NO_FRONTEND_PAGE = """<!doctype html><meta charset="utf-8"><title>AI-image detector: backend</title>
+<body style="font-family: sans-serif; max-width: 40em; margin: 3em auto; line-height: 1.5">
+<h1>The backend is running</h1>
+<p>The frontend has not been built yet, so there is no page to show here.
+Build it once with <code>npm install</code> and <code>npm run build</code> in <code>app/frontend</code>,
+then load this page again.</p>
+<p>The API is up: <a href="/api/health">/api/health</a>, and every route can be tried at
+<a href="/api/docs">/api/docs</a>.</p>"""
+
+
+@app.get("/{path:path}", include_in_schema=False)
+def frontend(path: str):
+    """Everything that is not an /api route: a file of the built frontend.
+
+    "/" is dist/index.html, any other path is the file with that name in dist
+    (the scripts and styles in dist/assets). This route is the last one, so the
+    /api routes above win.
+    """
+    if path == "api" or path.startswith("api/"):
+        error(404, f"Unknown API route: /{path}.")
+    dist = FRONTEND_DIST.resolve()
+    if path == "":
+        index = dist / "index.html"
+        if not index.is_file():
+            return HTMLResponse(NO_FRONTEND_PAGE)
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})     # so a new build shows at once
+    file = (dist / path).resolve()
+    if dist not in file.parents or not file.is_file():          # only files inside dist can be asked for
+        error(404, f"Not found: /{path}.")
+    return FileResponse(file)

@@ -8,7 +8,12 @@ returns the examples behaves like the real server.
 - Base URL in development: `http://localhost:8000`
 - All routes are under `/api`. Requests and responses are JSON unless stated.
 - CORS is enabled for `http://localhost:5173` (the Vite dev server).
-- In production the backend also serves the built frontend (`app/frontend/dist`) at `/`.
+- In production the backend also serves the built frontend (`app/frontend/dist`) at `/`: `index.html`
+  at `/` and every other file of `dist` under its own path (`/assets/...`). Without a build, `/` shows
+  a short page that says so. Start everything with `run_app.bat` in the project root.
+- Measured on our laptop GPU: `/api/predict` takes about 40 ms for one model (80 ms for all three,
+  about 150 ms for a large phone-size JPEG), `/api/heatmap` about 2.4 s for Model B or C and 0.34 s
+  for Model A. The server needs about 19 s to start.
 
 ## What is built
 
@@ -20,7 +25,7 @@ returns the examples behaves like the real server.
 | `GET /api/gallery`, `/api/gallery/{id}/image`, `/api/gallery/{id}/thumb` | work |
 | `GET /api/results`, `/api/results/figures/{name}` | work |
 | `GET /api/about` | works, in the shape the frontend asked for |
-| the built frontend at `/` | not yet |
+| the built frontend at `/` | works: `app/frontend/dist/index.html` at `/`, the other files of `dist` under their own path |
 
 The response shapes below are fixed.
 
@@ -62,7 +67,7 @@ Is the server up, on which device, and which models are loaded.
   "status": "ok",
   "device": "cuda",
   "models_loaded": ["A", "B", "C"],
-  "gpu_memory_mb": 1890
+  "gpu_memory_mb": 2860
 }
 ```
 
@@ -71,7 +76,7 @@ Is the server up, on which device, and which models are loaded.
 - `models_loaded`: the models that can be used in `/api/predict` and `/api/heatmap`. On a computer
   without the checkpoint files (they are not in git) the list is shorter or empty, and asking for a
   model that is not in it gives 503.
-- `gpu_memory_mb`: GPU memory the server holds, in MB. `null` on a CPU. The number in the example is made up.
+- `gpu_memory_mb`: GPU memory the server holds, in MB. `null` on a CPU. On our laptop it is 2860.
 
 ---
 
@@ -101,7 +106,7 @@ Runs one image through one or more models. The image is either uploaded or picke
   "image_id": "g-midjourney_fake_1",
   "width": 1024,
   "height": 1024,
-  "time_ms": 142.6,
+  "time_ms": 81.3,
   "results": [
     {"model": "A", "logit": -2.207031, "prob": 0.099121, "t_95": -4.097265, "t_99": 0.524282,
      "verdict_at_05": "real", "verdict_at_t95": "fake"},
@@ -114,7 +119,7 @@ Runs one image through one or more models. The image is either uploaded or picke
 ```
 
 (The example is a real Midjourney image from the test set, with its saved logits and the real
-thresholds of the three models. `time_ms` is made up.)
+thresholds of the three models. `time_ms` is a typical value on our laptop GPU.)
 
 - `image_id`: pass it to `/api/heatmap`. Treat it as an opaque string.
   - An upload gets a new random id (it starts with `u-`). The server keeps the last 16 uploaded
@@ -170,12 +175,12 @@ Model A, so show a spinner.
   ],
   "crop_box": [0, 0, 1024, 1024],
   "overlay_png_base64": "iVBORw0KGgoAAAANSUhEUgAAAcAAAAHACAIAAAC...",
-  "time_ms": 2310.4
+  "time_ms": 2423.0
 }
 ```
 
 (The grid is the real saved map of this image for Model C. The base64 string is cut short here;
-`time_ms` is made up.)
+`time_ms` is a typical value on our laptop GPU.)
 
 - `grid`: 16 rows of 16 numbers. `grid[0][0]` is the top-left cell, `grid[0][15]` the top-right one.
   A cell's value is how far the fake logit falls when that cell is hidden by a gray patch
