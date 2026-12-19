@@ -2,8 +2,11 @@
 
 Fake images: extra_test/fakeChatgpt and extra_test/fakeGemini (50 each, made by us).
 Real images: a list of folders, by default
-    extra_test/RealCOCO   200 photos drawn from COCO val2017 (scripts/sample_coco.py)
-    extra_test/Real       our own phone photos (used when the folder has images)
+    extra_test/RealCOCO       200 photos drawn from COCO val2017 (scripts/sample_coco.py)
+    extra_test/RealImageNet   content control: 200 real ImageNet photos of the GenImage test
+                              folders (scripts/sample_imagenet.py); same source as the holdout
+                              that sets t_95, so a comparison only
+    extra_test/Real           our own phone photos (used when the folder has images)
 Folders that do not exist or hold no image are skipped with a note, so the script
 can be run again when the phone photos arrive: images that are already scored are
 read from the saved logits and only the new ones are computed.
@@ -61,7 +64,8 @@ from src.report import load_finished_runs, main_run
 
 OUT_DIR = config.RUNS_DIR / "E1_extra_test"
 FAKE_FOLDERS = ["extra_test/fakeChatgpt", "extra_test/fakeGemini"]
-REAL_FOLDERS = ["extra_test/RealCOCO", "extra_test/Real"]
+REAL_FOLDERS = ["extra_test/RealCOCO", "extra_test/RealImageNet", "extra_test/Real"]
+CONTROL_SETS = {"RealImageNet"}      # comparison only (labelled as control in the figure and in T7)
 CONDITIONS = {"as_is": "images as they are",
               "size_matched": "shorter side reduced to 1024 px first (never enlarged)"}
 SIZE_MATCH = 1024
@@ -277,7 +281,8 @@ def figure(rates, out_path):
             y = np.arange(len(models)) + (k - (len(kind_groups) - 1) / 2) * 0.22
             ax.errorbar(100 * rows.rate, y, xerr=[100 * (rows.rate - rows.ci_low), 100 * (rows.ci_high - rows.rate)],
                         fmt=markers[group], color=colours[group], markersize=6, markeredgecolor="white",
-                        elinewidth=1.5, capsize=3, label=f"{group} (n = {int(rows.n.iloc[0])})")
+                        elinewidth=1.5, capsize=3,
+                        label=f"{group}{' (control)' if group in CONTROL_SETS else ''} (n = {int(rows.n.iloc[0])})")
         if kind == "real":
             ax.axvline(5, color=TEXT_SOFT, linewidth=1, linestyle="--")
             ax.text(5.5, len(models) - 0.45, "5% target", fontsize=8.5, color=TEXT_SOFT)

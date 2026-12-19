@@ -80,6 +80,7 @@ def data_size_parts():
 
 # ---- T7: extra test -----------------------------------------------------------------------------
 
+E1_CONTROL_SETS = {"RealImageNet"}   # same as CONTROL_SETS in scripts/extra_test.py
 MODEL_ORDER = list(config.MODEL_LABELS)
 SHORT = {m: config.MODEL_LABELS[m].split(":")[0] for m in MODEL_ORDER}
 
@@ -115,7 +116,10 @@ def extra_test_parts():
     rates_file, ap_file = E1_DIR / "rates.csv", E1_DIR / "average_precision.csv"
     if not rates_file.exists():
         return []
-    rates, ap = pd.read_csv(rates_file), pd.read_csv(ap_file)
+    rates_all, ap_all = pd.read_csv(rates_file), pd.read_csv(ap_file)
+    # the control set is reported only in its own part at the end
+    rates = rates_all[~rates_all.set.isin(E1_CONTROL_SETS)]
+    ap = ap_all[~ap_all.real_set.isin(E1_CONTROL_SETS)]
 
     def rate_rows(condition, kind, thresholds_shown):
         part = rates[(rates.condition == condition) & (rates.kind == kind)]
@@ -148,9 +152,9 @@ def extra_test_parts():
                   f"gives the share of fakes, {100 * chance:.0f} for {int(first.n_fake)} fakes against "
                   f"{int(first.n_real)} real photos)", ["Model"] + [f"{t} vs {r}" for t, r in pairs], rows, 1))
     tpr_file = E1_DIR / "tpr_at_5pct_fpr.csv"
-    if tpr_file.exists():
-        tpr = pd.read_csv(tpr_file)
-        tpr = tpr[tpr.condition == "as_is"]
+    tpr_all = pd.read_csv(tpr_file) if tpr_file.exists() else None
+    if tpr_all is not None:
+        tpr = tpr_all[(tpr_all.condition == "as_is") & ~tpr_all.real_set.isin(E1_CONTROL_SETS)]
         pairs = list(dict.fromkeys(zip(tpr.tool, tpr.real_set)))
         rows = []
         for m in MODEL_ORDER:
@@ -169,7 +173,43 @@ def extra_test_parts():
                             ("fake", "Control, size-matched pass: share of fakes caught at t_95")):
             header, rows = rate_rows("size_matched", kind, ["t_95"])
             parts.append((title, header, rows, 1))
+    parts += extra_test_control_part(rates_all, tpr_all)
     return parts
+
+
+def extra_test_control_part(rates_all, tpr_all):
+    """Content control: the ImageNet photos next to the COCO photos (FPR at t_95, TPR at 5% FPR)."""
+    controls = [s for s in dict.fromkeys(rates_all.set) if s in E1_CONTROL_SETS]
+    if not controls or tpr_all is None:
+        return []
+    r = rates_all[(rates_all.condition == "as_is") & (rates_all.threshold == "t_95") & (rates_all.kind == "real")]
+    t = tpr_all[tpr_all.condition == "as_is"]
+    real_sets = list(dict.fromkeys(r.set))                 # main real sets first, then the control
+    real_sets = [s for s in real_sets if s not in E1_CONTROL_SETS] + controls
+    tools = list(dict.fromkeys(t.tool))
+
+    def label(s):
+        return f"{s} (control)" if s in E1_CONTROL_SETS else s
+
+    header = (["Model"] + [f"Real photos called fake at t_95: {label(s)}" for s in real_sets]
+              + [f"{tool} caught at 5% FPR vs {label(s)}" for tool in tools for s in real_sets])
+    rows = []
+    for m in MODEL_ORDER:
+        row = [SHORT[m]]
+        for s in real_sets:
+            x = r[(r.model == m) & (r.set == s)].iloc[0]
+            row.append(f"{100 * x.rate:.0f} ({100 * x.ci_low:.0f}-{100 * x.ci_high:.0f})")
+        for tool in tools:
+            for s in real_sets:
+                x = t[(t.model == m) & (t.tool == tool) & (t.real_set == s)].iloc[0]
+                row.append(f"{100 * x.rate:.0f} ({100 * x.ci_low:.0f}-{100 * x.ci_high:.0f})")
+        rows.append(row)
+    title = ("Content control (comparison only): 200 real ImageNet photos, 25 from each of the 8 GenImage test "
+             "folders (seed 42). They are centred on one object, like the fakes, so content differs less than with "
+             "COCO. They come from the same source as the holdout photos that set t_95, so their false-alarm rate "
+             "is expected near 5% and is no test of the threshold; TPR at 5% FPR uses a threshold set on each real "
+             "set itself")
+    return [(title, header, rows, 1)]
 
 
 # ---- T8: error analysis -------------------------------------------------------------------------
