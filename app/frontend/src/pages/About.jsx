@@ -1,10 +1,10 @@
 // "How it works": seven short sections. The sentences are written here; every number comes
 // from GET /api/about (shape in README.md). A sentence whose numbers are missing is left out.
 import { useCallback, useEffect, useState } from 'react'
-import { api, isAbort } from '../api/client.js'
 import { ErrorBanner } from '../components/ErrorBanner.jsx'
 import { Gauge } from '../components/Gauge.jsx'
 import { fmtInt, fmtLogit, fmtPct, generatorName } from '../lib/format.js'
+import { cachedAbout, loadAbout } from '../state/about.js'
 import './About.css'
 
 const has = (...vals) => vals.every((v) => v !== undefined && v !== null && v !== '' && !(typeof v === 'number' && !Number.isFinite(v)))
@@ -17,26 +17,28 @@ function S({ need = [], children }) {
 const list = (items) =>
   items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
 
-let cached = null
+/** "A: ResNet-50, fine-tuned" -> ["A", "ResNet-50, fine-tuned"]; "D v2: CausalCLIP ..." -> ["D v2", ...] */
+function splitLabel(name, id) {
+  const m = /^([^:]{1,8}):\s*(.+)$/.exec(String(name ?? ''))
+  return m ? [m[1], m[2]] : [id, name]
+}
 
 export function About() {
-  const [about, setAbout] = useState(cached)
+  const [about, setAbout] = useState(cachedAbout)
   const [error, setError] = useState(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (cached && attempt === 0) return undefined
-    const ctrl = new AbortController()
+    if (cachedAbout()) return undefined
+    let live = true
     setError(null)
-    api
-      .about({ signal: ctrl.signal })
-      .then((d) => {
-        if (!d || typeof d !== 'object') throw new Error('bad about')
-        cached = d
-        setAbout(d)
-      })
-      .catch((err) => !isAbort(err) && setError(err))
-    return () => ctrl.abort()
+    loadAbout().then(
+      (d) => live && setAbout(d),
+      (err) => live && setError(err),
+    )
+    return () => {
+      live = false
+    }
   }, [attempt])
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
@@ -93,6 +95,10 @@ function Story({ a }) {
   const trainTotal = has(data.train_real, data.train_fake) ? data.train_real + data.train_fake : null
   const drop = has(jpeg.mean_acc_orig, jpeg.mean_acc_jpeg) ? (jpeg.mean_acc_orig - jpeg.mean_acc_jpeg).toFixed(1) : null
   const thModel = models.find((m) => m.id === th.model)
+  const thName = has(thModel?.short_name) ? `Model ${thModel.short_name}` : `Model ${th.model}`
+  const demoCount = models.filter((m) => m.in_demo).length
+  // The backend sends "ImageNet photos"; the sentence already says "real photos from …".
+  const realSource = has(data.real_source) ? String(data.real_source).replace(/\s+photos?$/i, '') : null
   const passes = Array.isArray(hm.passes_deletion_test) ? hm.passes_deletion_test : []
   const hard = Array.isArray(lim.hard_generators) ? lim.hard_generators : []
 
@@ -114,7 +120,7 @@ function Story({ a }) {
       <Step n={2} title="The data" hero={trainTotal != null ? fmtInt(trainTotal) : null} heroLabel="training images">
         <p>
           <S need={[data.source, data.train_real, data.train_fake, trainName]}>
-            From {data.source}: {fmtInt(data.train_real)} real photos{has(data.real_source) ? ` from ${data.real_source}` : ''} and{' '}
+            From {data.source}: {fmtInt(data.train_real)} real photos{realSource ? ` from ${realSource}` : ''} and{' '}
             {fmtInt(data.train_fake)} images made by {trainName}.
           </S>
           <S need={[data.holdout_real, data.holdout_fake]}>
@@ -159,10 +165,15 @@ function Story({ a }) {
         </p>
       </Step>
 
-      <Step n={4} title="Four models" hero={models.length || null} heroLabel="models, three in this demo">
+      <Step
+        n={4}
+        title="Four models"
+        hero={models.length || null}
+        heroLabel={demoCount ? `models, ${demoCount} in this demo` : 'models'}
+      >
         <p>
-          From a CNN that learns everything from pixels to a frozen CLIP with only a linear layer on top. The demo
-          runs the three marked ones.
+          From a CNN that learns everything from pixels to a frozen CLIP with only a linear layer on top.
+          {demoCount > 0 && ' The demo runs the ones marked “demo”.'}
         </p>
         {models.length > 0 && (
           <table className="models">
@@ -176,10 +187,12 @@ function Story({ a }) {
               </tr>
             </thead>
             <tbody>
-              {models.map((m) => (
+              {models.map((m) => {
+                const [head, rest] = splitLabel(m.name, m.id)
+                return (
                 <tr key={m.id} className={m.in_demo ? 'is-demo' : ''}>
                   <th scope="row">
-                    <b>{m.id}</b> {m.name}
+                    <b>{head}</b> {rest}
                     {m.in_demo && <span className="models__tag">demo</span>}
                   </th>
                   <td>{m.input}</td>
@@ -187,7 +200,8 @@ function Story({ a }) {
                   <td className="is-num">{fmtPct(m.unseen_acc_t95)}</td>
                   <td className="is-num">{fmtPct(m.mean_ap)}</td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         )}
@@ -201,7 +215,7 @@ function Story({ a }) {
       >
         <p>
           <S need={[th.model]}>
-            Model {th.model}{thModel ? ` (${thModel.name})` : ''} ranks images well, but its scores for unseen
+            {thName} ranks images well, but its scores for unseen
             generators sit just above real photos and far below 0.5, so at the usual threshold it calls them real.
           </S>
           <S need={[th.real_holdout_images, th.percentile, th.t_95_logit]}>
@@ -209,8 +223,9 @@ function Story({ a }) {
             {fmtLogit(th.t_95_logit)}, the value {th.percentile}% of them stay below. No fake test image is used to
             choose it.
           </S>
-          <S need={[th.fpr_on_real_test_mean]}>
-            On the real test photos it calls {fmtPct(th.fpr_on_real_test_mean)} fake, close to the 5% it was set for.
+          <S need={[th.fpr_on_real_test_mean_unseen7]}>
+            On the real test photos of the {has(task.n_unseen_generators) ? task.n_unseen_generators : ''} unseen
+            generators it calls {fmtPct(th.fpr_on_real_test_mean_unseen7)} fake on average, close to the 5% it was set for.
           </S>
           <S need={[th.tpr_at_5fpr_unseen]}>
             At 5% false alarms it catches {fmtPct(th.tpr_at_5fpr_unseen)} of the unseen fakes.

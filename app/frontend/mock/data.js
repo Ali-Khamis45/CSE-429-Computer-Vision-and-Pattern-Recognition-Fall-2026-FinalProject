@@ -165,7 +165,7 @@ export const ABOUT = {
   },
   data: {
     source: 'GenImage',
-    real_source: 'ImageNet',
+    real_source: 'ImageNet photos',
     train_real: 18000,
     train_fake: 18000,
     holdout_real: 2000,
@@ -192,21 +192,23 @@ export const ABOUT = {
     mean_acc_jpeg: 77.9,
     largest_drop: { generator: 'biggan', points: 15.4 },
   },
+  // name: the full label of the project's tables (matches the Model column of T2/T5);
+  // short_name: the name for the screen (the dot is U+00B7).
   models: [
-    { id: 'A', name: 'ResNet-50, fine-tuned', input: 'pixels', in_demo: true, unseen_acc_05: 65.8, unseen_acc_t95: 66.8, mean_ap: 73.4 },
-    { id: 'B', name: 'Linear probe on frozen CLIP ViT-L/14 (UnivFD-style)', input: 'CLIP features', in_demo: true, unseen_acc_05: 75.1, unseen_acc_t95: 77.3, mean_ap: 88.4 },
-    { id: 'C', name: 'CLIP ViT-L/14 + LoRA', input: 'pixels', in_demo: true, unseen_acc_05: 66.6, unseen_acc_t95: 81.2, mean_ap: 92.0 },
-    { id: 'D', name: 'CausalCLIP, as in the paper', input: 'CLIP features', in_demo: false, unseen_acc_05: 74.7, unseen_acc_t95: 76.8, mean_ap: 86.9 },
+    { id: 'A', name: 'A: ResNet-50, fine-tuned', short_name: 'A · ResNet-50', input: 'pixels', in_demo: true, unseen_acc_05: 65.8, unseen_acc_t95: 66.8, mean_ap: 73.4 },
+    { id: 'B', name: 'B: linear probe on frozen CLIP (UnivFD-style)', short_name: 'B · Frozen CLIP', input: 'CLIP features', in_demo: true, unseen_acc_05: 75.1, unseen_acc_t95: 77.3, mean_ap: 88.4 },
+    { id: 'C', name: 'C: CLIP ViT-L/14 + LoRA', short_name: 'C · CLIP + LoRA', input: 'pixels', in_demo: true, unseen_acc_05: 66.6, unseen_acc_t95: 81.2, mean_ap: 92.0 },
+    { id: 'D', name: 'D v2: CausalCLIP as in the paper (faithful)', short_name: 'D · CausalCLIP', input: 'CLIP features', in_demo: false, unseen_acc_05: 74.7, unseen_acc_t95: 76.8, mean_ap: 86.9 },
   ],
   threshold: {
     model: 'C',
     real_holdout_images: 2000,
     percentile: 95,
     t_95_logit: -7.59,
-    real_median_logit: -9.0,
+    real_median_logit: -8.96,
     unseen_acc_at_05: 66.6,
     unseen_acc_at_t95: 81.2,
-    fpr_on_real_test_mean: 4.6,
+    fpr_on_real_test_mean_unseen7: 4.6,
     tpr_at_5fpr_unseen: 68.2,
   },
   heatmap: {
@@ -214,7 +216,7 @@ export const ABOUT = {
     grid: 16,
     patch_px: 28,
     positions: 225,
-    seconds_per_image: 2.3,
+    seconds_per_image: 2.4,
     passes_deletion_test: ['A', 'C'],
     gradcam_passes: false,
     rollout_passes: false,
@@ -228,7 +230,7 @@ export const ABOUT = {
     ],
     real_photos_source: 'ImageNet',
     seeds: 1,
-    noise_points: 2,
+    noise_points: 2.0,
     robustness_tested: false,
   },
 }

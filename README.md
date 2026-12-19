@@ -221,6 +221,12 @@ Measured on the RTX 3060 Laptop (6 GB), 2026-12-19:
 | GPU memory held by the server with all models loaded, after the first heatmap | 2,860 MB (the weights alone: 1,290 MB) |
 | GPU memory in use on the whole card while the server runs | about 3.1 of 6 GB |
 
+## Web app (frontend)
+
+`app\frontend\` is the demo web app (React + Vite): Detect, Compare, Results and How it works. It talks to
+the backend in `app\backend\` through `/api`. How to run the dev server and how to build it:
+[`app/frontend/README.md`](app/frontend/README.md).
+
 ## Papers
 
 The PDFs are kept locally in `docs_imp\` and are not in git.

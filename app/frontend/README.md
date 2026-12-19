@@ -93,7 +93,7 @@ Percentages are in % (81.2, not 0.812).
 | | `task.n_test_generators` | int | Generators in the test set |
 | | `task.n_unseen_generators` | int | Test generators never seen in training |
 | 2 Data | `data.source` | string | Dataset name |
-| | `data.real_source` | string | Where the real images come from, as a name (`"ImageNet"`): shown as "real photos from …" |
+| | `data.real_source` | string | Where the real images come from (`"ImageNet photos"`): shown as "real photos from ImageNet" (a trailing "photos" is dropped) |
 | | `data.train_real`, `data.train_fake` | int | Training images |
 | | `data.holdout_real`, `data.holdout_fake` | int | Holdout images (epoch choice, threshold) |
 | | `data.test_real_per_generator`, `data.test_fake_per_generator` | int | Test images per generator |
@@ -104,7 +104,9 @@ Percentages are in % (81.2, not 0.812).
 | | `jpeg_protocol.mean_acc_orig`, `jpeg_protocol.mean_acc_jpeg` | number | Its mean accuracy without and with the JPEG step |
 | | `jpeg_protocol.largest_drop` | `{generator, points}` | The generator that lost most |
 | 4 Models | `models[]` | object | One entry per model, A to D |
-| | `models[].id`, `.name` | string | `"A"`, `"ResNet-50, fine-tuned"` |
+| | `models[].id` | string | `"A"` |
+| | `models[].name` | string | Full label as in the project's tables (`"B: linear probe on frozen CLIP (UnivFD-style)"`): used in tables |
+| | `models[].short_name` | string | Name for the screen (`"C · CLIP + LoRA"`, the dot is U+00B7): used in sentences, on the Compare cards and above the Detect verdict |
 | | `models[].input` | string | `"pixels"` or `"CLIP features"` |
 | | `models[].in_demo` | bool | Loaded in this demo |
 | | `models[].unseen_acc_05`, `.unseen_acc_t95` | number | Mean accuracy on the unseen generators at 0.5 and at t_95 |
@@ -115,7 +117,7 @@ Percentages are in % (81.2, not 0.812).
 | | `threshold.t_95_logit` | number | The threshold, as a logit |
 | | `threshold.real_median_logit` | number | Where real photos sit |
 | | `threshold.unseen_acc_at_05`, `threshold.unseen_acc_at_t95` | number | Unseen accuracy before and after |
-| | `threshold.fpr_on_real_test_mean` | number | Share of real test images called fake at t_95 |
+| | `threshold.fpr_on_real_test_mean_unseen7` | number | Share of real test images called fake at t_95, mean over the 7 unseen generators (T5, "mean unseen (7)") |
 | | `threshold.tpr_at_5fpr_unseen` | number | Fakes caught at 5% false alarms, unseen generators |
 | 6 Heatmap | `heatmap.method` | string | `"occlusion"` |
 | | `heatmap.grid`, `.patch_px`, `.positions` | int | 16, 28, 225 |
@@ -130,7 +132,7 @@ Percentages are in % (81.2, not 0.812).
 | | `limits.noise_points` | number | Accuracy difference per generator that is noise |
 | | `limits.robustness_tested` | bool | Whether test-time JPEG/blur/resize was tested |
 
-Example (the numbers are from `results/FINDINGS.md` and the tables; the mock returns exactly this):
+Example (the real answer of the backend, as in `docs/API.md` on the backend branch; the mock returns exactly this):
 
 ```json
 {
@@ -142,7 +144,7 @@ Example (the numbers are from `results/FINDINGS.md` and the tables; the mock ret
   },
   "data": {
     "source": "GenImage",
-    "real_source": "ImageNet",
+    "real_source": "ImageNet photos",
     "train_real": 18000, "train_fake": 18000,
     "holdout_real": 2000, "holdout_fake": 2000,
     "test_real_per_generator": 1000, "test_fake_per_generator": 1000,
@@ -165,13 +167,17 @@ Example (the numbers are from `results/FINDINGS.md` and the tables; the mock ret
     "largest_drop": {"generator": "biggan", "points": 15.4}
   },
   "models": [
-    {"id": "A", "name": "ResNet-50, fine-tuned", "input": "pixels", "in_demo": true,
+    {"id": "A", "name": "A: ResNet-50, fine-tuned", "short_name": "A · ResNet-50",
+     "input": "pixels", "in_demo": true,
      "unseen_acc_05": 65.8, "unseen_acc_t95": 66.8, "mean_ap": 73.4},
-    {"id": "B", "name": "Linear probe on frozen CLIP ViT-L/14 (UnivFD-style)", "input": "CLIP features", "in_demo": true,
+    {"id": "B", "name": "B: linear probe on frozen CLIP (UnivFD-style)", "short_name": "B · Frozen CLIP",
+     "input": "CLIP features", "in_demo": true,
      "unseen_acc_05": 75.1, "unseen_acc_t95": 77.3, "mean_ap": 88.4},
-    {"id": "C", "name": "CLIP ViT-L/14 + LoRA", "input": "pixels", "in_demo": true,
+    {"id": "C", "name": "C: CLIP ViT-L/14 + LoRA", "short_name": "C · CLIP + LoRA",
+     "input": "pixels", "in_demo": true,
      "unseen_acc_05": 66.6, "unseen_acc_t95": 81.2, "mean_ap": 92.0},
-    {"id": "D", "name": "CausalCLIP, as in the paper", "input": "CLIP features", "in_demo": false,
+    {"id": "D", "name": "D v2: CausalCLIP as in the paper (faithful)", "short_name": "D · CausalCLIP",
+     "input": "CLIP features", "in_demo": false,
      "unseen_acc_05": 74.7, "unseen_acc_t95": 76.8, "mean_ap": 86.9}
   ],
   "threshold": {
@@ -179,16 +185,16 @@ Example (the numbers are from `results/FINDINGS.md` and the tables; the mock ret
     "real_holdout_images": 2000,
     "percentile": 95,
     "t_95_logit": -7.59,
-    "real_median_logit": -9.0,
+    "real_median_logit": -8.96,
     "unseen_acc_at_05": 66.6,
     "unseen_acc_at_t95": 81.2,
-    "fpr_on_real_test_mean": 4.6,
+    "fpr_on_real_test_mean_unseen7": 4.6,
     "tpr_at_5fpr_unseen": 68.2
   },
   "heatmap": {
     "method": "occlusion",
     "grid": 16, "patch_px": 28, "positions": 225,
-    "seconds_per_image": 2.3,
+    "seconds_per_image": 2.4,
     "passes_deletion_test": ["A", "C"],
     "gradcam_passes": false,
     "rollout_passes": false,
@@ -199,11 +205,12 @@ Example (the numbers are from `results/FINDINGS.md` and the tables; the mock ret
     "hard_generators": [{"id": "adm", "acc_t95": 54.2}, {"id": "vqdm", "acc_t95": 62.4}],
     "real_photos_source": "ImageNet",
     "seeds": 1,
-    "noise_points": 2,
+    "noise_points": 2.0,
     "robustness_tested": false
   }
 }
 ```
 
-Model D is CausalCLIP v2 (the faithful version, table T2 row "D v2"). `seconds_per_image` is the
-cost measured in the heatmap run; replace it with the time measured in the demo once there is one.
+Model D is CausalCLIP v2 (the faithful version, table T2 row "D v2"). `seconds_per_image` is
+measured on the server (mean of the last heatmaps of Model C). Until `/api/about` answers, the
+Compare cards and the Detect page show built-in screen names equal to the `short_name` values above.

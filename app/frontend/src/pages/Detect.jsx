@@ -6,6 +6,7 @@ import { Gauge, GaugeLegend } from '../components/Gauge.jsx'
 import { HeatmapControls, HeatmapOverlay } from '../components/Heatmap.jsx'
 import { ImageStage } from '../components/ImageStage.jsx'
 import { VERDICT_LABEL, fmtInt, generatorName } from '../lib/format.js'
+import { useHeatmapExpectedMs, useShortNames } from '../state/about.js'
 import { useHealth } from '../state/health.jsx'
 import { useHeatmap, usePrediction, useSelection } from '../state/selection.jsx'
 import { hashQuery, useGalleryDeepLink, useImageInput } from '../state/useImageInput.js'
@@ -38,6 +39,7 @@ export function Detect() {
 
   // ---------- heatmap ----------
   const heatmap = useHeatmap(result ? data.image_id : null, MODEL)
+  const heatmapMs = useHeatmapExpectedMs(MODEL)
   const [visible, setVisible] = useState(true)
   const [opacity, setOpacity] = useState(0.7)
   const [smooth, setSmooth] = useState(true)
@@ -93,6 +95,7 @@ export function Detect() {
               )}
               <HeatmapControls
                 state={heatmap}
+                expectedMs={heatmapMs}
                 visible={visible}
                 onShow={showHeatmap}
                 onToggle={() => setVisible((v) => !v)}
@@ -130,11 +133,12 @@ function Readout({ result, data, selection, loading }) {
   const verdict = result?.verdict_at_t95
   const differs = result && result.verdict_at_05 !== verdict
   const truth = selection?.kind === 'gallery' ? selection.item : null
+  const names = useShortNames()
 
   return (
     <div className={`readout ${verdict ? `readout--${verdict}` : 'readout--empty'}`}>
       <p className="micro readout__kicker">
-        Model C · CLIP ViT-L/14 + LoRA · threshold <span className="mono">t_95</span>
+        Model {names[MODEL]} · threshold <span className="mono">t_95</span>
       </p>
 
       <div className="readout__verdict-box">
