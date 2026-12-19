@@ -40,6 +40,22 @@ npm run preview    # optional: serves dist on http://localhost:4173, /api forwar
 In production the backend serves `dist/`. Routes are hash routes (`/#/compare`), so the backend
 only needs to serve `dist/index.html` at `/` and the files in `dist/assets/`.
 
+## Demo tips
+
+- `#/?img=<gallery id>` opens a gallery image on Detect, `#/?img=<id>&hm=1` also shows its heatmap,
+  `#/compare?img=<id>` opens it on Compare. Bookmark the examples you want to show.
+- The badge in the top right polls `/api/health` every 10 s: GPU or CPU, and which of A, B, C are
+  loaded. **MOCK** means the answers are fake (dev server with `VITE_USE_MOCK=true`).
+- Paste works anywhere on Detect and Compare (`Ctrl+V`), for example a screenshot.
+
+## Troubleshooting
+
+| Symptom | Cause |
+|---|---|
+| "Can't reach the backend" and a red badge | The backend is not running on `BACKEND_URL`, or `VITE_USE_MOCK=false` was set before it started. |
+| Port 5173 is already in use | Another dev server is running; the port is fixed (`strictPort`) so the proxy and bookmarks stay valid. |
+| Badge says MOCK during the demo | `VITE_USE_MOCK=true` in `.env` or `.env.local`; set it to `false` and restart `npm run dev`, or use the build served by the backend. |
+
 ## What the frontend expects from the backend
 
 The contract is the one agreed for the project. Points the frontend relies on, beyond it:
@@ -53,7 +69,12 @@ The contract is the one agreed for the project. Points the frontend relies on, b
   original image pixels. The 16 x 16 `grid` (row-major, `grid[row][col]`, row 0 at the top) is
   drawn inside that box. Values are occlusion drops of the fake logit: positive = hiding that cell
   makes the image look less fake. The frontend shows the positive part, scaled by the largest value.
-  `overlay_png_base64` is used only if `grid` is missing.
+  `overlay_png_base64` is used only if `grid` is missing. A heatmap answer without `crop_box` is
+  treated as an error (the frontend never guesses the crop).
+- **`width` and `height`** in the `/api/predict` answer are the pixel size of the image as the browser
+  shows it, and `crop_box` uses the same pixels. Browsers apply the EXIF orientation of phone photos,
+  so the backend should too (`PIL.ImageOps.exif_transpose`) before measuring and cropping; otherwise
+  the heatmap of a rotated photo lands in the wrong place.
 - **`GET /api/results`** tables: `columns` is a list of names, `rows` a list of lists in the same
   order (lists of objects keyed by column also work). Empty cells are `null`. Numbers can be numbers
   or strings; strings are shown as they are. If the first column is `Part` (T5, T6), rows are grouped
