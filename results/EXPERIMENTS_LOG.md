@@ -366,3 +366,15 @@ Scripts: `scripts/heatmaps.py`, `src/heatmaps.py`. Table: `results/tables/T6_fai
 - **Something we did not expect:** by eye, many of the false alarms (on COCO and on GenImage) are black-and-white or edited photos, or studio and macro shots. Not counted yet; the tags will test it. If it holds, studio style may be a cue of the models, which matters for the ChatGPT fakes of Experiment 1.
 - **Outputs:** `results/error_analysis/`, T8, F13, K11, `docs/experiments/E_error_analysis.md`, README step 14.
 - **To do:** fill in `results/error_analysis/extra/tags.csv` (300 rows; the 200 COCO photos matter most) and `results/error_analysis/genimage/tags.csv` (447 rows), then `error_analysis.py count` and `make_report.py`. When the phone photos arrive: re-run Experiment 1 and part a.
+
+## 2026-12-20: Robustness to everyday image changes (Experiment 3), plan and hypotheses, written before the run
+- **Plan:** `scripts/robustness.py`. Models A, B and C (main runs `20261211-0616_resnet50_jpeg`, `20261210-2114_linearprobe_jpeg`, `20261211-0714_cliplora_jpeg`), the val images of all 8 generators (2,000 each), 8 conditions: clean, JPEG 90/75/50, down50, blur sigma 1 and 2, whatsapp (longest side to 1600 px if longer, then JPEG 75). The change is made to the original file, then the normal `jpeg` protocol (quality 95) follows. `t_95` of each model comes from its clean real holdout logits and stays the same for every condition; nothing is chosen on changed images. Reported: accuracy at `t_95` and at 0.5, TPR at 5% FPR (comparison only), AP, FPR and TPR at `t_95`; mean over the 7 unseen generators. Clean values at `t_95` (T5): A 66.8, B 77.3, C 81.2. Timing test first; full run only after Nadeen's OK.
+- **Hypotheses:**
+  1. The clean condition reproduces the saved logits of the main runs: largest difference under 0.05, same decision at 0.5 for at least 99.9% of the images.
+  2. JPEG 90 moves the unseen-7 mean accuracy at `t_95` by less than 2 points for all three models (every image already goes through JPEG 95).
+  3. Model A loses the most: at JPEG 50 or blur 2 its accuracy on SD v1.4 (the training generator) falls by more than 20 points.
+  4. Model B (frozen CLIP, linear head) loses the least: its unseen-7 mean at `t_95` stays within 5 points of clean under every condition.
+  5. Model C loses more than B under JPEG 50 and blur 2 (LoRA can learn low-level traces that these changes remove), but stays above A.
+  6. With `t_95` fixed, the loss comes mainly from fakes being called real (TPR at `t_95` falls), not from more false alarms: FPR at `t_95` stays at or below 10% for every model and condition.
+  7. whatsapp gives the same result as JPEG 75 within 2 points, because few GenImage images are larger than 1600 px.
+  8. TPR at 5% FPR falls less than accuracy at `t_95`, so part of the loss is a shift of the logits that a new threshold could fix. This is for understanding only; we keep `t_95`.
