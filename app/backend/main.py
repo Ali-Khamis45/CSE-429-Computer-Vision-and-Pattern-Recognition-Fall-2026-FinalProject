@@ -42,6 +42,10 @@ starlette.formparsers.MultiPartParser.spool_max_size = preprocess.MAX_UPLOAD_BYT
 
 # the built frontend: "npm run build" in app/frontend writes it here (the folder is not in git)
 FRONTEND_DIST = ROOT / "app" / "frontend" / "dist"
+# Content types of the frontend files, written out here. Python would look them up in the Windows
+# registry, and on some computers ".js" is "text/plain" there: the browser then refuses the script.
+FRONTEND_TYPES = {".html": "text/html", ".js": "application/javascript", ".css": "text/css",
+                  ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
 
 
 class State:
@@ -107,7 +111,11 @@ def error(status, detail):
 
 
 def parse_models(text, default="C"):
-    """"A,B,C" -> ["A", "B", "C"] (always in this order). 400 for a letter we do not have."""
+    """"A,B,C" -> ["A", "B", "C"] (always in this order). 400 for a letter we do not have.
+
+    A model that is not loaded here is a 400 too, not a 503: the frontend (and any proxy)
+    reads 502/503/504 as "the backend is down", and the server is up in this case.
+    """
     if text is None or text == "":
         text = default
     if isinstance(text, (list, tuple)):                       # a JSON list is accepted too
@@ -118,7 +126,7 @@ def parse_models(text, default="C"):
         error(400, f"models must be letters out of A, B, C separated by commas (got: {text!r}).")
     missing = sorted(wanted - set(state.models.loaded))
     if missing:
-        error(503, f"Model {', '.join(missing)} is not loaded on this server (its checkpoint file is missing).")
+        error(400, f"Model {', '.join(missing)} is not loaded on this server (its checkpoint file is missing).")
     return [letter for letter in LETTERS if letter in wanted]
 
 
@@ -309,4 +317,4 @@ def frontend(path: str):
     file = (dist / path).resolve()
     if dist not in file.parents or not file.is_file():          # only files inside dist can be asked for
         error(404, f"Not found: /{path}.")
-    return FileResponse(file)
+    return FileResponse(file, media_type=FRONTEND_TYPES.get(file.suffix.lower()))

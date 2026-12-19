@@ -147,6 +147,17 @@ def test_predict_errors(client, models):
 
 # ---- gallery ------------------------------------------------------------------------------
 
+
+def test_model_that_is_not_loaded(client, models, monkeypatch):
+    """A computer without the checkpoint of Model A: asking for A is a 400 that names the model.
+    Not a 503, because the frontend shows 502/503/504 as "the backend is down"."""
+    monkeypatch.setattr(state.models, "loaded", ["B", "C"])
+    assert client.get("/api/health").json()["models_loaded"] == ["B", "C"]
+    answer = client.post("/api/predict", json={"gallery_id": "midjourney_fake_1", "models": "A,C"})
+    assert answer.status_code == 400
+    assert "Model A is not loaded" in answer.json()["detail"]
+    assert client.post("/api/predict", json={"gallery_id": "midjourney_fake_1", "models": "C"}).status_code == 200
+
 def test_gallery(client):
     entries = client.get("/api/gallery").json()
     assert all(set(e) == {"id", "generator", "label", "source", "thumb_url", "image_url"} for e in entries)

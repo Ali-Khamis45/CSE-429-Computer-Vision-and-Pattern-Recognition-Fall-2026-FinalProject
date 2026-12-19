@@ -49,12 +49,14 @@ Every error is JSON of the form `{"detail": "a sentence that says what is wrong"
 
 | Status | When |
 |---|---|
-| 400 | a field is missing or has a value that is not allowed (for example `models=D`) |
+| 400 | a field is missing or has a value that is not allowed (for example `models=D`). Also a model that is not loaded on this server (its checkpoint file is missing there): the `detail` names the model |
 | 404 | unknown `gallery_id`, figure name or `image_id` (also an `image_id` that has expired) |
 | 411 | an upload without a `Content-Length` header (browsers always send it) |
 | 413 | the uploaded file is larger than 20 MB |
 | 415 | the uploaded file is not an image we can read (allowed: JPEG, PNG, WebP, BMP). For a `.heic` or `.heif` file (iPhone photos) the `detail` is exactly `HEIC not supported, export as JPEG` |
-| 503 | a requested model is not loaded on this server (its checkpoint file is missing there) |
+
+The server never answers 502, 503 or 504 itself. The frontend reads these three (they come from a
+proxy when nothing listens on port 8000) and a failed connection as "the backend is down".
 
 ---
 
@@ -75,7 +77,7 @@ Is the server up, on which device, and which models are loaded.
   (a heatmap of Model B or C takes minutes).
 - `models_loaded`: the models that can be used in `/api/predict` and `/api/heatmap`. On a computer
   without the checkpoint files (they are not in git) the list is shorter or empty, and asking for a
-  model that is not in it gives 503.
+  model that is not in it gives 400 with a `detail` that names the model.
 - `gpu_memory_mb`: GPU memory the server holds, in MB. `null` on a CPU. On our laptop it is 2860.
 
 ---
