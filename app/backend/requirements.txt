@@ -1,0 +1,7 @@
+# Extra packages for the web app backend, on top of the project's requirements.txt.
+# Install:  .venv\Scripts\python -m pip install -r app\backend\requirements.txt
+fastapi==0.140.0
+uvicorn==0.51.0
+python-multipart==0.0.32    # reads uploaded files
+httpx==0.28.1               # only for the tests (FastAPI's test client)
+pytest==9.1.1               # only for the tests

@@ -166,6 +166,20 @@ notebooks\  the two Colab notebooks that built the dataset
 `notebooks\GenImage_subset_builder_fixed.ipynb` is the Colab notebook that built `dataset\` from GenImage.
 `notebooks\GenImage_subset_builder.ipynb` is its first version, kept for reference.
 
+## Web app (backend)
+
+`app\backend\` is the server of the project's web app (FastAPI). It loads Models A, B and C and
+answers the frontend (`app\frontend\`, built separately) under `/api`. The routes, with one example
+answer each, are in `docs\API.md`.
+
+State: the skeleton. `/api/health` works; the other routes answer 501 until their part is added.
+
+```
+.venv\Scripts\python -m pip install -r app\backend\requirements.txt     (once)
+.venv\Scripts\python -m uvicorn app.backend.main:app --port 8000        (start; then open http://localhost:8000/api/health)
+.venv\Scripts\python -m pytest app\backend\tests                        (the tests)
+```
+
 ## Papers
 
 The PDFs are kept locally in `docs_imp\` and are not in git.
