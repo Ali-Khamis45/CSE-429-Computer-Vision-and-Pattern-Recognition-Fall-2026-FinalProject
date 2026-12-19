@@ -332,7 +332,7 @@ def main():
             say(f"{condition}: scoring {len(todo)} new images ({len(known)} already saved)")
             scores = score_images(list(todo.path), condition, model_runs, args.batch_size)
             new = todo[["path", "sha1", "set", "kind", "label"]].assign(**scores)
-            known = pd.concat([known, new], ignore_index=True)
+            known = new if known.empty else pd.concat([known, new], ignore_index=True)
         else:
             say(f"{condition}: all {len(known)} images already saved")
         logits = known[["path", "sha1", "set", "kind", "label"] + model_columns]
