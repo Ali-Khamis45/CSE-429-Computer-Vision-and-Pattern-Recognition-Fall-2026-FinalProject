@@ -7,15 +7,20 @@ Two steps:
   count    reads the filled tag sheets and counts errors per tag (error rate per tag)
 
 Part a, extra test: Model C at its holdout threshold t_95, on the images of
-  runs/E1_extra_test/logits_as_is.csv (run scripts/extra_test.py first).
+  runs/E1_extra_test/logits_as_is.csv (run scripts/extra_test.py first), without the
+  ImageNet content control (RealImageNet), which is not part of the extra test.
   false alarm = real photo with a logit above t_95; miss = fake image at or below t_95.
-  Also listed: the decisions of Models A and B at their own t_95.
+  Also listed: the decisions of Models A and B at their own t_95. Occlusion maps of
+  Model C for up to 10 errors of each type (the farthest from t_95 first).
+  When phone photos are added to extra_test/Real: re-run extra_test.py, then
+  "export --part extra" (filled tags are kept).
 
 Part b, GenImage test: the test images that ALL THREE of Models A, B and C get
   wrong at their own t_95 (saved logits in runs/<run>/logits/), per generator. These
   are many, so the tag sheet holds a random sample (seed 42) of them per generator
   and class, plus an equal sample of the other images of the same group as the
-  comparison (for the error rate per tag).
+  comparison (for the error rate per tag). Occlusion maps of Model C for at most one
+  error per generator and type (the one farthest from C's t_95).
 
 Real photos never go into results/: every picture that shows a real photo of the
 extra test (contact sheets, heatmaps) is written to extra_test/Real_private/, which
@@ -26,8 +31,9 @@ Tag sheets (tags.csv) are never overwritten: tags already filled in are kept whe
 export runs again. Fill a tag column with 1 (or x) when the tag applies, set
 reviewed = 1 when a row has been looked at.
 
-Run:  .venv\\Scripts\\python scripts\\error_analysis.py export
-      .venv\\Scripts\\python scripts\\error_analysis.py count
+Run:  .venv\\Scripts\\python scripts\\error_analysis.py export                 (parts a and b)
+      .venv\\Scripts\\python scripts\\error_analysis.py export --part extra    (part a only)
+      .venv\\Scripts\\python scripts\\error_analysis.py count                  (after tagging)
 """
 import argparse
 import os
@@ -50,6 +56,7 @@ OUT = config.RESULTS_DIR / "error_analysis"
 PRIVATE = config.ROOT / "extra_test" / "Real_private" / "error_analysis"     # git-ignored
 E1_DIR = config.RUNS_DIR / "E1_extra_test"
 MODELS = {"A": "resnet50", "B": "linearprobe", "C": "cliplora"}
+CONTROL_SETS = {"RealImageNet"}   # content control of Experiment 1 (ImageNet photos): not part of the extra test
 REAL_TAGS = ["night_or_low_light", "portrait_blur", "filter", "text_or_document", "zoom", "screenshot", "other"]
 FAKE_TAGS = ["photo_style_or_illustration", "watermark", "faces", "text_in_image", "other"]
 TAG_COLUMNS = ["reviewed"] + [f"real_{t}" for t in REAL_TAGS] + [f"fake_{t}" for t in FAKE_TAGS] + ["notes"]
@@ -93,7 +100,7 @@ def contact_sheet(rows, title, out_path, columns=6):
             name = textwrap.shorten(Path(row.path).name, width=26, placeholder="...")
             ax.set_title(f"{name}\nC logit {row.logit_C:+.2f}", fontsize=7, color=TEXT)
         pages = f" (page {page} of {int(np.ceil(len(rows) / per_page))})" if len(rows) > per_page else ""
-        fig.suptitle(title + pages, x=0.01, ha="left", fontsize=10, fontweight="semibold", color=TEXT)
+        fig.suptitle(title + pages, x=0.01, ha="left", fontsize=10, fontweight="bold", color=TEXT)
         fig.tight_layout(rect=(0, 0, 1, 0.97))
         path = out_path if page == 1 else out_path.with_name(f"{out_path.stem}_p{page}{out_path.suffix}")
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -129,6 +136,7 @@ def write_tags(rows, path):
 
 def extra_errors(runs_by_letter):
     logits = pd.read_csv(E1_DIR / "logits_as_is.csv")
+    logits = logits[~logits.set.isin(CONTROL_SETS)].reset_index(drop=True)   # the ImageNet control is not the extra test
     rows = logits[["path", "set", "kind", "label"]].copy()
     for letter, model in MODELS.items():
         cut = t95_of(runs_by_letter[letter])
@@ -153,54 +161,82 @@ def heatmap_figure(rows, inputs, maps, title, out_path):
                      "t_95 = threshold.", out_path)
 
 
-def extra_heatmaps(errors, runs_by_letter):
-    """Occlusion maps of Model C for up to 10 errors of each type (the clearest errors first)."""
-    import open_clip
-    import torch
-    import clip_lora
-    from extra_test import condition_step, open_upright
-    from src.data import apply_variant
-    from src.heatmaps import Detector, occlusion
-    from src.lora import TrainableWeights
-    from src import runs
+class ModelC:
+    """Model C (CLIP + LoRA) loaded once, for the occlusion maps of parts a and b."""
 
-    run_dir = runs_by_letter["C"]
-    cfg = runs.load_run_config(run_dir)
-    model, preprocess = clip_lora.build_model(cfg)
-    TrainableWeights(model).load_state_dict(runs.load_checkpoint(run_dir / "checkpoints" / "best.pt")["parts"]["weights"])
-    mean = torch.tensor(open_clip.OPENAI_DATASET_MEAN).view(3, 1, 1)
-    std = torch.tensor(open_clip.OPENAI_DATASET_STD).view(3, 1, 1)
-    detector = Detector("C", model, "vit", mean, std)
+    def __init__(self, run_dir):
+        import open_clip
+        import torch
+        import clip_lora
+        from src.heatmaps import Detector
+        from src.lora import TrainableWeights
+        from src import runs
+
+        cfg = runs.load_run_config(run_dir)
+        model, self.preprocess = clip_lora.build_model(cfg)
+        TrainableWeights(model).load_state_dict(
+            runs.load_checkpoint(run_dir / "checkpoints" / "best.pt")["parts"]["weights"])
+        self.mean = torch.tensor(open_clip.OPENAI_DATASET_MEAN).view(3, 1, 1)
+        self.std = torch.tensor(open_clip.OPENAI_DATASET_STD).view(3, 1, 1)
+        self.detector = Detector("C", model, "vit", self.mean, self.std)
+        self.batch = 128                  # copies per forward pass in occlusion(); halved if the GPU is full
+
+    def maps(self, paths):
+        """Occlusion maps, logits (as a check) and the 224 x 224 pictures the model saw."""
+        import torch
+        from extra_test import condition_step, open_upright
+        from src.data import apply_variant
+        from src.heatmaps import occlusion
+
+        x = torch.stack([self.preprocess(apply_variant(condition_step(open_upright(p)[0], "as_is"),
+                                                       config.MAIN_VARIANT)) for p in paths])
+        while True:
+            try:
+                maps = occlusion(self.detector, x, batch=self.batch)
+                break
+            except torch.cuda.OutOfMemoryError:
+                torch.cuda.empty_cache()
+                if self.batch == 1:
+                    raise
+                self.batch //= 2               # speed only: the maps do not depend on it
+                print(f"  GPU full, occlusion batch lowered to {self.batch}")
+        check = self.detector.logits(x, batch=min(self.batch, 32))
+        pictures = (x * self.std + self.mean).clamp(0, 1).permute(0, 2, 3, 1).numpy()
+        return maps, check, pictures
+
+
+def save_heatmaps(model_c, part, title, folder, name):
+    """Occlusion maps of Model C for the rows of part: figure, maps (.npy) and logits (.csv)."""
+    maps, check, pictures = model_c.maps(list(part.path))
+    folder.mkdir(parents=True, exist_ok=True)
+    np.save(folder / f"occlusion_{name}.npy", maps)
+    keep = [c for c in ("path", "set", "generator", "kind", "logit_C") if c in part.columns]
+    part[keep].assign(logit_check=check).to_csv(folder / f"occlusion_{name}.csv", index=False, float_format="%.4f")
+    heatmap_figure(part, pictures, maps, title, folder / f"heatmaps_{name}.png")
+    print(f"  heatmaps {name}: {len(part)} images, largest logit difference to the saved logit "
+          f"{np.abs(check - part.logit_C.to_numpy()).max():.3f}")
+    return folder / f"heatmaps_{name}.png"
+
+
+def extra_heatmaps(errors, model_c):
+    """Occlusion maps of Model C for up to 10 errors of each type (the clearest errors first)."""
     written = []
-    for error_type, ascending in (("miss", True), ("false alarm", False)):
+    for error_type in ("miss", "false alarm"):
         part = errors[errors.error_type == error_type].copy()
         part["distance"] = (part.logit_C - part.t95_C).abs()
         part = part.sort_values("distance", ascending=False).head(HEATMAPS_PER_TYPE)
         if part.empty:
+            print(f"  heatmaps: no {error_type} of Model C, nothing to draw")
             continue
-        x = torch.stack([preprocess(apply_variant(condition_step(open_upright(p)[0], "as_is"), config.MAIN_VARIANT))
-                         for p in part.path])
-        maps = occlusion(detector, x)
-        check = detector.logits(x)
-        pictures = (x * std + mean).clamp(0, 1).permute(0, 2, 3, 1).numpy()
         name = "misses" if error_type == "miss" else "false_alarms"
         folder = OUT / "extra" if error_type == "miss" else PRIVATE / "extra"
-        folder.mkdir(parents=True, exist_ok=True)
-        np.save(folder / f"occlusion_{name}.npy", maps)
-        part.assign(logit_check=check)[["path", "set", "logit_C", "logit_check"]].to_csv(
-            folder / f"occlusion_{name}.csv", index=False, float_format="%.4f")
         title = (f"Extra test, Model C at t_95 ({part.t95_C.iloc[0]:.2f}): "
                  f"{'fakes it missed' if error_type == 'miss' else 'real photos it called fake'}")
-        heatmap_figure(part, pictures, maps, title, folder / f"heatmaps_{name}.png")
-        written.append(folder / f"heatmaps_{name}.png")
-        print(f"  heatmaps: {len(part)} {error_type}s, largest logit difference to the saved logit "
-              f"{np.abs(check - part.logit_C.to_numpy()).max():.3f}")
-    del model
-    torch.cuda.empty_cache()
+        written.append(save_heatmaps(model_c, part, title, folder, name))
     return written
 
 
-def export_extra(runs_by_letter, with_heatmaps):
+def export_extra(runs_by_letter, model_c):
     rows = extra_errors(runs_by_letter)
     errors = rows[rows.error_type != ""]
     out = OUT / "extra"
@@ -224,8 +260,8 @@ def export_extra(runs_by_letter, with_heatmaps):
     summary.to_csv(out / "summary.csv", index=False)
     print("part a (extra test, t_95):")
     print(summary.to_string(index=False))
-    if with_heatmaps:
-        sheets += extra_heatmaps(errors, runs_by_letter)
+    if model_c is not None:
+        sheets += extra_heatmaps(errors, model_c)
     return sheets
 
 
@@ -253,7 +289,28 @@ def genimage_errors(runs_by_letter):
     return rows, cuts
 
 
-def export_genimage(runs_by_letter):
+def genimage_heatmaps(rows, cuts, model_c):
+    """Occlusion maps of Model C for the errors of all three models: for each error type, at most one
+    image per generator, the one whose logit is farthest from C's t_95 (so at most 8 per type)."""
+    written = []
+    errors = rows[rows.wrong_A_B_C].copy()
+    errors["distance"] = (errors.logit_C - cuts["C"]).abs()
+    for error_type in ("miss", "false alarm"):
+        part = errors[errors.error_type == error_type]
+        if part.empty:
+            print(f"  heatmaps: no {error_type} shared by A, B and C")
+            continue
+        part = (part.sort_values("distance", ascending=False).groupby("generator", sort=False).head(1)
+                .set_index("generator").loc[[g for g in config.GENERATORS if g in set(part.generator)]].reset_index())
+        name = "misses" if error_type == "miss" else "false_alarms"
+        title = (f"GenImage, wrong for A, B and C at their t_95, Model C's map (t_95 = {cuts['C']:.2f}): "
+                 f"{'fakes all three missed' if error_type == 'miss' else 'real photos all three called fake'}, "
+                 "one per generator")
+        written.append(save_heatmaps(model_c, part, title, OUT / "genimage", name))
+    return written
+
+
+def export_genimage(runs_by_letter, model_c):
     rows, cuts = genimage_errors(runs_by_letter)
     out = OUT / "genimage"
     out.mkdir(parents=True, exist_ok=True)
@@ -287,6 +344,8 @@ def export_genimage(runs_by_letter):
         out / "thresholds.csv", index=False, float_format="%.6f")
     print("part b (GenImage, all of A, B and C wrong at their own t_95):")
     print(summary.to_string(index=False))
+    if model_c is not None:
+        sheets += genimage_heatmaps(rows, cuts, model_c)
     return sheets
 
 
@@ -339,14 +398,20 @@ def count():
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("step", choices=["export", "count"])
-    parser.add_argument("--no-heatmaps", action="store_true", help="part a without the occlusion maps (no GPU)")
+    parser.add_argument("--part", choices=["extra", "genimage", "both"], default="both",
+                        help="extra = part a (re-run it when phone photos are added), genimage = part b")
+    parser.add_argument("--no-heatmaps", action="store_true", help="without the occlusion maps (no GPU)")
     args = parser.parse_args()
     if args.step == "count":
         count()
         return
     runs_by_letter = model_runs()
-    written = export_extra(runs_by_letter, with_heatmaps=not args.no_heatmaps)
-    written += export_genimage(runs_by_letter)
+    model_c = None if args.no_heatmaps else ModelC(runs_by_letter["C"])
+    written = []
+    if args.part in ("extra", "both"):
+        written += export_extra(runs_by_letter, model_c)
+    if args.part in ("genimage", "both"):
+        written += export_genimage(runs_by_letter, model_c)
     private = [p for p in written if PRIVATE in p.parents]
     print(f"wrote {len(written)} pictures; {len(private)} show real photos and are in "
           f"{PRIVATE.relative_to(config.ROOT)} (not in git)")

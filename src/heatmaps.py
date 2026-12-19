@@ -116,13 +116,15 @@ def grad_cam(detector, images, batch=32):
 
 
 @torch.no_grad()
-def occlusion(detector, images):
+def occlusion(detector, images, batch=128):
     """Occlusion maps, shape (images, GRID, GRID).
 
     A gray patch of 28 x 28 pixels is put on the image at 15 x 15 = 225 positions.
     For each position the drop of the fake logit is noted. The value of a cell is
     the mean drop over the patches that covered it. Positive = hiding this cell
     makes the image look less fake to the model.
+    batch: how many of the 225 copies go through the model at once (speed and GPU
+    memory only; a smaller GPU can pass a smaller number).
     """
     positions = GRID - OCCLUSION_WINDOW + 1
     # covered[p] is True where patch number p lies
@@ -135,7 +137,7 @@ def occlusion(detector, images):
     for n in range(len(images)):
         image = images[n:n + 1].to("cuda")
         original = detector.logits(image)[0]
-        occluded = detector.logits(image * ~covered)          # 225 copies, each with one gray patch (gray = 0)
+        occluded = detector.logits(image * ~covered, batch=batch)   # 225 copies, each with one gray patch (gray = 0)
         drops = (original - occluded).reshape(positions, positions)
         total, count = np.zeros((GRID, GRID)), np.zeros((GRID, GRID))
         for di in range(OCCLUSION_WINDOW):                    # hand each drop to the cells its patch covered

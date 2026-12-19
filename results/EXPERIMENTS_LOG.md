@@ -338,3 +338,14 @@ Scripts: `scripts/heatmaps.py`, `src/heatmaps.py`. Table: `results/tables/T6_fai
 - **Hypotheses (written before the run):**
   - False alarms at `t_95` on these photos: near the T5 values for the full test sets (Model C 3.8% to 5.1%, Model A 3.4% to 5.4%, frozen-feature models 5.5% to 8.8%), so clearly below the 8% to 14% on COCO for Models A and C.
   - Fakes caught at 5% false alarms: lower against the ImageNet photos than against COCO for most of the 14 model-and-tool pairs; for the CLIP models by about 10 points or more on average. If the two are within their Wilson intervals for every pair, content is unlikely to explain much of the separation from COCO.
+
+## 2026-12-20: Error analysis (Experiments 2a and 2b), plan and hypotheses written before the export (nothing run yet)
+- **What:** `scripts/error_analysis.py export`. Part a (2a): Model C's errors at its `t_95` on the extra test (ChatGPT, Gemini, COCO photos; not the ImageNet control), with the decisions of A, B and C, a tag sheet for every image, contact sheets and occlusion maps of Model C for up to 10 errors of each type. Part b (2b): the GenImage test images that A, B and C all get wrong at their own `t_95`, per generator; a tag sheet with a random sample (seed 42) of 20 errors and 20 other images per generator and class; contact sheets; occlusion maps of Model C for at most one error per generator and type. Tags are filled in by hand later; `error_analysis.py count` then gives the error rate per tag.
+- **Known before the export (from Experiment 1):** Model C misses none of the 100 extra-test fakes and calls 23 of the 200 COCO photos fake at `t_95`. So part a has no misses and 23 false alarms. Phone photos are not ready: when they arrive, re-run Experiment 1 and part a only.
+- **Pictures of real photos of the extra test** go to `extra_test/Real_private/` (not in git). GenImage pictures are treated like the heatmap figures of the report.
+- **Expected time:** a few minutes (no training; about 2 seconds per occlusion map).
+- **Hypotheses (written before the export):**
+  - 2a: the 23 false alarms of Model C overlap little with those of A and B: fewer than half of them are also called fake by both A and B at their own `t_95`.
+  - 2a, after tagging: Model C's false-alarm rate is higher than its overall 12% among COCO photos tagged `text_or_document`, `screenshot` or `night_or_low_light`.
+  - 2b: at least 80% of the fakes that all three models miss come from ADM, VQDM and BigGAN (the generators where all three are weakest in T5).
+  - 2b: real photos that all three call fake are rare: fewer than 1% of the 8,000 real test images, because each model calls only about 4% to 8% fake at `t_95` and the three models are different.
