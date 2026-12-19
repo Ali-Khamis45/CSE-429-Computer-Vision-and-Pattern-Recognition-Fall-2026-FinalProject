@@ -36,8 +36,10 @@ export function generatorName(id) {
   return GENERATOR_NAMES[String(id).toLowerCase()] ?? String(id).replace(/[_-]+/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
 }
 
+// `name` is the screen name used until /api/about answers (its models[].short_name replaces it);
+// `short` is the one-line description under it on the Compare cards.
 export const MODEL_INFO = {
-  A: { name: 'Model A', short: 'ResNet-50, fine-tuned on pixels' },
-  B: { name: 'Model B', short: 'Linear probe on frozen CLIP' },
-  C: { name: 'Model C', short: 'CLIP ViT-L/14 + LoRA' },
+  A: { name: 'A · ResNet-50', short: 'ResNet-50, fine-tuned on pixels' },
+  B: { name: 'B · Frozen CLIP', short: 'Linear probe on frozen CLIP ViT-L/14' },
+  C: { name: 'C · CLIP + LoRA', short: 'CLIP ViT-L/14, adapted with LoRA' },
 }

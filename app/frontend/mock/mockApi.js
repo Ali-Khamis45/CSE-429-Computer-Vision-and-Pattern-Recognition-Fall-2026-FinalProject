@@ -112,9 +112,9 @@ export function mockApi({ repoRoot, scenario = 'ok' }) {
 
       if (type.startsWith('application/json')) {
         let json
-        try { json = JSON.parse(body.toString('utf8')) } catch { return fail(res, 422, 'Invalid JSON') }
+        try { json = JSON.parse(body.toString('utf8')) } catch { return fail(res, 400, 'Invalid JSON') }
         const models = parseModels(json.models)
-        if (!models) return fail(res, 422, 'models must be a comma-separated subset of A,B,C')
+        if (!models) return fail(res, 400, 'models must be a comma-separated subset of A,B,C')
         const item = GALLERY.find((g) => g.id === json.gallery_id)
         if (!item) return fail(res, 404, `Unknown gallery_id: ${json.gallery_id}`)
         await sleep(models.length * 60)
@@ -123,15 +123,15 @@ export function mockApi({ repoRoot, scenario = 'ok' }) {
 
       if (type.startsWith('multipart/form-data')) {
         let form
-        try { form = await readForm(req, body) } catch { return fail(res, 422, 'Could not read the upload') }
+        try { form = await readForm(req, body) } catch { return fail(res, 400, 'Could not read the upload') }
         const file = form.get('file')
         const models = parseModels(form.get('models'))
-        if (!models) return fail(res, 422, 'models must be a comma-separated subset of A,B,C')
-        if (!file || typeof file === 'string') return fail(res, 422, 'No file in the upload')
+        if (!models) return fail(res, 400, 'models must be a comma-separated subset of A,B,C')
+        if (!file || typeof file === 'string') return fail(res, 400, 'No file in the upload')
         if (file.size > MAX_BYTES) return fail(res, 413, 'Image is larger than 20 MB')
         const bytes = Buffer.from(await file.arrayBuffer())
         const info = imageInfo(bytes)
-        if (/\.(heic|heif)$/i.test(file.name) || info?.type === 'heic') return fail(res, 415, 'HEIC/HEIF images are not supported')
+        if (/\.(heic|heif)$/i.test(file.name) || info?.type === 'heic') return fail(res, 415, 'HEIC not supported, export as JPEG')
         if (!info || !info.width || !info.height) return fail(res, 415, 'Unsupported image format (use JPEG, PNG, WebP or BMP)')
         const seed = hash32(bytes)
         await sleep(models.length * 60)
@@ -143,9 +143,9 @@ export function mockApi({ repoRoot, scenario = 'ok' }) {
 
     ['POST', /^\/heatmap$/, async (req, res) => {
       let json
-      try { json = JSON.parse((await readBody(req)).toString('utf8')) } catch { return fail(res, 422, 'Invalid JSON') }
+      try { json = JSON.parse((await readBody(req)).toString('utf8')) } catch { return fail(res, 400, 'Invalid JSON') }
       const model = String(json.model || 'C').toUpperCase()
-      if (!MODELS.includes(model)) return fail(res, 422, 'model must be A, B or C')
+      if (!MODELS.includes(model)) return fail(res, 400, 'model must be A, B or C')
       const entry = images.get(json.image_id)
       if (!entry) return fail(res, 404, `Unknown image_id: ${json.image_id}`)
       const started = Date.now()

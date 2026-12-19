@@ -6,6 +6,7 @@ import { ImageStage } from '../components/ImageStage.jsx'
 import { DEMO_MODELS } from '../config.js'
 import { explain } from '../lib/explain.js'
 import { MODEL_INFO, VERDICT_LABEL, generatorName } from '../lib/format.js'
+import { useShortNames } from '../state/about.js'
 import { useHealth } from '../state/health.jsx'
 import { usePrediction, useSelection } from '../state/selection.jsx'
 import { useGalleryDeepLink, useImageInput } from '../state/useImageInput.js'
@@ -16,6 +17,7 @@ const MODELS = DEMO_MODELS.join(',')
 export function Compare() {
   const { selection } = useSelection()
   const health = useHealth()
+  const names = useShortNames()
   const prediction = usePrediction(MODELS)
   const { takeFile, pick, inputError, clearInputError } = useImageInput()
   useGalleryDeepLink(pick)
@@ -65,6 +67,7 @@ export function Compare() {
             <ModelCard
               key={m}
               model={m}
+              name={names[m]}
               result={data?.results.find((r) => r.model === m)}
               answered={Boolean(data)}
               loading={loading}
@@ -98,18 +101,18 @@ function VerdictRow({ label, verdict, truth }) {
   )
 }
 
-function ModelCard({ model, result, answered, loading, truth }) {
+function ModelCard({ model, name, result, answered, loading, truth }) {
   const info = MODEL_INFO[model]
   const split = result && result.verdict_at_05 !== result.verdict_at_t95
   return (
     <article className={`mcard ${split ? 'mcard--split' : ''}`} aria-busy={loading}>
       <header className="mcard__head">
-        <h2 className="mcard__name">{info.name}</h2>
+        <h2 className="mcard__name">{name}</h2>
         <p className="mcard__desc">{info.short}</p>
       </header>
 
       {answered && !result ? (
-        <p className="mcard__missing">No answer from {info.name}. Is it loaded? See the badge in the corner.</p>
+        <p className="mcard__missing">No answer from Model {model}. Is it loaded? See the badge in the corner.</p>
       ) : (
         <>
           <div className="mcard__verdicts">
@@ -121,7 +124,7 @@ function ModelCard({ model, result, answered, loading, truth }) {
             logit={result?.logit}
             t95={result?.t_95}
             verdict={result?.verdict_at_t95}
-            label={info.name}
+            label={name}
           />
         </>
       )}

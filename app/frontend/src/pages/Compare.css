@@ -51,10 +51,12 @@
 }
 .mcard--split { border-color: var(--line-strong); }
 
+/* The screen name ("C · CLIP + LoRA") stays on one line: sized by the card width. */
 .mcard__name {
-  font-size: var(--fs-h2);
+  font-size: min(var(--fs-h2), 7.6cqi);
   font-weight: 900;
   font-stretch: 120%;
+  white-space: nowrap;
 }
 .mcard__desc { margin-top: 0.3rem; color: var(--text-2); font-weight: 550; }
 
@@ -130,7 +132,7 @@
 @media (max-height: 900px) {
   .compare { gap: var(--space-4); padding-top: var(--space-4); }
   .mcard { padding: var(--space-4); gap: var(--space-3); }
-  .mcard__name { font-size: var(--fs-h3); }
+  .mcard__name { font-size: min(var(--fs-h3), 7.6cqi); }
   .compare__line p { font-size: var(--fs-lead); }
   .compare__gallery .thumb { width: 6.25rem; }
 }
