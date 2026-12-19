@@ -1,0 +1,17 @@
+generator,kind,images,wrong_A,wrong_B,wrong_C,wrong_A_B_C
+midjourney,real,1000,44,67,38,3
+midjourney,fake,1000,437,189,87,39
+sdv14,real,1000,36,62,43,1
+sdv14,fake,1000,2,8,0,0
+sdv15,real,1000,47,66,42,4
+sdv15,fake,1000,2,7,0,0
+adm,real,1000,47,70,50,10
+adm,fake,1000,979,687,866,631
+glide,real,1000,50,76,44,3
+glide,fake,1000,926,252,322,137
+wukong,real,1000,54,75,51,0
+wukong,fake,1000,12,82,0,0
+vqdm,real,1000,40,65,49,3
+vqdm,fake,1000,983,739,703,581
+biggan,real,1000,34,61,47,3
+biggan,fake,1000,995,744,334,301

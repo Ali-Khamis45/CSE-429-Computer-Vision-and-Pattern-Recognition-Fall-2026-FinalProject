@@ -38,7 +38,6 @@ Run:  .venv\\Scripts\\python scripts\\error_analysis.py export                 (
 import argparse
 import os
 import sys
-import textwrap
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # so "import src" works
@@ -77,6 +76,11 @@ def t95_of(run_dir):
     return thresholds.threshold_for(saved.logit[saved.label == 0].to_numpy(), 0.05)
 
 
+def short(name, width):
+    """Cut a file name to width characters (textwrap.shorten would drop a long name without spaces)."""
+    return name if len(name) <= width else name[:width - 3] + "..."
+
+
 def thumbnail(path, size=220):
     img = ImageOps.exif_transpose(Image.open(config.ROOT / path)).convert("RGB")
     img.thumbnail((size, size), Image.LANCZOS)
@@ -97,14 +101,15 @@ def contact_sheet(rows, title, out_path, columns=6):
             ax.axis("off")
         for ax, row in zip(axes.flat, part.itertuples()):
             ax.imshow(thumbnail(row.path))
-            name = textwrap.shorten(Path(row.path).name, width=26, placeholder="...")
+            name = short(Path(row.path).name, 28)
             ax.set_title(f"{name}\nC logit {row.logit_C:+.2f}", fontsize=7, color=TEXT)
         pages = f" (page {page} of {int(np.ceil(len(rows) / per_page))})" if len(rows) > per_page else ""
         fig.suptitle(title + pages, x=0.01, ha="left", fontsize=10, fontweight="bold", color=TEXT)
         fig.tight_layout(rect=(0, 0, 1, 0.97))
         path = out_path if page == 1 else out_path.with_name(f"{out_path.stem}_p{page}{out_path.suffix}")
         path.parent.mkdir(parents=True, exist_ok=True)
-        fig.savefig(path, bbox_inches="tight")
+        # JPEG: the sheets are photos, as PNG they were about 1.5 MB each (38 MB in git for part b)
+        fig.savefig(path, bbox_inches="tight", pil_kwargs={"quality": 85})
         plt.close(fig)
         written.append(path)
     return written
@@ -152,13 +157,12 @@ def extra_errors(runs_by_letter):
 def heatmap_figure(rows, inputs, maps, title, out_path):
     from src.plots import heatmap_examples
     pictures = inputs
-    titles = [f"{textwrap.shorten(Path(p).name, width=18, placeholder='...')}\n{v:+.2f}"
-              for p, v in zip(rows.path, rows.logit_C)]
+    labels = rows.generator if "generator" in rows.columns else [short(Path(p).name, 16) for p in rows.path]
+    titles = [f"{label}\n{v:+.2f}" for label, v in zip(labels, rows.logit_C)]
     out_path.parent.mkdir(parents=True, exist_ok=True)
     heatmap_examples(pictures, {"occlusion": maps}, {"occlusion": "occlusion\n(Model C)"}, titles, title,
-                     "Occlusion map of Model C (gray 28 x 28 patch at 225 positions, the method that passed the "
-                     "deletion test, T6). Orange = hiding this part lowers the fake logit. Number = logit; "
-                     "t_95 = threshold.", out_path)
+                     "Occlusion map of Model C (passed the deletion test, T6). Orange = hiding this part lowers "
+                     "the fake logit. Number = Model C's logit.", out_path)
 
 
 class ModelC:
@@ -230,8 +234,8 @@ def extra_heatmaps(errors, model_c):
             continue
         name = "misses" if error_type == "miss" else "false_alarms"
         folder = OUT / "extra" if error_type == "miss" else PRIVATE / "extra"
-        title = (f"Extra test, Model C at t_95 ({part.t95_C.iloc[0]:.2f}): "
-                 f"{'fakes it missed' if error_type == 'miss' else 'real photos it called fake'}")
+        title = (f"Extra test: {'fakes Model C missed' if error_type == 'miss' else 'real photos C called fake'}"
+                 f" (t_95 = {part.t95_C.iloc[0]:.2f})")
         written.append(save_heatmaps(model_c, part, title, folder, name))
     return written
 
@@ -253,7 +257,7 @@ def export_extra(runs_by_letter, model_c):
         part = part.sort_values("logit_C", ascending=error_type == "false alarm")
         folder = PRIVATE / "extra" if error_type == "false alarm" else out
         sheets += contact_sheet(part, f"Extra test, Model C at t_95: {group}, {error_type}s ({len(part)})",
-                                folder / f"contact_{group}_{error_type.replace(' ', '_')}s.png")
+                                folder / f"contact_{group}_{error_type.replace(' ', '_')}s.jpg")
     summary = (rows.groupby(["set", "kind"])
                .agg(images=("path", "size"), errors_C=("wrong_C", "sum"), errors_A=("wrong_A", "sum"),
                     errors_B=("wrong_B", "sum"), errors_A_B_C=("wrong_A_B_C", "sum")).reset_index())
@@ -303,9 +307,8 @@ def genimage_heatmaps(rows, cuts, model_c):
         part = (part.sort_values("distance", ascending=False).groupby("generator", sort=False).head(1)
                 .set_index("generator").loc[[g for g in config.GENERATORS if g in set(part.generator)]].reset_index())
         name = "misses" if error_type == "miss" else "false_alarms"
-        title = (f"GenImage, wrong for A, B and C at their t_95, Model C's map (t_95 = {cuts['C']:.2f}): "
-                 f"{'fakes all three missed' if error_type == 'miss' else 'real photos all three called fake'}, "
-                 "one per generator")
+        title = (f"GenImage: {'fakes' if error_type == 'miss' else 'real photos'} wrong for A, B and C "
+                 f"(C's t_95 = {cuts['C']:.2f})")
         written.append(save_heatmaps(model_c, part, title, OUT / "genimage", name))
     return written
 
@@ -335,7 +338,7 @@ def export_genimage(runs_by_letter, model_c):
     for (generator, kind, which), part in sample.groupby(["generator", "kind", "sample"], sort=False):
         word = {"error": "wrong for A, B and C", "comparison": "comparison sample (not wrong for all three)"}[which]
         sheets += contact_sheet(part, f"GenImage {generator}, {kind}: {word}, {len(part)} of {part.group_size.iloc[0]}",
-                                out / "sheets" / f"{generator}_{kind}_{which}.png")
+                                out / "sheets" / f"{generator}_{kind}_{which}.jpg")
     summary = (rows.groupby(["generator", "kind"], sort=False)
                .agg(images=("path", "size"), wrong_A=("wrong_A", "sum"), wrong_B=("wrong_B", "sum"),
                     wrong_C=("wrong_C", "sum"), wrong_A_B_C=("wrong_A_B_C", "sum")).reset_index())

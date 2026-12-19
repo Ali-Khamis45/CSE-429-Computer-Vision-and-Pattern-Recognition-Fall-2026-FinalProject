@@ -1,0 +1,115 @@
+# Experiment 2: error analysis (2a extra test, 2b GenImage)
+
+Table: [`results/tables/T8_error_analysis.md`](../../results/tables/T8_error_analysis.md). Finding: F13 in [`results/FINDINGS.md`](../../results/FINDINGS.md). Output folder: `results/error_analysis/` (`extra/` for 2a, `genimage/` for 2b); pictures that show real photos of the extra test: `extra_test/Real_private/error_analysis/` (not in git). Script: [`scripts/error_analysis.py`](../../scripts/error_analysis.py).
+
+**Status (2026-12-20):** the export is done; the tag sheets are not filled in yet. The error rate per tag (the last part of T8) appears after the tags are filled in and `error_analysis.py count` is run. Section 6 reports what the export already shows and, marked as such, first impressions by eye.
+
+**Phone photos:** not ready yet. When they arrive in `extra_test/Real`, re-run Experiment 1 (`extra_test.py`) and part a of this experiment (`error_analysis.py export --part extra`); filled tags are kept. Part b does not use the extra test and needs no re-run.
+
+## 1. Purpose
+
+The numbers in T5 and T7 say how often the models are wrong, not on which images. This experiment collects the errors so they can be looked at and tagged by hand:
+- **2a:** which extra-test images does Model C get wrong at its real-only threshold `t_95`, and do Models A and B get the same images wrong?
+- **2b:** which GenImage test images do all three of Models A, B and C get wrong at their own `t_95`? Errors shared by three different models point to images that are hard in general, not to a weakness of one model.
+
+## 2. Hypotheses
+
+Copied from `results/EXPERIMENTS_LOG.md`, entry "2026-12-20: Error analysis (Experiments 2a and 2b), plan and hypotheses written before the export". Written on 2026-12-20, before the export. Known before (from Experiment 1): Model C misses none of the 100 extra-test fakes and calls 23 of the 200 COCO photos fake at `t_95`.
+
+- 2a: the 23 false alarms of Model C overlap little with those of A and B: fewer than half of them are also called fake by both A and B at their own `t_95`.
+- 2a, after tagging: Model C's false-alarm rate is higher than its overall 12% among COCO photos tagged `text_or_document`, `screenshot` or `night_or_low_light`.
+- 2b: at least 80% of the fakes that all three models miss come from ADM, VQDM and BigGAN (the generators where all three are weakest in T5).
+- 2b: real photos that all three call fake are rare: fewer than 1% of the 8,000 real test images, because each model calls only about 4% to 8% fake at `t_95` and the three models are different.
+
+## 3. Data
+
+- **2a:** the extra-test images of Experiment 1 and their saved logits (`runs/E1_extra_test/logits_as_is.csv`): 50 ChatGPT and 50 Gemini images, 200 COCO photos. The ImageNet photos of the content control are not part of the extra test and are left out.
+- **2b:** the 8 GenImage test sets (1,000 real + 1,000 fake each) and the saved logits of Models A, B and C (`runs/<run>/logits/<generator>.csv`, from `scripts/threshold_analysis.py`).
+- All images went through the `jpeg` protocol before the models saw them. No image is scored again except for the occlusion maps (their logits are checked against the saved ones).
+
+## 4. Method
+
+- **Thresholds:** each model's `t_95` from its 2,000 real holdout logits (`src/thresholds.py`): A -4.10, B -0.87, C -7.59. A false alarm is a real photo with a logit above `t_95`; a miss is a fake image at or below it.
+- **2a:** every error of Model C, with the logits and decisions of A, B and C (`extra/errors.csv`); a tag sheet with all 300 images (`extra/tags.csv`), so that an error rate per tag can be counted, not only the tags of the errors; contact sheets of the errors per set and type; occlusion maps of Model C for up to 10 errors of each type, the ones farthest from `t_95` first.
+- **2b:** every image that all three models get wrong (`genimage/errors.csv`). There are 1,716, too many to tag, so the tag sheet (`genimage/tags.csv`) holds, for each generator and class, a random sample (seed 42) of 20 of these errors and 20 of the other images of the same group as the comparison, with a weight (group size / sample size) to scale the sample back. Groups with fewer than 20 errors are taken whole. Contact sheets per generator, class and sample; occlusion maps of Model C for at most one error per generator and type (the one farthest from C's `t_95`).
+- **Occlusion maps:** the method that passed the deletion test (T6, F9): a gray 28 x 28 patch at 225 positions, Model C, same preprocessing as in testing. The batch of masked copies is lowered automatically if the GPU is full (speed only).
+- **Tags (by hand):** real photos: `night_or_low_light`, `portrait_blur`, `filter`, `text_or_document`, `zoom`, `screenshot`, `other`; fakes: `photo_style_or_illustration`, `watermark`, `faces`, `text_in_image`, `other`. In `tags.csv`, set `reviewed` to 1 for every row looked at and put 1 in each tag column that applies (`notes` is free text). Tagging is done without looking at the logit columns where possible; the sheets hold them, so this cannot be enforced.
+- **Count:** `error_analysis.py count` gives, for each tag, the share of reviewed images with that tag that are errors: with a 95% Wilson interval for 2a, re-weighted to the group sizes for 2b.
+- **Privacy:** pictures that show real photos of the extra test (COCO now, phone photos later) are written to `extra_test/Real_private/` only. The tag sheet lists their file names. GenImage pictures are treated like the heatmap figures of the report.
+
+## 5. How to reproduce
+
+```
+.venv\Scripts\python scripts\extra_test.py                     # Experiment 1 first (logits of the extra test)
+.venv\Scripts\python scripts\error_analysis.py export          # parts a and b, with occlusion maps (about 2 minutes)
+   ... fill in results\error_analysis\extra\tags.csv and results\error_analysis\genimage\tags.csv ...
+.venv\Scripts\python scripts\error_analysis.py count           # error rate per tag
+.venv\Scripts\python scripts\make_report.py                    # table T8
+```
+
+`--part extra` or `--part genimage` runs one part; `--no-heatmaps` skips the maps (no GPU needed). Running `export` again never overwrites a filled tag: tags are matched by path, and tagged rows that are no longer in the list are kept at the end. Contact sheets are JPEG (quality 85) to keep the repository small. Time on an RTX 3050 Ti Laptop GPU: 2 minutes 13 seconds with the maps.
+
+Files: `extra/errors.csv`, `extra/tags.csv`, `extra/summary.csv`; `genimage/errors.csv`, `genimage/tags.csv`, `genimage/summary.csv`, `genimage/thresholds.csv`, `genimage/sheets/*.jpg` (28 sheets), `genimage/heatmaps_misses.png`, `genimage/heatmaps_false_alarms.png` with their `occlusion_*.npy` and `.csv`. In `extra_test/Real_private/error_analysis/extra/`: the contact sheet of the 23 COCO false alarms and their occlusion maps.
+
+## 6. Results
+
+Export run on 2026-12-20, `.venv` (Python 3.12.10, torch 2.5.1+cu121), RTX 3050 Ti Laptop GPU; code at commit `4d774e8`, then the contact sheets changed to JPEG and the figure titles fixed (no number changed). The occlusion maps reproduce the saved logits of Model C (largest difference 0.008).
+
+**2a, extra test (Model C at `t_95`).**
+
+| Set | Images | Errors of C | Also wrong for A | Also wrong for B | Wrong for A, B and C |
+|---|---:|---:|---:|---:|---:|
+| COCO photos (false alarms) | 200 | 23 | 7 | 10 | 3 |
+| ChatGPT (misses) | 50 | 0 | | | 0 |
+| Gemini (misses) | 50 | 0 | | | 0 |
+
+On the whole sets: A calls 16 COCO photos fake and misses 11 ChatGPT and 12 Gemini images; B calls 22 COCO photos fake and misses 2 Gemini images (T8, part a). Model C has no miss, so there are no occlusion maps of misses; the maps of its 10 clearest false alarms are in the private folder.
+
+**2b, GenImage (wrong for all three at their own `t_95`).**
+
+| Generator | Fakes missed by A / B / C | Missed by all three | Share of C's misses | Real photos called fake by A / B / C | By all three |
+|---|---|---:|---:|---|---:|
+| Midjourney | 437 / 189 / 87 | 39 | 45% | 44 / 67 / 38 | 3 |
+| SD v1.4 | 2 / 8 / 0 | 0 | | 36 / 62 / 43 | 1 |
+| SD v1.5 | 2 / 7 / 0 | 0 | | 47 / 66 / 42 | 4 |
+| ADM | 979 / 687 / 866 | 631 | 73% | 47 / 70 / 50 | 10 |
+| GLIDE | 926 / 252 / 322 | 137 | 43% | 50 / 76 / 44 | 3 |
+| Wukong | 12 / 82 / 0 | 0 | | 54 / 75 / 51 | 0 |
+| VQDM | 983 / 739 / 703 | 581 | 83% | 40 / 65 / 49 | 3 |
+| BigGAN | 995 / 744 / 334 | 301 | 90% | 34 / 61 / 47 | 3 |
+| **All 8** | 4,336 / 2,708 / 2,312 | **1,689** | 73% | 352 / 542 / 364 | **27** |
+
+(out of 1,000 fakes and 1,000 real photos per generator)
+
+**Hypotheses, checked.**
+- 2a, fewer than half of C's false alarms shared with both A and B: **holds** (3 of 23). A shares 7 of them, B 10.
+- 2a, false-alarm rate per tag: **open** until the tags are filled in.
+- 2b, at least 80% of the shared misses from ADM, VQDM and BigGAN: **holds** (1,513 of 1,689, 90%).
+- 2b, shared false alarms under 1% of the 8,000 real test photos: **holds** (27, 0.34%).
+
+**First impressions by eye (not counted; the tags will test them).**
+- Of the 23 COCO photos Model C calls fake, 5 are black-and-white and about 5 more look edited: faded colours, a dark vignette, a white frame, or strong HDR.
+- The 27 GenImage real photos that all three call fake look similar: black-and-white or faded "vintage" photos, a Polaroid frame, studio product shots on a plain background, macro shots with a blurred background, and repeating patterns (balconies, a honeycomb, straw).
+- The fakes all three miss on Midjourney look like ordinary, slightly soft photos of animals and objects (20 of 39 seen). The occlusion maps of the missed fakes are spread over the whole image, with no single region.
+
+## 7. What it means
+
+- **Most errors on the hard generators are shared.** 73% of Model C's misses are also missed by A and B, up to 90% on BigGAN. Three models that differ (a fine-tuned CNN, a linear probe on frozen CLIP, CLIP with LoRA) fail on mostly the same fakes. This fits the explanation of F7 and F11: on ADM, VQDM and BigGAN the fakes lie inside the band of real photos for every model, so no threshold separates them.
+- **False alarms are mostly model-specific.** Each model calls 352 to 542 of the 8,000 real test photos fake at `t_95`, but only 27 photos are called fake by all three; on COCO 3 of Model C's 23. So false alarms depend on the model, not mainly on the photo. A combination of models (for example "fake only if two of three agree") could lower false alarms; we did not test it, and choosing such a rule would need the holdout, not these numbers.
+- **A pattern to test with the tags:** edited photos (black-and-white, filters, frames) and studio or macro photos are over-represented among the shared false alarms, by eye. If the tags confirm it, it would also matter for Experiment 1: many ChatGPT fakes are studio-style images, so studio style may be one of the cues the models use (F12, caveats).
+- **What the papers say.** A study of which images are misclassified, or of black-and-white, filtered or studio photos as false alarms: not found in the papers we read (Kuturin et al. 2026, CausalCLIP, DeeCLIP, our proposal; searched for "failure", "false positive", "grayscale", "black-and-white", "filter", "misclassif").
+
+## 8. Limits
+
+- **Tags not filled in yet:** no error rate per tag exists so far; section 6's impressions are by eye on contact sheets, not counts.
+- **Tagging is subjective** and done by the authors, who can see the logits in the sheet. One person per image, no second rater.
+- **2a has only one kind of error** (23 false alarms on COCO, no misses) and COCO photos are not the planned phone photos.
+- **2b's tag sheet is a sample:** 20 errors and 20 other images per generator and class (447 rows); rates per tag are re-weighted to the group sizes but rest on small numbers.
+- **One threshold (`t_95`)** for every model; at 0.5 the errors of Model C would be very different (F8).
+- The occlusion maps show where hiding a patch changes Model C's logit; for the missed fakes (logits far below `t_95`) they show little (F9 caveats).
+
+## 9. Surprises
+
+- Black-and-white and edited photos stand out among the false alarms, both on COCO and in GenImage, although nothing in training was black-and-white on purpose. Not counted yet.
+- Only 3 of Model C's 23 COCO false alarms are shared by all three models, so even on the same new kind of photo the models fail on different photos.
+- Model A misses 11 ChatGPT and 12 Gemini images that Model C catches; on GenImage, A misses almost all fakes of ADM, GLIDE, VQDM and BigGAN (926 to 995 of 1,000) at `t_95`.

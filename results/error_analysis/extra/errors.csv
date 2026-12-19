@@ -1,0 +1,24 @@
+path,set,kind,error_type,logit_A,decision_A,logit_B,decision_B,logit_C,decision_C,t95_C,wrong_A_B_C
+extra_test/RealCOCO/000000018519.jpg,RealCOCO,real,false alarm,-7.6836,real,1.7941,fake,-7.0820,fake,-7.5895,False
+extra_test/RealCOCO/000000041633.jpg,RealCOCO,real,false alarm,-15.3047,real,2.0195,fake,-7.2188,fake,-7.5895,False
+extra_test/RealCOCO/000000046872.jpg,RealCOCO,real,false alarm,-5.0625,real,5.5723,fake,-7.4492,fake,-7.5895,False
+extra_test/RealCOCO/000000070774.jpg,RealCOCO,real,false alarm,-7.3125,real,-1.8535,real,-6.7266,fake,-7.5895,False
+extra_test/RealCOCO/000000173091.jpg,RealCOCO,real,false alarm,-11.7969,real,-1.8316,real,-6.9375,fake,-7.5895,False
+extra_test/RealCOCO/000000189775.jpg,RealCOCO,real,false alarm,-1.8770,fake,-7.3642,real,-7.1445,fake,-7.5895,False
+extra_test/RealCOCO/000000204871.jpg,RealCOCO,real,false alarm,-1.2598,fake,-6.0434,real,-6.0156,fake,-7.5895,False
+extra_test/RealCOCO/000000238013.jpg,RealCOCO,real,false alarm,-6.3203,real,-4.6245,real,-7.5352,fake,-7.5895,False
+extra_test/RealCOCO/000000247917.jpg,RealCOCO,real,false alarm,-2.7109,fake,-1.6173,real,-6.8516,fake,-7.5895,False
+extra_test/RealCOCO/000000261796.jpg,RealCOCO,real,false alarm,-18.3281,real,-2.6056,real,-5.3203,fake,-7.5895,False
+extra_test/RealCOCO/000000279927.jpg,RealCOCO,real,false alarm,-2.6543,fake,-1.1339,real,-7.1953,fake,-7.5895,False
+extra_test/RealCOCO/000000289938.jpg,RealCOCO,real,false alarm,-7.8125,real,1.9874,fake,-6.8555,fake,-7.5895,False
+extra_test/RealCOCO/000000292330.jpg,RealCOCO,real,false alarm,-9.2969,real,-6.5627,real,-2.0215,fake,-7.5895,False
+extra_test/RealCOCO/000000314541.jpg,RealCOCO,real,false alarm,-11.9531,real,-2.1537,real,-6.4180,fake,-7.5895,False
+extra_test/RealCOCO/000000359781.jpg,RealCOCO,real,false alarm,-1.8701,fake,0.0033,fake,-6.0430,fake,-7.5895,True
+extra_test/RealCOCO/000000376625.jpg,RealCOCO,real,false alarm,-3.4512,fake,0.3580,fake,-5.4414,fake,-7.5895,True
+extra_test/RealCOCO/000000386134.jpg,RealCOCO,real,false alarm,-12.6719,real,-0.5677,fake,-7.1602,fake,-7.5895,False
+extra_test/RealCOCO/000000393014.jpg,RealCOCO,real,false alarm,-30.2031,real,-16.3682,real,-7.5195,fake,-7.5895,False
+extra_test/RealCOCO/000000427160.jpg,RealCOCO,real,false alarm,-13.9141,real,-3.4177,real,1.8613,fake,-7.5895,False
+extra_test/RealCOCO/000000456496.jpg,RealCOCO,real,false alarm,-7.4219,real,-0.2525,fake,-5.8242,fake,-7.5895,False
+extra_test/RealCOCO/000000471991.jpg,RealCOCO,real,false alarm,-13.8359,real,0.9451,fake,-5.6641,fake,-7.5895,False
+extra_test/RealCOCO/000000489924.jpg,RealCOCO,real,false alarm,-4.2109,real,-5.3528,real,-5.7617,fake,-7.5895,False
+extra_test/RealCOCO/000000544306.jpg,RealCOCO,real,false alarm,-3.2461,fake,-0.5875,fake,-5.4141,fake,-7.5895,True

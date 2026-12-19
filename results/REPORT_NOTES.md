@@ -1,12 +1,12 @@
 # Report notes: key messages for the final report
 
-Written by hand and updated after every experiment, like `FINDINGS.md`. Last update: 2026-12-20, after Experiment 4 (training data size: T10, F14, K9) and Experiment 1 (extra test with COCO photos: T7, F12, K10). Each later experiment has a write-up in `docs/experiments/`.
+Written by hand and updated after every experiment, like `FINDINGS.md`. Last update: 2026-12-20, after Experiment 4 (training data size: T10, F14, K9) and Experiment 1 (extra test with COCO photos: T7, F12, K10), and the export of Experiment 2 (error analysis: T8, F13, K11; tags not filled in yet). Each later experiment has a write-up in `docs/experiments/`.
 
 How to read this file:
 - Every point names its sources: a table in [`tables/`](tables/), a figure in [`figures_report/`](figures_report/) and a finding in [`FINDINGS.md`](FINDINGS.md) (F-number). "Figure: none yet" means the figure still has to be made (list in section 5).
 - No number stands here without a source. If a number changes in a table, change it here too.
 - Unless a point says otherwise: `jpeg` protocol, trained on SD v1.4 only, tested on 8 generators with 1,000 real + 1,000 fake images each, accuracy at threshold 0.5. "Unseen (7)" is the mean over the 7 generators that were not trained on. About 2 points on one generator is noise (`FINDINGS.md`, header).
-- Tables: [T1](tables/T1_format_shortcut.md) file format, [T2](tables/T2_main.md) accuracy, [T3](tables/T3_main_ap.md) average precision (AP), [T4](tables/T4_d_settings.md) Model D settings, [T5](tables/T5_threshold.md) thresholds, [T6](tables/T6_faithfulness.md) deletion test of the heatmaps, [T7](tables/T7_extra_test.md) extra test (ChatGPT, Gemini, COCO photos), [T10](tables/T10_data_size.md) training data size.
+- Tables: [T1](tables/T1_format_shortcut.md) file format, [T2](tables/T2_main.md) accuracy, [T3](tables/T3_main_ap.md) average precision (AP), [T4](tables/T4_d_settings.md) Model D settings, [T5](tables/T5_threshold.md) thresholds, [T6](tables/T6_faithfulness.md) deletion test of the heatmaps, [T7](tables/T7_extra_test.md) extra test (ChatGPT, Gemini, COCO photos), [T8](tables/T8_error_analysis.md) error analysis, [T10](tables/T10_data_size.md) training data size.
 
 ---
 
@@ -177,6 +177,16 @@ Setup: 50 ChatGPT and 50 Gemini images made by us; 200 COCO val2017 photos (seed
   3. We expected these tools to be hard (at most 80% caught). They were not; the scene content of COCO does not explain it (content control), the style of the fakes may explain part of it. Finding: F12, verdict.
 - Limits to keep: 50 images per tool, one draw of 200 COCO photos; size difference (COCO shorter side 428 px, fakes 1024 to 1752 px) not closed by the size-matched control; not all fakes follow the prompt list of the guide. Finding: F12, caveats.
 
+### K11. Error analysis: the models miss the same fakes but raise different false alarms
+Setup: Models A, B and C at their own `t_95`. 2a: the extra test (ChatGPT, Gemini, COCO photos). 2b: the GenImage test images that all three get wrong. Tag sheets for tagging by hand (not filled in yet), contact sheets, occlusion maps of Model C. Table: T8. Finding: F13. Write-up: `docs/experiments/E_error_analysis.md`.
+- 1,689 GenImage fakes are missed by all three, 73% of Model C's misses (BigGAN 90%, VQDM 83%, ADM 73%); 90% of them come from ADM, VQDM and BigGAN. Table: T8. Finding: F13.
+- Only 27 of the 8,000 real test photos are called fake by all three (each model alone: 352 to 542). On COCO, 3 of Model C's 23 false alarms are shared. Table: T8. Finding: F13.
+- Points to state explicitly:
+  1. The hard generators are hard for every model, not for one: the failure is in where the fakes lie, not in one model's threshold (agrees with F7, F11). Finding: F13.
+  2. False alarms depend on the model. Combining models might lower them; not tested, and such a rule would have to be chosen on the holdout. Finding: F13.
+  3. Error rates per tag are open until the tags are filled in. By eye, edited (black-and-white, filtered) and studio photos stand out among the false alarms; do not state this as a result before the count. Finding: F13, caveats.
+- Limits to keep: one rater; tag sheet of 2b is a sample; 2a has no misses; phone photos still to come (re-run part a). Finding: F13, caveats.
+
 ### Placeholders (not tested yet)
 - **Robustness** to JPEG, blur and resizing at test time. Finding: F10.
 - **Phone photos** as the real images of the extra test (`extra_test/Real`). Not ready yet; when they arrive, re-run Experiment 1 and Experiment 2a only (the scripts score only the new photos; filled tags are kept). Findings F12 and F13 will be updated.
@@ -192,7 +202,8 @@ List of figures for the report. Only the heatmap figures exist so far:
 - A figure for K7: accuracy at 0.5 against accuracy at `t_95` per generator for Models A, B and C (numbers from T5), and the logits of real and fake images for Model C with both thresholds drawn in.
 - Already made: accuracy per generator for every model, loss curves for A and C, test accuracy and AP after every epoch for C (`figures_report/INDEX.md`).
 - Made: `E4_data_size.png` (K9: accuracy and AP against training size, error bars over 3 seeds) and `E1_extra_test.png` (K10: false alarms on COCO and fakes caught per tool at `t_95`, with Wilson intervals).
-- Extra test, to make with Experiment 2a: a contact sheet of the ChatGPT and Gemini images that Model C misses and of the real photos it calls fake at `t_95`, with occlusion maps. It should also show a few typical fakes next to typical COCO photos, so the reader sees the content difference (K10, point 2). Real photos of the extra test go only into figures that are not committed if they are our own phone photos.
+- Made with Experiment 2 (K11): contact sheets of the GenImage images all three models get wrong, per generator and class, with comparison samples (`results/error_analysis/genimage/sheets/`), and occlusion maps of Model C for one shared miss and one shared false alarm per generator (`results/error_analysis/genimage/heatmaps_*.png`). For the report: pick one sheet of shared misses (for example BigGAN or VQDM) and the false-alarm maps, and say that the examples illustrate and the counts are in T8.
+- Extra test: Model C misses no fake, so there is no figure of misses. The 23 COCO false alarms and their maps are in `extra_test/Real_private/` (not committed). For the report, a figure of a few typical fakes next to typical COCO and ImageNet photos would show the content and style difference (K10, point 2); only COCO and ImageNet photos may go into it, never our phone photos.
 
 ---
 

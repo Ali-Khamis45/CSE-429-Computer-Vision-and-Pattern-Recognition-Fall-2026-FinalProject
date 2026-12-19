@@ -183,9 +183,11 @@ def heatmap_examples(pictures, maps, row_names, column_titles, title, note, out_
     axes[0, 0].set_ylabel("input", fontsize=9)
     for row, method in enumerate(maps, start=1):
         axes[row, 0].set_ylabel(row_names[method], fontsize=9)
-    fig.suptitle(title, x=0.01, ha="left", fontsize=11, fontweight="semibold")
-    fig.text(0.01, 0.955, note, fontsize=8.5, color=TEXT_SOFT, va="top")
-    fig.tight_layout(rect=(0, 0, 1, 0.925))
+    # title and note placed in inches from the top, so they do not overlap in a short figure (2 rows)
+    height = fig.get_figheight()
+    fig.suptitle(title, x=0.01, y=1 - 0.05 / height, ha="left", va="top", fontsize=11, fontweight="bold")
+    fig.text(0.01, 1 - 0.32 / height, note, fontsize=8.5, color=TEXT_SOFT, va="top")
+    fig.tight_layout(rect=(0, 0, 1, 1 - 0.6 / height))
     fig.savefig(out_path, bbox_inches="tight")
     plt.close(fig)
 

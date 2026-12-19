@@ -28,6 +28,7 @@ This file is written by hand and updated after every new experiment. The numbers
 | F10 | Robustness to JPEG, blur and resizing at test time | Not tested yet |
 | F11 | A threshold set from real holdout images only lifts Model C from 66.6% to 81.2% on the unseen generators; it does not help the ResNet-50 | Partly confirmed |
 | F12 | On COCO photos the real-only threshold `t_95` calls 8% to 14% fake, not 5%; the CLIP models separate our ChatGPT and Gemini images from COCO and ImageNet photos well, but the style of the fakes is not controlled | Partly confirmed |
+| F13 | Most misses on the hard generators are shared by A, B and C (73% of C's); false alarms are mostly model-specific (27 shared of 8,000 real photos) | No claim found in the papers (our own result); tags pending |
 | F14 | Model B learns SD v1.4 from 1,000 images per class; more SD v1.4 data still helps the unseen generators, but accuracy at 0.5 hides it | No claim found in the papers (our own result) |
 
 ---
@@ -451,6 +452,36 @@ Main test (blur fill, detected fakes). Advantage over the best control, in logit
 - **Small samples:** 50 images per tool, one draw of 200 COCO photos. 1% at `t_99` is 2 photos.
 - **How the fakes were made:** not every image follows the prompt list of the guide, and whether only the first image was kept cannot be checked.
 - One run per model, one seed.
+
+## F13. Error analysis: which images the models get wrong
+
+**1. Finding.** At their own `t_95`, Models A, B and C miss mostly the same fakes: 1,689 GenImage fakes are missed by all three, 73% of Model C's 2,312 misses (90% on BigGAN, 83% on VQDM, 73% on ADM), and 90% of these shared misses come from ADM, VQDM and BigGAN. False alarms are mostly model-specific: each model calls 352 to 542 of the 8,000 real test photos fake, all three only 27; on the extra test, 3 of Model C's 23 COCO false alarms are shared by A and B. **Status:** the tag sheets are not filled in yet, so the error rate per tag is still open.
+
+**2. What the papers say.** A study of which images detectors get wrong, or of edited (black-and-white, filtered) or studio photos as false alarms: not found in the papers we read (Kuturin et al. 2026, CausalCLIP, DeeCLIP, our proposal).
+
+**3. Our evidence.** Table `T8_error_analysis`, `results/error_analysis/` (lists of errors, tag sheets, 28 contact sheets, occlusion maps of Model C), write-up `docs/experiments/E_error_analysis.md`. Thresholds: A -4.10, B -0.87, C -7.59 (real holdout only).
+
+| | Midjourney | SD v1.4 | SD v1.5 | ADM | GLIDE | Wukong | VQDM | BigGAN | all 8 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Fakes missed by C | 87 | 0 | 0 | 866 | 322 | 0 | 703 | 334 | 2,312 |
+| Fakes missed by A, B and C | 39 | 0 | 0 | 631 | 137 | 0 | 581 | 301 | 1,689 |
+| Real photos called fake by C | 38 | 43 | 42 | 50 | 44 | 51 | 49 | 47 | 364 |
+| Real photos called fake by A, B and C | 3 | 1 | 4 | 10 | 3 | 0 | 3 | 3 | 27 |
+
+(out of 1,000 fakes and 1,000 real photos per generator)
+
+- Extra test (2a): Model C misses none of the 100 ChatGPT and Gemini images and calls 23 of 200 COCO photos fake; A also calls 7 of these 23 fake, B 10, all three 3.
+- First impressions by eye, not counted: among the false alarms (COCO and GenImage) many photos are black-and-white or look edited (faded colours, vignette, frame), or are studio product or macro shots.
+
+**4. Verdict.** No claim found in the papers we read; our own result. Hypotheses (written before the export): fewer than half of C's COCO false alarms shared with A and B, holds (3 of 23); at least 80% of the shared misses from ADM, VQDM and BigGAN, holds (90%); shared false alarms under 1%, holds (0.34%); false-alarm rate higher for some tags, open until tagging.
+
+**5. Explanation.** The shared misses agree with F7 and F11: on ADM, VQDM and BigGAN the fakes lie inside the band of real photos for every model, so no threshold of any of the three separates them. False alarms sit at the upper edge of each model's real band, and which photos land there depends on the model. Why edited or studio photos might look fake to the models: not tested; to be checked with the tags.
+
+**6. Caveats.**
+- Tags are not filled in; the impressions above are by eye.
+- Tagging is by the authors, one rater, with the logits visible in the sheet.
+- The 2b tag sheet is a sample (20 errors and 20 other images per generator and class), re-weighted to the group sizes.
+- One threshold (`t_95`); 2a has no misses, and COCO photos are not the planned phone photos. When the phone photos arrive, part a is re-run (`error_analysis.py export --part extra`).
 
 ## F14. How much training data Model B needs
 
