@@ -166,6 +166,12 @@ notebooks\  the two Colab notebooks that built the dataset
 `notebooks\GenImage_subset_builder_fixed.ipynb` is the Colab notebook that built `dataset\` from GenImage.
 `notebooks\GenImage_subset_builder.ipynb` is its first version, kept for reference.
 
+## Web app (frontend)
+
+`app\frontend\` is the demo web app (React + Vite): Detect, Compare, Results and How it works. It talks to
+the backend in `app\backend\` through `/api`. How to run the dev server and how to build it:
+[`app/frontend/README.md`](app/frontend/README.md).
+
 ## Papers
 
 The PDFs are kept locally in `docs_imp\` and are not in git.
