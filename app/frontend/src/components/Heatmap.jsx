@@ -1,7 +1,7 @@
 // Occlusion heatmap: the 16 x 16 grid drawn inside crop_box (the square the model saw,
 // in original image pixels), plus the controls under the verdict.
 import { useEffect, useRef, useState } from 'react'
-import { HEATMAP_EXPECTED_MS } from '../config.js'
+import { HEATMAP_FALLBACK_MS } from '../config.js'
 import './Heatmap.css'
 
 // Transparent -> orange -> pale yellow: brighter = more evidence for "AI-generated".
@@ -71,7 +71,9 @@ export function HeatmapOverlay({ frame, imageWidth, imageHeight, heatmap, opacit
   )
 }
 
-function Progress({ startedAt }) {
+const secs = (ms) => (ms / 1000).toFixed(1)
+
+function Progress({ startedAt, expectedMs }) {
   const [now, setNow] = useState(() => performance.now())
   useEffect(() => {
     let raf
@@ -84,14 +86,14 @@ function Progress({ startedAt }) {
   }, [])
   const elapsed = Math.max(0, now - startedAt)
   // Linear to 90% at the expected time, then creeps towards 97% until the answer comes.
-  const r = elapsed / HEATMAP_EXPECTED_MS
+  const r = elapsed / expectedMs
   const fill = r <= 1 ? 0.9 * r : 0.9 + 0.07 * (1 - Math.exp(-(r - 1) * 1.5))
   return (
     <div className="hm-progress" role="progressbar" aria-label="Computing the occlusion heatmap" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fill * 100)}>
       <div className="hm-progress__row">
         <span>Hiding 225 patches, one at a time…</span>
         <span className="mono">
-          {(elapsed / 1000).toFixed(1)} s <span className="hm-progress__exp">/ ~{(HEATMAP_EXPECTED_MS / 1000).toFixed(1)} s</span>
+          {secs(elapsed)} s <span className="hm-progress__exp">/ ~{secs(expectedMs)} s</span>
         </span>
       </div>
       <div className="hm-progress__bar">
@@ -101,11 +103,11 @@ function Progress({ startedAt }) {
   )
 }
 
-export function HeatmapControls({ state, visible, onShow, onToggle, opacity, onOpacity, smooth, onSmooth }) {
+export function HeatmapControls({ state, expectedMs = HEATMAP_FALLBACK_MS, visible, onShow, onToggle, opacity, onOpacity, smooth, onSmooth }) {
   const { status, data } = state
   const empty = data?.grid ? normaliseGrid(data.grid).empty : false
 
-  if (status === 'loading') return <Progress startedAt={state.startedAt} />
+  if (status === 'loading') return <Progress startedAt={state.startedAt} expectedMs={expectedMs} />
 
   if (status !== 'done') {
     return (
@@ -113,7 +115,7 @@ export function HeatmapControls({ state, visible, onShow, onToggle, opacity, onO
         <button type="button" className="btn" onClick={onShow}>
           Show heatmap
         </button>
-        <span className="hm-controls__hint">Occlusion map · 225 positions · about {(HEATMAP_EXPECTED_MS / 1000).toFixed(1)} s</span>
+        <span className="hm-controls__hint">Occlusion map · 225 positions · about {secs(expectedMs)} s</span>
       </div>
     )
   }

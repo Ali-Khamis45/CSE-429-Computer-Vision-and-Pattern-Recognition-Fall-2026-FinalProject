@@ -14,7 +14,7 @@ import {
 
 const MAX_BYTES = 20 * 1024 * 1024
 const MODELS = ['A', 'B', 'C']
-const HEATMAP_MS = 2300
+const HEATMAP_MS = Math.round(ABOUT.heatmap.seconds_per_image * 1000)
 const TABLES = {
   T1: 'T1_format_shortcut.csv',
   T2: 'T2_main.csv',

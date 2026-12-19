@@ -8,7 +8,8 @@ export const ACCEPTED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.bmp']
 
 export const HEALTH_POLL_MS = 10_000
 export const HEALTH_TIMEOUT_MS = 4_000
-export const HEATMAP_EXPECTED_MS = 2_300
+// Expected heatmap time when /api/about has no heatmap.seconds_per_image (measured on the server).
+export const HEATMAP_FALLBACK_MS = 2_400
 
 // Logit axis of every gauge. Values outside are drawn at the edge with their exact value.
 export const GAUGE_MIN = -15

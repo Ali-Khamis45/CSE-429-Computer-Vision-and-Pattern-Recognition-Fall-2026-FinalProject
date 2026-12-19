@@ -2,6 +2,7 @@
 // only the screen names of the models (models[].short_name).
 import { useEffect, useState } from 'react'
 import { api } from '../api/client.js'
+import { HEATMAP_FALLBACK_MS } from '../config.js'
 import { MODEL_INFO } from '../lib/format.js'
 
 let cached = null
@@ -27,8 +28,8 @@ export function loadAbout() {
   return pending
 }
 
-/** { A: 'A · ResNet-50', ... }: short_name from /api/about, or the built-in name until it arrives. */
-export function useShortNames() {
+/** The /api/about answer, or null until it arrives (or if it fails: callers fall back). */
+function useAbout() {
   const [about, setAbout] = useState(cached)
   useEffect(() => {
     if (cached) return undefined
@@ -41,7 +42,24 @@ export function useShortNames() {
       live = false
     }
   }, [])
+  return about
+}
 
+/**
+ * Expected heatmap time in ms for `model`: heatmap.seconds_per_image, measured on the server.
+ * The backend measures it on the demo model (threshold.model, "C"), the only model the Detect
+ * page asks for a heatmap; for any other model, or without the field, HEATMAP_FALLBACK_MS.
+ */
+export function useHeatmapExpectedMs(model) {
+  const about = useAbout()
+  const s = Number(about?.heatmap?.seconds_per_image)
+  const measuredFor = about?.threshold?.model ?? 'C'
+  return model === measuredFor && Number.isFinite(s) && s > 0 ? s * 1000 : HEATMAP_FALLBACK_MS
+}
+
+/** { A: 'A · ResNet-50', ... }: short_name from /api/about, or the built-in name until it arrives. */
+export function useShortNames() {
+  const about = useAbout()
   const models = Array.isArray(about?.models) ? about.models : []
   const out = {}
   for (const id of Object.keys(MODEL_INFO)) {

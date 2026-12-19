@@ -6,7 +6,7 @@ import { Gauge, GaugeLegend } from '../components/Gauge.jsx'
 import { HeatmapControls, HeatmapOverlay } from '../components/Heatmap.jsx'
 import { ImageStage } from '../components/ImageStage.jsx'
 import { VERDICT_LABEL, fmtInt, generatorName } from '../lib/format.js'
-import { useShortNames } from '../state/about.js'
+import { useHeatmapExpectedMs, useShortNames } from '../state/about.js'
 import { useHealth } from '../state/health.jsx'
 import { useHeatmap, usePrediction, useSelection } from '../state/selection.jsx'
 import { hashQuery, useGalleryDeepLink, useImageInput } from '../state/useImageInput.js'
@@ -39,6 +39,7 @@ export function Detect() {
 
   // ---------- heatmap ----------
   const heatmap = useHeatmap(result ? data.image_id : null, MODEL)
+  const heatmapMs = useHeatmapExpectedMs(MODEL)
   const [visible, setVisible] = useState(true)
   const [opacity, setOpacity] = useState(0.7)
   const [smooth, setSmooth] = useState(true)
@@ -94,6 +95,7 @@ export function Detect() {
               )}
               <HeatmapControls
                 state={heatmap}
+                expectedMs={heatmapMs}
                 visible={visible}
                 onShow={showHeatmap}
                 onToggle={() => setVisible((v) => !v)}
