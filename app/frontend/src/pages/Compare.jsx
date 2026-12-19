@@ -7,7 +7,7 @@ import { DEMO_MODELS } from '../config.js'
 import { explain } from '../lib/explain.js'
 import { MODEL_INFO, VERDICT_LABEL, generatorName } from '../lib/format.js'
 import { useShortNames } from '../state/about.js'
-import { useHealth } from '../state/health.jsx'
+import { useHealth, useOnReconnect } from '../state/health.jsx'
 import { usePrediction, useSelection } from '../state/selection.jsx'
 import { useGalleryDeepLink, useImageInput } from '../state/useImageInput.js'
 import './Compare.css'
@@ -29,6 +29,11 @@ export function Compare() {
   const offline = health.phase === 'down' && !error
   const truth = selection?.kind === 'gallery' ? selection.item : null
   const line = data ? explain(data.results, truth) : null
+
+  // When the backend answers again, ask the models again if the backend was the problem.
+  useOnReconnect(() => {
+    if (prediction.status === 'error' && prediction.error?.kind === 'offline') prediction.retry()
+  })
 
   return (
     <div className="compare">

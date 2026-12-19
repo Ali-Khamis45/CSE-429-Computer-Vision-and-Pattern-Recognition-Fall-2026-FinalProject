@@ -44,15 +44,19 @@ only needs to serve `dist/index.html` at `/` and the files in `dist/assets/`.
 
 - `#/?img=<gallery id>` opens a gallery image on Detect, `#/?img=<id>&hm=1` also shows its heatmap,
   `#/compare?img=<id>` opens it on Compare. Bookmark the examples you want to show.
-- The badge in the top right polls `/api/health` every 10 s: GPU or CPU, and which of A, B, C are
-  loaded. **MOCK** means the answers are fake (dev server with `VITE_USE_MOCK=true`).
+- The badge in the top right polls `/api/health` every 10 s (every 3 s while the backend is down): GPU
+  or CPU, and which of A, B, C are loaded. **MOCK** means the answers are fake (dev server with
+  `VITE_USE_MOCK=true`).
+- If the backend stops, the page says so at once (red badge, "Can't reach the backend"), also for a
+  gallery image picked while it is down. When `/api/health` answers again, the page redoes what
+  failed by itself (prediction, heatmap, gallery, tables): no need to click "Try again".
 - Paste works anywhere on Detect and Compare (`Ctrl+V`), for example a screenshot.
 
 ## Troubleshooting
 
 | Symptom | Cause |
 |---|---|
-| "Can't reach the backend" and a red badge | The backend is not running on `BACKEND_URL`, or `VITE_USE_MOCK=false` was set before it started. |
+| "Can't reach the backend" and a red badge | The backend is not running on `BACKEND_URL`, or `VITE_USE_MOCK=false` was set before it started. Start it; the page recovers by itself within a few seconds. |
 | Port 5173 is already in use | Another dev server is running; the port is fixed (`strictPort`) so the proxy and bookmarks stay valid. |
 | Badge says MOCK during the demo | `VITE_USE_MOCK=true` in `.env` or `.env.local`; set it to `false` and restart `npm run dev`, or use the build served by the backend. |
 

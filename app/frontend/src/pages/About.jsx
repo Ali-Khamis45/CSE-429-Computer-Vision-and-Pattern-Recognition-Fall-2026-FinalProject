@@ -5,6 +5,7 @@ import { ErrorBanner } from '../components/ErrorBanner.jsx'
 import { Gauge } from '../components/Gauge.jsx'
 import { fmtInt, fmtLogit, fmtPct, generatorName } from '../lib/format.js'
 import { cachedAbout, loadAbout } from '../state/about.js'
+import { useOnReconnect } from '../state/health.jsx'
 import './About.css'
 
 const has = (...vals) => vals.every((v) => v !== undefined && v !== null && v !== '' && !(typeof v === 'number' && !Number.isFinite(v)))
@@ -42,6 +43,9 @@ export function About() {
   }, [attempt])
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
+  useOnReconnect(() => {
+    if (error?.kind === 'offline') retry()
+  })
 
   return (
     <div className="page about">

@@ -7,7 +7,7 @@ import { HeatmapControls, HeatmapOverlay } from '../components/Heatmap.jsx'
 import { ImageStage } from '../components/ImageStage.jsx'
 import { VERDICT_LABEL, fmtInt, generatorName } from '../lib/format.js'
 import { useHeatmapExpectedMs, useShortNames } from '../state/about.js'
-import { useHealth } from '../state/health.jsx'
+import { useHealth, useOnReconnect } from '../state/health.jsx'
 import { useHeatmap, usePrediction, useSelection } from '../state/selection.jsx'
 import { hashQuery, useGalleryDeepLink, useImageInput } from '../state/useImageInput.js'
 import './Detect.css'
@@ -70,6 +70,12 @@ export function Detect() {
       : undefined
 
   const hmError = heatmap.status === 'error' ? heatmap.error : null
+
+  // When the backend answers again, redo what failed because it was unreachable.
+  useOnReconnect(() => {
+    if (prediction.status === 'error' && prediction.error?.kind === 'offline') prediction.retry()
+    else if (hmError?.kind === 'offline') heatmap.run()
+  })
 
   return (
     <div className="detect">

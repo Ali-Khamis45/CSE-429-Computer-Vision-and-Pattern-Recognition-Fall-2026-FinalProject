@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api/client.js'
 import { HEATMAP_FALLBACK_MS } from '../config.js'
+import { useOnReconnect } from './health.jsx'
 import { MODEL_INFO } from '../lib/format.js'
 
 let cached = null
@@ -31,6 +32,7 @@ export function loadAbout() {
 /** The /api/about answer, or null until it arrives (or if it fails: callers fall back). */
 function useAbout() {
   const [about, setAbout] = useState(cached)
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     if (cached) return undefined
     let live = true
@@ -41,7 +43,11 @@ function useAbout() {
     return () => {
       live = false
     }
-  }, [])
+  }, [attempt])
+  // If it failed because the backend was down, read it again when the backend answers again.
+  useOnReconnect(() => {
+    if (!cached) setAttempt((n) => n + 1)
+  })
   return about
 }
 

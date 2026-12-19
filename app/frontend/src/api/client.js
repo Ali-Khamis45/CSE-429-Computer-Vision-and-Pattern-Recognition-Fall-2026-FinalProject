@@ -41,7 +41,24 @@ async function toError(res) {
   return new ApiError('server', undefined, meta)
 }
 
-async function request(path, { method = 'GET', json, form, signal } = {}) {
+// Listeners told when a request (other than the health check itself) could not reach the
+// backend; the health state uses this to check at once instead of waiting for its next poll.
+const unreachableListeners = new Set()
+export function onUnreachable(fn) {
+  unreachableListeners.add(fn)
+  return () => unreachableListeners.delete(fn)
+}
+
+async function request(path, opts = {}) {
+  try {
+    return await send(path, opts)
+  } catch (err) {
+    if (err?.kind === 'offline' && path !== '/health') unreachableListeners.forEach((fn) => fn())
+    throw err
+  }
+}
+
+async function send(path, { method = 'GET', json, form, signal } = {}) {
   const init = { method, signal, headers: { Accept: 'application/json' } }
   if (json !== undefined) {
     init.body = JSON.stringify(json)
