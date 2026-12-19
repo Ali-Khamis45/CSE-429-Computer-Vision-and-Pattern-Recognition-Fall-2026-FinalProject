@@ -2,126 +2,168 @@ model,threshold,threshold_logit,kind,set,measure,n,called_fake,rate,ci_low,ci_hi
 resnet50,0.5,0.0000,fake,chatgpt,share of fakes caught,50,26,0.5200,0.3851,0.6520,as_is
 resnet50,0.5,0.0000,fake,gemini,share of fakes caught,50,23,0.4600,0.3297,0.5960,as_is
 resnet50,0.5,0.0000,real,RealCOCO,false-alarm rate,200,2,0.0100,0.0027,0.0357,as_is
+resnet50,0.5,0.0000,real,RealImageNet,false-alarm rate,200,4,0.0200,0.0078,0.0503,as_is
 resnet50,t_95,-4.0973,fake,chatgpt,share of fakes caught,50,39,0.7800,0.6476,0.8725,as_is
 resnet50,t_95,-4.0973,fake,gemini,share of fakes caught,50,38,0.7600,0.6259,0.8570,as_is
 resnet50,t_95,-4.0973,real,RealCOCO,false-alarm rate,200,16,0.0800,0.0498,0.1260,as_is
+resnet50,t_95,-4.0973,real,RealImageNet,false-alarm rate,200,11,0.0550,0.0310,0.0958,as_is
 resnet50,t_99,0.5243,fake,chatgpt,share of fakes caught,50,23,0.4600,0.3297,0.5960,as_is
 resnet50,t_99,0.5243,fake,gemini,share of fakes caught,50,19,0.3800,0.2586,0.5185,as_is
 resnet50,t_99,0.5243,real,RealCOCO,false-alarm rate,200,2,0.0100,0.0027,0.0357,as_is
+resnet50,t_99,0.5243,real,RealImageNet,false-alarm rate,200,4,0.0200,0.0078,0.0503,as_is
 linearprobe,0.5,0.0000,fake,chatgpt,share of fakes caught,50,49,0.9800,0.8950,0.9965,as_is
 linearprobe,0.5,0.0000,fake,gemini,share of fakes caught,50,46,0.9200,0.8116,0.9685,as_is
 linearprobe,0.5,0.0000,real,RealCOCO,false-alarm rate,200,16,0.0800,0.0498,0.1260,as_is
+linearprobe,0.5,0.0000,real,RealImageNet,false-alarm rate,200,11,0.0550,0.0310,0.0958,as_is
 linearprobe,t_95,-0.8710,fake,chatgpt,share of fakes caught,50,50,1.0000,0.9287,1.0000,as_is
 linearprobe,t_95,-0.8710,fake,gemini,share of fakes caught,50,48,0.9600,0.8654,0.9890,as_is
 linearprobe,t_95,-0.8710,real,RealCOCO,false-alarm rate,200,22,0.1100,0.0738,0.1609,as_is
+linearprobe,t_95,-0.8710,real,RealImageNet,false-alarm rate,200,15,0.0750,0.0460,0.1200,as_is
 linearprobe,t_99,1.9106,fake,chatgpt,share of fakes caught,50,46,0.9200,0.8116,0.9685,as_is
 linearprobe,t_99,1.9106,fake,gemini,share of fakes caught,50,38,0.7600,0.6259,0.8570,as_is
 linearprobe,t_99,1.9106,real,RealCOCO,false-alarm rate,200,7,0.0350,0.0171,0.0705,as_is
+linearprobe,t_99,1.9106,real,RealImageNet,false-alarm rate,200,4,0.0200,0.0078,0.0503,as_is
 cliplora,0.5,0.0000,fake,chatgpt,share of fakes caught,50,9,0.1800,0.0977,0.3080,as_is
 cliplora,0.5,0.0000,fake,gemini,share of fakes caught,50,10,0.2000,0.1124,0.3304,as_is
 cliplora,0.5,0.0000,real,RealCOCO,false-alarm rate,200,1,0.0050,0.0009,0.0278,as_is
+cliplora,0.5,0.0000,real,RealImageNet,false-alarm rate,200,1,0.0050,0.0009,0.0278,as_is
 cliplora,t_95,-7.5895,fake,chatgpt,share of fakes caught,50,50,1.0000,0.9287,1.0000,as_is
 cliplora,t_95,-7.5895,fake,gemini,share of fakes caught,50,50,1.0000,0.9287,1.0000,as_is
 cliplora,t_95,-7.5895,real,RealCOCO,false-alarm rate,200,23,0.1150,0.0779,0.1666,as_is
+cliplora,t_95,-7.5895,real,RealImageNet,false-alarm rate,200,6,0.0300,0.0138,0.0639,as_is
 cliplora,t_99,-6.3669,fake,chatgpt,share of fakes caught,50,47,0.9400,0.8378,0.9794,as_is
 cliplora,t_99,-6.3669,fake,gemini,share of fakes caught,50,47,0.9400,0.8378,0.9794,as_is
 cliplora,t_99,-6.3669,real,RealCOCO,false-alarm rate,200,10,0.0500,0.0274,0.0896,as_is
+cliplora,t_99,-6.3669,real,RealImageNet,false-alarm rate,200,2,0.0100,0.0027,0.0357,as_is
 causalmask,0.5,0.0000,fake,chatgpt,share of fakes caught,50,50,1.0000,0.9287,1.0000,as_is
 causalmask,0.5,0.0000,fake,gemini,share of fakes caught,50,44,0.8800,0.7620,0.9438,as_is
 causalmask,0.5,0.0000,real,RealCOCO,false-alarm rate,200,15,0.0750,0.0460,0.1200,as_is
+causalmask,0.5,0.0000,real,RealImageNet,false-alarm rate,200,10,0.0500,0.0274,0.0896,as_is
 causalmask,t_95,-0.7271,fake,chatgpt,share of fakes caught,50,50,1.0000,0.9287,1.0000,as_is
 causalmask,t_95,-0.7271,fake,gemini,share of fakes caught,50,48,0.9600,0.8654,0.9890,as_is
 causalmask,t_95,-0.7271,real,RealCOCO,false-alarm rate,200,22,0.1100,0.0738,0.1609,as_is
+causalmask,t_95,-0.7271,real,RealImageNet,false-alarm rate,200,17,0.0850,0.0537,0.1319,as_is
 causalmask,t_99,1.7500,fake,chatgpt,share of fakes caught,50,48,0.9600,0.8654,0.9890,as_is
 causalmask,t_99,1.7500,fake,gemini,share of fakes caught,50,36,0.7200,0.5833,0.8253,as_is
 causalmask,t_99,1.7500,real,RealCOCO,false-alarm rate,200,6,0.0300,0.0138,0.0639,as_is
+causalmask,t_99,1.7500,real,RealImageNet,false-alarm rate,200,3,0.0150,0.0051,0.0432,as_is
 causalclip,0.5,0.0000,fake,chatgpt,share of fakes caught,50,48,0.9600,0.8654,0.9890,as_is
 causalclip,0.5,0.0000,fake,gemini,share of fakes caught,50,43,0.8600,0.7381,0.9305,as_is
 causalclip,0.5,0.0000,real,RealCOCO,false-alarm rate,200,15,0.0750,0.0460,0.1200,as_is
+causalclip,0.5,0.0000,real,RealImageNet,false-alarm rate,200,4,0.0200,0.0078,0.0503,as_is
 causalclip,t_95,-3.0351,fake,chatgpt,share of fakes caught,50,48,0.9600,0.8654,0.9890,as_is
 causalclip,t_95,-3.0351,fake,gemini,share of fakes caught,50,46,0.9200,0.8116,0.9685,as_is
 causalclip,t_95,-3.0351,real,RealCOCO,false-alarm rate,200,28,0.1400,0.0987,0.1949,as_is
+causalclip,t_95,-3.0351,real,RealImageNet,false-alarm rate,200,14,0.0700,0.0422,0.1141,as_is
 causalclip,t_99,5.9367,fake,chatgpt,share of fakes caught,50,45,0.9000,0.7864,0.9565,as_is
 causalclip,t_99,5.9367,fake,gemini,share of fakes caught,50,36,0.7200,0.5833,0.8253,as_is
 causalclip,t_99,5.9367,real,RealCOCO,false-alarm rate,200,6,0.0300,0.0138,0.0639,as_is
+causalclip,t_99,5.9367,real,RealImageNet,false-alarm rate,200,3,0.0150,0.0051,0.0432,as_is
 causalclip-aug,0.5,0.0000,fake,chatgpt,share of fakes caught,50,47,0.9400,0.8378,0.9794,as_is
 causalclip-aug,0.5,0.0000,fake,gemini,share of fakes caught,50,45,0.9000,0.7864,0.9565,as_is
 causalclip-aug,0.5,0.0000,real,RealCOCO,false-alarm rate,200,7,0.0350,0.0171,0.0705,as_is
+causalclip-aug,0.5,0.0000,real,RealImageNet,false-alarm rate,200,9,0.0450,0.0239,0.0833,as_is
 causalclip-aug,t_95,-5.1251,fake,chatgpt,share of fakes caught,50,49,0.9800,0.8950,0.9965,as_is
 causalclip-aug,t_95,-5.1251,fake,gemini,share of fakes caught,50,48,0.9600,0.8654,0.9890,as_is
 causalclip-aug,t_95,-5.1251,real,RealCOCO,false-alarm rate,200,27,0.1350,0.0945,0.1893,as_is
+causalclip-aug,t_95,-5.1251,real,RealImageNet,false-alarm rate,200,17,0.0850,0.0537,0.1319,as_is
 causalclip-aug,t_99,4.1287,fake,chatgpt,share of fakes caught,50,45,0.9000,0.7864,0.9565,as_is
 causalclip-aug,t_99,4.1287,fake,gemini,share of fakes caught,50,40,0.8000,0.6696,0.8876,as_is
 causalclip-aug,t_99,4.1287,real,RealCOCO,false-alarm rate,200,5,0.0250,0.0107,0.0572,as_is
+causalclip-aug,t_99,4.1287,real,RealImageNet,false-alarm rate,200,3,0.0150,0.0051,0.0432,as_is
 linearprobe-aug,0.5,0.0000,fake,chatgpt,share of fakes caught,50,48,0.9600,0.8654,0.9890,as_is
 linearprobe-aug,0.5,0.0000,fake,gemini,share of fakes caught,50,49,0.9800,0.8950,0.9965,as_is
 linearprobe-aug,0.5,0.0000,real,RealCOCO,false-alarm rate,200,12,0.0600,0.0347,0.1019,as_is
+linearprobe-aug,0.5,0.0000,real,RealImageNet,false-alarm rate,200,13,0.0650,0.0384,0.1080,as_is
 linearprobe-aug,t_95,-1.0992,fake,chatgpt,share of fakes caught,50,50,1.0000,0.9287,1.0000,as_is
 linearprobe-aug,t_95,-1.0992,fake,gemini,share of fakes caught,50,50,1.0000,0.9287,1.0000,as_is
 linearprobe-aug,t_95,-1.0992,real,RealCOCO,false-alarm rate,200,24,0.1200,0.0820,0.1723,as_is
+linearprobe-aug,t_95,-1.0992,real,RealImageNet,false-alarm rate,200,19,0.0950,0.0617,0.1436,as_is
 linearprobe-aug,t_99,1.7894,fake,chatgpt,share of fakes caught,50,47,0.9400,0.8378,0.9794,as_is
 linearprobe-aug,t_99,1.7894,fake,gemini,share of fakes caught,50,42,0.8400,0.7149,0.9166,as_is
 linearprobe-aug,t_99,1.7894,real,RealCOCO,false-alarm rate,200,3,0.0150,0.0051,0.0432,as_is
+linearprobe-aug,t_99,1.7894,real,RealImageNet,false-alarm rate,200,3,0.0150,0.0051,0.0432,as_is
 resnet50,0.5,0.0000,fake,chatgpt,share of fakes caught,50,25,0.5000,0.3664,0.6336,size_matched
 resnet50,0.5,0.0000,fake,gemini,share of fakes caught,50,20,0.4000,0.2761,0.5382,size_matched
 resnet50,0.5,0.0000,real,RealCOCO,false-alarm rate,200,2,0.0100,0.0027,0.0357,size_matched
+resnet50,0.5,0.0000,real,RealImageNet,false-alarm rate,200,4,0.0200,0.0078,0.0503,size_matched
 resnet50,t_95,-4.0973,fake,chatgpt,share of fakes caught,50,39,0.7800,0.6476,0.8725,size_matched
 resnet50,t_95,-4.0973,fake,gemini,share of fakes caught,50,37,0.7400,0.6045,0.8413,size_matched
 resnet50,t_95,-4.0973,real,RealCOCO,false-alarm rate,200,16,0.0800,0.0498,0.1260,size_matched
+resnet50,t_95,-4.0973,real,RealImageNet,false-alarm rate,200,11,0.0550,0.0310,0.0958,size_matched
 resnet50,t_99,0.5243,fake,chatgpt,share of fakes caught,50,23,0.4600,0.3297,0.5960,size_matched
 resnet50,t_99,0.5243,fake,gemini,share of fakes caught,50,18,0.3600,0.2414,0.4986,size_matched
 resnet50,t_99,0.5243,real,RealCOCO,false-alarm rate,200,2,0.0100,0.0027,0.0357,size_matched
+resnet50,t_99,0.5243,real,RealImageNet,false-alarm rate,200,4,0.0200,0.0078,0.0503,size_matched
 linearprobe,0.5,0.0000,fake,chatgpt,share of fakes caught,50,49,0.9800,0.8950,0.9965,size_matched
 linearprobe,0.5,0.0000,fake,gemini,share of fakes caught,50,47,0.9400,0.8378,0.9794,size_matched
 linearprobe,0.5,0.0000,real,RealCOCO,false-alarm rate,200,16,0.0800,0.0498,0.1260,size_matched
+linearprobe,0.5,0.0000,real,RealImageNet,false-alarm rate,200,11,0.0550,0.0310,0.0958,size_matched
 linearprobe,t_95,-0.8710,fake,chatgpt,share of fakes caught,50,50,1.0000,0.9287,1.0000,size_matched
 linearprobe,t_95,-0.8710,fake,gemini,share of fakes caught,50,48,0.9600,0.8654,0.9890,size_matched
 linearprobe,t_95,-0.8710,real,RealCOCO,false-alarm rate,200,22,0.1100,0.0738,0.1609,size_matched
+linearprobe,t_95,-0.8710,real,RealImageNet,false-alarm rate,200,15,0.0750,0.0460,0.1200,size_matched
 linearprobe,t_99,1.9106,fake,chatgpt,share of fakes caught,50,46,0.9200,0.8116,0.9685,size_matched
 linearprobe,t_99,1.9106,fake,gemini,share of fakes caught,50,38,0.7600,0.6259,0.8570,size_matched
 linearprobe,t_99,1.9106,real,RealCOCO,false-alarm rate,200,7,0.0350,0.0171,0.0705,size_matched
+linearprobe,t_99,1.9106,real,RealImageNet,false-alarm rate,200,4,0.0200,0.0078,0.0503,size_matched
 cliplora,0.5,0.0000,fake,chatgpt,share of fakes caught,50,8,0.1600,0.0834,0.2851,size_matched
 cliplora,0.5,0.0000,fake,gemini,share of fakes caught,50,17,0.3400,0.2244,0.4785,size_matched
 cliplora,0.5,0.0000,real,RealCOCO,false-alarm rate,200,1,0.0050,0.0009,0.0278,size_matched
+cliplora,0.5,0.0000,real,RealImageNet,false-alarm rate,200,1,0.0050,0.0009,0.0278,size_matched
 cliplora,t_95,-7.5895,fake,chatgpt,share of fakes caught,50,50,1.0000,0.9287,1.0000,size_matched
 cliplora,t_95,-7.5895,fake,gemini,share of fakes caught,50,50,1.0000,0.9287,1.0000,size_matched
 cliplora,t_95,-7.5895,real,RealCOCO,false-alarm rate,200,23,0.1150,0.0779,0.1666,size_matched
+cliplora,t_95,-7.5895,real,RealImageNet,false-alarm rate,200,6,0.0300,0.0138,0.0639,size_matched
 cliplora,t_99,-6.3669,fake,chatgpt,share of fakes caught,50,47,0.9400,0.8378,0.9794,size_matched
 cliplora,t_99,-6.3669,fake,gemini,share of fakes caught,50,47,0.9400,0.8378,0.9794,size_matched
 cliplora,t_99,-6.3669,real,RealCOCO,false-alarm rate,200,10,0.0500,0.0274,0.0896,size_matched
+cliplora,t_99,-6.3669,real,RealImageNet,false-alarm rate,200,2,0.0100,0.0027,0.0357,size_matched
 causalmask,0.5,0.0000,fake,chatgpt,share of fakes caught,50,50,1.0000,0.9287,1.0000,size_matched
 causalmask,0.5,0.0000,fake,gemini,share of fakes caught,50,46,0.9200,0.8116,0.9685,size_matched
 causalmask,0.5,0.0000,real,RealCOCO,false-alarm rate,200,15,0.0750,0.0460,0.1200,size_matched
+causalmask,0.5,0.0000,real,RealImageNet,false-alarm rate,200,10,0.0500,0.0274,0.0896,size_matched
 causalmask,t_95,-0.7271,fake,chatgpt,share of fakes caught,50,50,1.0000,0.9287,1.0000,size_matched
 causalmask,t_95,-0.7271,fake,gemini,share of fakes caught,50,48,0.9600,0.8654,0.9890,size_matched
 causalmask,t_95,-0.7271,real,RealCOCO,false-alarm rate,200,22,0.1100,0.0738,0.1609,size_matched
+causalmask,t_95,-0.7271,real,RealImageNet,false-alarm rate,200,17,0.0850,0.0537,0.1319,size_matched
 causalmask,t_99,1.7500,fake,chatgpt,share of fakes caught,50,48,0.9600,0.8654,0.9890,size_matched
 causalmask,t_99,1.7500,fake,gemini,share of fakes caught,50,35,0.7000,0.5625,0.8090,size_matched
 causalmask,t_99,1.7500,real,RealCOCO,false-alarm rate,200,6,0.0300,0.0138,0.0639,size_matched
+causalmask,t_99,1.7500,real,RealImageNet,false-alarm rate,200,3,0.0150,0.0051,0.0432,size_matched
 causalclip,0.5,0.0000,fake,chatgpt,share of fakes caught,50,48,0.9600,0.8654,0.9890,size_matched
 causalclip,0.5,0.0000,fake,gemini,share of fakes caught,50,44,0.8800,0.7620,0.9438,size_matched
 causalclip,0.5,0.0000,real,RealCOCO,false-alarm rate,200,15,0.0750,0.0460,0.1200,size_matched
+causalclip,0.5,0.0000,real,RealImageNet,false-alarm rate,200,4,0.0200,0.0078,0.0503,size_matched
 causalclip,t_95,-3.0351,fake,chatgpt,share of fakes caught,50,48,0.9600,0.8654,0.9890,size_matched
 causalclip,t_95,-3.0351,fake,gemini,share of fakes caught,50,46,0.9200,0.8116,0.9685,size_matched
 causalclip,t_95,-3.0351,real,RealCOCO,false-alarm rate,200,28,0.1400,0.0987,0.1949,size_matched
+causalclip,t_95,-3.0351,real,RealImageNet,false-alarm rate,200,14,0.0700,0.0422,0.1141,size_matched
 causalclip,t_99,5.9367,fake,chatgpt,share of fakes caught,50,45,0.9000,0.7864,0.9565,size_matched
 causalclip,t_99,5.9367,fake,gemini,share of fakes caught,50,38,0.7600,0.6259,0.8570,size_matched
 causalclip,t_99,5.9367,real,RealCOCO,false-alarm rate,200,6,0.0300,0.0138,0.0639,size_matched
+causalclip,t_99,5.9367,real,RealImageNet,false-alarm rate,200,3,0.0150,0.0051,0.0432,size_matched
 causalclip-aug,0.5,0.0000,fake,chatgpt,share of fakes caught,50,47,0.9400,0.8378,0.9794,size_matched
 causalclip-aug,0.5,0.0000,fake,gemini,share of fakes caught,50,45,0.9000,0.7864,0.9565,size_matched
 causalclip-aug,0.5,0.0000,real,RealCOCO,false-alarm rate,200,7,0.0350,0.0171,0.0705,size_matched
+causalclip-aug,0.5,0.0000,real,RealImageNet,false-alarm rate,200,9,0.0450,0.0239,0.0833,size_matched
 causalclip-aug,t_95,-5.1251,fake,chatgpt,share of fakes caught,50,49,0.9800,0.8950,0.9965,size_matched
 causalclip-aug,t_95,-5.1251,fake,gemini,share of fakes caught,50,48,0.9600,0.8654,0.9890,size_matched
 causalclip-aug,t_95,-5.1251,real,RealCOCO,false-alarm rate,200,27,0.1350,0.0945,0.1893,size_matched
+causalclip-aug,t_95,-5.1251,real,RealImageNet,false-alarm rate,200,17,0.0850,0.0537,0.1319,size_matched
 causalclip-aug,t_99,4.1287,fake,chatgpt,share of fakes caught,50,44,0.8800,0.7620,0.9438,size_matched
 causalclip-aug,t_99,4.1287,fake,gemini,share of fakes caught,50,40,0.8000,0.6696,0.8876,size_matched
 causalclip-aug,t_99,4.1287,real,RealCOCO,false-alarm rate,200,5,0.0250,0.0107,0.0572,size_matched
+causalclip-aug,t_99,4.1287,real,RealImageNet,false-alarm rate,200,3,0.0150,0.0051,0.0432,size_matched
 linearprobe-aug,0.5,0.0000,fake,chatgpt,share of fakes caught,50,48,0.9600,0.8654,0.9890,size_matched
 linearprobe-aug,0.5,0.0000,fake,gemini,share of fakes caught,50,48,0.9600,0.8654,0.9890,size_matched
 linearprobe-aug,0.5,0.0000,real,RealCOCO,false-alarm rate,200,12,0.0600,0.0347,0.1019,size_matched
+linearprobe-aug,0.5,0.0000,real,RealImageNet,false-alarm rate,200,13,0.0650,0.0384,0.1080,size_matched
 linearprobe-aug,t_95,-1.0992,fake,chatgpt,share of fakes caught,50,50,1.0000,0.9287,1.0000,size_matched
 linearprobe-aug,t_95,-1.0992,fake,gemini,share of fakes caught,50,50,1.0000,0.9287,1.0000,size_matched
 linearprobe-aug,t_95,-1.0992,real,RealCOCO,false-alarm rate,200,24,0.1200,0.0820,0.1723,size_matched
+linearprobe-aug,t_95,-1.0992,real,RealImageNet,false-alarm rate,200,19,0.0950,0.0617,0.1436,size_matched
 linearprobe-aug,t_99,1.7894,fake,chatgpt,share of fakes caught,50,46,0.9200,0.8116,0.9685,size_matched
 linearprobe-aug,t_99,1.7894,fake,gemini,share of fakes caught,50,43,0.8600,0.7381,0.9305,size_matched
 linearprobe-aug,t_99,1.7894,real,RealCOCO,false-alarm rate,200,3,0.0150,0.0051,0.0432,size_matched
+linearprobe-aug,t_99,1.7894,real,RealImageNet,false-alarm rate,200,3,0.0150,0.0051,0.0432,size_matched

@@ -349,3 +349,11 @@ Scripts: `scripts/heatmaps.py`, `src/heatmaps.py`. Table: `results/tables/T6_fai
   - 2a, after tagging: Model C's false-alarm rate is higher than its overall 12% among COCO photos tagged `text_or_document`, `screenshot` or `night_or_low_light`.
   - 2b: at least 80% of the fakes that all three models miss come from ADM, VQDM and BigGAN (the generators where all three are weakest in T5).
   - 2b: real photos that all three call fake are rare: fewer than 1% of the 8,000 real test images, because each model calls only about 4% to 8% fake at `t_95` and the three models are different.
+
+## 2026-12-20: Extra test, content control with ImageNet photos, results
+- **Run:** `scripts/sample_imagenet.py` (200 photos, 25 per GenImage test folder, seed 42), then `scripts/extra_test.py` at commit `ad078b9` (hypotheses committed first); only the 200 new photos were scored, the 300 images of the first run were read from the saved logits.
+- **Results (in %):** false alarms at `t_95` on the ImageNet photos: A 6, B 8, C 3, D v1 8, D v2 7, D v2 + aug 8, B + aug 10 (on COCO: 8 to 14). Fakes caught at 5% FPR against them, ChatGPT / Gemini: A 74 / 70, B 98 / 90, C 100 / 100, D v1 100 / 90, D v2 96 / 90, D v2 + aug 96 / 92, B + aug 96 / 96; the same or higher than against COCO for all 14 pairs (0 to 6 more of 50), all within the Wilson intervals. AP higher against ImageNet for all 14 pairs.
+- **Hypotheses:** false alarms near T5: holds (B + aug 10% a little above its T5 range). Fewer fakes caught against ImageNet than against COCO: wrong.
+- **What it means:** the separation of our fakes from COCO photos does not come from COCO's scene content. It does not settle the question: the ImageNet photos share the holdout's source (Model C's median logit -8.97, the lowest of all sets), and the studio style of many fakes is not controlled. Phone photos of the same 50 subjects remain the planned test.
+- **Also corrected:** the write-up said `Real.zip` is in `dataset\`; `sample_coco.py` reads `extra_test\Real.zip`. The wrong run name for B + aug was only in a chat message; Experiment 1 loaded `20261210-2242_linearprobe-aug_jpeg` (`runs/E1_extra_test/experiment.yaml`).
+- **Outputs:** T7 (last part), F12, K10, `docs/experiments/E_extra_test.md` updated.

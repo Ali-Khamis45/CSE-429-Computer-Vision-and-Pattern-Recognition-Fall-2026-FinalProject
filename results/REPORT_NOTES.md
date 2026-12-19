@@ -173,13 +173,13 @@ Setup: 50 ChatGPT and 50 Gemini images made by us; 200 COCO val2017 photos (seed
 - Model C again: 18% and 20% caught at 0.5, 100% at `t_95` (same pattern as K6 and K7). Table: T7. Finding: F12.
 - Points to state explicitly:
   1. COCO photos are web photos like ImageNet, so this is a milder test than phone photos. The threshold already fails here; phone photos are still to be tested. Finding: F12.
-  2. The fakes (one centred subject, often studio style) and the COCO photos (everyday scenes) differ in content and style. Do not write "the models detect ChatGPT and Gemini images"; write "the models separate our 100 ChatGPT and Gemini images from 200 COCO photos". Finding: F12, caveats.
-  3. We expected these tools to be hard (at most 80% caught). They were not; the content difference may explain part of it. Finding: F12, verdict.
+  2. The fakes (one centred subject, often studio style) and the COCO photos (everyday scenes) differ in content and style. Content control: against 200 object-centred ImageNet photos the fakes are caught as often or more often (all 14 model-and-tool pairs), so COCO's scene content does not explain the result. But style is not controlled, and the ImageNet photos share the holdout's source (easiest real photos for the models). Do not write "the models detect ChatGPT and Gemini images"; write "the models separate our 100 ChatGPT and Gemini images from 200 COCO photos and 200 ImageNet photos". Table: T7 (last part). Finding: F12, caveats.
+  3. We expected these tools to be hard (at most 80% caught). They were not; the scene content of COCO does not explain it (content control), the style of the fakes may explain part of it. Finding: F12, verdict.
 - Limits to keep: 50 images per tool, one draw of 200 COCO photos; size difference (COCO shorter side 428 px, fakes 1024 to 1752 px) not closed by the size-matched control; not all fakes follow the prompt list of the guide. Finding: F12, caveats.
 
 ### Placeholders (not tested yet)
 - **Robustness** to JPEG, blur and resizing at test time. Finding: F10.
-- **Phone photos** as the real images of the extra test (`extra_test/Real`); the script scores only the new photos. Finding: F12 will be updated.
+- **Phone photos** as the real images of the extra test (`extra_test/Real`). Not ready yet; when they arrive, re-run Experiment 1 and Experiment 2a only (the scripts score only the new photos; filled tags are kept). Findings F12 and F13 will be updated.
 
 ---
 
