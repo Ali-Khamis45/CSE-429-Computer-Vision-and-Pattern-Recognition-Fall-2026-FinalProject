@@ -310,7 +310,7 @@ def main():
                 scores = pd.DataFrame({name: values[first:bounds[k]] for name, values in out.items()})
                 table = pd.concat([chunk, scores], axis=1)
                 table.round(6).to_csv(str(part_file) + ".tmp", index=False)
-                os.replace(str(part_file) + ".tmp", part_file)
+                runs.replace_with_retry(str(part_file) + ".tmp", part_file)
                 line = f"saved {part_file.name} (total {(time.time() - start) / 60:.1f} min)"
                 print(line, flush=True)
                 log.append(line)
