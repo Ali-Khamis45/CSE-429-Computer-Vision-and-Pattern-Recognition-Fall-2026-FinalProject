@@ -1,0 +1,51 @@
+/* "Lab instrument": dark panel, hairlines, mono readouts.
+   Colour carries meaning: blue = real, orange = AI-generated. Controls stay neutral. */
+:root {
+  --bg: #0a0b0d;
+  --surface: #14161a;
+  --raised: #1c1f24;
+  --line: #2a2e35;
+  --line-strong: #3a3f48;
+
+  --text: #f4f1ea;
+  --text-2: #a9b0ba;   /* 8.9:1 on --bg */
+  --text-3: #7d8590;   /* 5.3:1 on --bg, ticks and hints only */
+
+  --real: #5ab0ff;
+  --fake: #ff8a3d;
+  --real-wash: rgb(90 176 255 / 0.14);
+  --fake-wash: rgb(255 138 61 / 0.14);
+
+  --ok: #3ddc97;
+  --warn: #f2c94c;
+  --bad: #ff5a5f;
+
+  --font-sans: 'Archivo Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', Consolas, ui-monospace, monospace;
+
+  /* Root size scales with the window: ~18.5px at 1920 wide, ~15.5px at 1366. */
+  --fs-micro: 0.75rem;
+  --fs-small: 0.875rem;
+  --fs-body: 1rem;
+  --fs-lead: 1.25rem;
+  --fs-h3: 1.5rem;
+  --fs-h2: 2.25rem;
+  --fs-h1: clamp(2.5rem, 3.6vw, 4.25rem);
+  --fs-verdict: clamp(3.25rem, 7vw, 8.75rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+
+  --radius: 4px;
+  --header-h: 4.25rem;
+  --page-max: 1760px;
+  --gutter: clamp(1rem, 2.5vw, 3rem);
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
