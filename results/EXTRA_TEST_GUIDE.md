@@ -4,7 +4,7 @@ This guide is for the two of us. It says which images to make and take, how to s
 
 ## What we collect and why
 
-The extra test set from the proposal: about 200 fake images from newer tools and about 200 real photos from our phones. None of these tools is in GenImage, and none of the photos is from ImageNet.
+The extra test set from the proposal: fake images from newer tools and about 200 real photos from our phones. The proposal planned about 200 fake images; we collect 100, from two tools (ChatGPT and Gemini). None of these tools is in GenImage, and none of the photos is from ImageNet.
 
 It answers two questions:
 1. Do our detectors catch images from generators that are newer than everything in GenImage?
@@ -16,9 +16,7 @@ Target numbers:
 |---|---|---:|
 | `Real` | our own phone photos, 4 per prompt | 200 |
 | `FakeChatgpt` | ChatGPT images, 1 per prompt | 50 |
-| `FakeDesigner` | Microsoft Designer images, 1 per prompt | 50 |
 | `FakeGemini` | Gemini images, 1 per prompt | 50 |
-| `FakeIdeogram` | Ideogram images, 1 per prompt | 50 |
 
 Fewer is fine if a tool's free limit runs out. Write down what is missing; do not fill gaps with images from another tool.
 
@@ -28,13 +26,11 @@ Fewer is fine if a tool's free limit runs out. Write down what is missing; do no
 extra_test\
     Real\               our phone photos
     FakeChatgpt\        one folder per tool; the tool name is the part after "Fake"
-    FakeDesigner\
     FakeGemini\
-    FakeIdeogram\
     sources.csv         one line per fake image (template below)
 ```
 
-`extra_test\` is in `.gitignore`. It is never uploaded to GitHub, because it holds our personal photos.
+The two `Fake` folders are in git. Our own photos are never uploaded to GitHub: every folder in `extra_test\` whose name starts with `Real` is in `.gitignore`.
 
 ## The 50 prompts
 
@@ -105,7 +101,7 @@ The class names were checked against the list of the 1,000 ImageNet classes. Whe
 4. **Never take a screenshot** and never use "save image as" on a small preview. A screenshot is a new image with another size and another compression.
 5. **Never send an image through WhatsApp, Telegram, Messenger or similar apps.** They compress the image again and remove its file information. Move files with a USB cable, or with Google Drive / OneDrive (upload the file itself), or as an e-mail attachment at "actual size".
 6. **Do not edit**: no crop, no resize, no upscaling, no filter, no removal of a watermark or logo. If the tool puts a logo in a corner, leave it and write "logo" in the notes column.
-7. **Rename only.** Renaming a file does not change it. Name: number and class, for example `FakeChatgpt\01_banana.png`, `FakeIdeogram\20_taxi.jpg`. Keep the ending the tool gave (`.png`, `.jpg`, `.webp`).
+7. **Rename only.** Renaming a file does not change it. Name: number and class, for example `FakeChatgpt\01_banana.png`, `FakeGemini\20_taxi.jpg`. Keep the ending the tool gave (`.png`, `.jpg`, `.webp`).
 8. If a tool refuses a prompt or the free limit is reached, skip it and write that in our notes. Do not change the prompt.
 9. Add a line to `sources.csv` straight after each download (template below).
 
@@ -130,7 +126,7 @@ The file `extra_test\sources.csv` already exists with the header line. Add one l
 | Column | What to write |
 |---|---|
 | `file` | folder and file name, for example `FakeChatgpt/01_banana.png` |
-| `tool` | `Chatgpt`, `Designer`, `Gemini` or `Ideogram` (the folder name without "Fake") |
+| `tool` | `Chatgpt` or `Gemini` (the folder name without "Fake") |
 | `prompt` | the prompt exactly as typed |
 | `date` | the day the image was made, as `YYYY-MM-DD` |
 | `notes` | optional: the model name the tool shows, "logo", or anything unusual |
@@ -140,7 +136,7 @@ Example:
 ```
 file,tool,prompt,date,notes
 FakeChatgpt/01_banana.png,Chatgpt,a photo of a banana,2026-12-12,
-FakeIdeogram/20_taxi.jpg,Ideogram,a photo of a taxi,2026-12-12,logo
+FakeGemini/20_taxi.jpg,Gemini,a photo of a taxi,2026-12-12,logo
 ```
 
 Open the file in a text editor or in Excel. If Excel is used, save as "CSV (comma delimited)" and keep the date as text in the form above.

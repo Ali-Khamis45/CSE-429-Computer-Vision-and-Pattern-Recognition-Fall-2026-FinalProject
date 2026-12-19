@@ -166,6 +166,61 @@ notebooks\  the two Colab notebooks that built the dataset
 `notebooks\GenImage_subset_builder_fixed.ipynb` is the Colab notebook that built `dataset\` from GenImage.
 `notebooks\GenImage_subset_builder.ipynb` is its first version, kept for reference.
 
+## Web app (backend)
+
+On another computer, install the web app's packages once, after the project's own `requirements.txt`:
+`.venv\Scripts\python -m pip install -r app\backend\requirements.txt`
+
+`app\backend\` is the server of the project's web app (FastAPI). It loads Models A, B and C once and
+answers the frontend (`app\frontend\`, built separately) under `/api`. The routes, with one example
+answer each, are in `docs\API.md`.
+
+```
+.venv\Scripts\python -m pip install -r app\backend\requirements.txt     (once)
+run_app.bat                                                              (start: the server, then the browser at http://localhost:8000)
+.venv\Scripts\python -m pytest app\backend\tests                        (the tests, about half a minute)
+```
+
+`run_app.bat` is the same as `.venv\Scripts\python -m uvicorn app.backend.main:app --port 8000`, plus
+opening the browser when the server is ready. The page at `/` is the built frontend
+(`app\frontend\dist`, made by `npm run build` in `app\frontend`); without it the page says so and the
+API still works. The server listens on this computer only (127.0.0.1).
+
+What the server does:
+
+- **Same answers as the experiments.** An image goes through the `jpeg` protocol of the experiments
+  (plus one step for phone photos: a photo that is stored rotated is turned upright first). Models B
+  and C share one CLIP in memory; for Model B the LoRA weights are switched off.
+- **Thresholds.** t_95 and t_99 of each model are computed from the saved holdout logits with
+  `src\thresholds.py` and checked against table T5 when the server starts.
+- **Heatmap.** The occlusion map in the setting that passed our deletion test (16 x 16 grid, gray
+  patch of 28 x 28 pixels, 225 positions).
+- **Uploads stay in memory.** The last 16 uploaded images are kept in memory for the heatmap; nothing
+  is written to disk. JPEG, PNG, WebP and BMP up to 20 MB; HEIC is refused.
+- **Results pages.** `/api/results` and `/api/about` read `results\` when a request comes in, so they
+  follow `scripts\make_report.py`.
+- **No GPU:** the server runs on the CPU (reported by `/api/health`); a heatmap of Model B or C then
+  takes minutes.
+
+The tests check that the app gives the same logits as the saved runs (at most 0.1 logit apart on 48
+test images; the largest difference is 0.055), the same occlusion maps as the heatmap experiment, that
+the shared CLIP with LoRA off is exactly Model B, and that an upload is never written to disk. The
+tests that need the models are skipped on a computer without `dataset\` or the checkpoints.
+
+Measured on the RTX 3060 Laptop (6 GB), 2026-12-19:
+
+| What | Time or size |
+|---|---|
+| Start, from `run_app.bat` until the server answers | 18.8 s |
+| Predict, Model C, one test image (median of 32) | 36 ms |
+| Predict, Model A / Model B | 17 ms / 36 ms |
+| Predict, Models A, B and C together | 80 ms |
+| Predict, Model C, a 1752 x 2336 JPEG of 3.5 MB (reading the file is the slow part) | about 150 ms |
+| Heatmap, Model B or C (225 runs of the model) | 2.4 s |
+| Heatmap, Model A | 0.34 s |
+| GPU memory held by the server with all models loaded, after the first heatmap | 2,860 MB (the weights alone: 1,290 MB) |
+| GPU memory in use on the whole card while the server runs | about 3.1 of 6 GB |
+
 ## Papers
 
 The PDFs are kept locally in `docs_imp\` and are not in git.
