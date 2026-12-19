@@ -1,0 +1,27 @@
+model: linearprobe
+experiment: E4_data_size
+variant: jpeg
+backbone: ViT-L-14 / openai (frozen)
+features: L2-normalised image embedding
+optimizer: adam
+lr: 0.01
+weight_decay: 0.0
+scheduler: cosine
+epochs: 100
+patience: 10
+batch_size: 256
+seed: 44
+selection_metric: holdout accuracy
+train_data:
+  generator: sdv14
+  split_file: results/split_sdv14.csv
+  split_sha1: c979eb3e52
+  n_per_class: 10000
+  n_train: 20000
+  n_holdout: 4000
+  subset_rule: 'per class: first n of a random order drawn with the run''s seed, rows
+    kept in file order'
+run_name: E4_data_size/n10000_seed44
+config_hash: f1b5f2aff8
+git_commit: cc7f7ea
+created: '2026-12-20T00:34:31'

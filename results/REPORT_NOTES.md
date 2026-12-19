@@ -155,6 +155,17 @@ Setup for every point here: 800 test images (50 fake + 50 real per generator, se
   5. The fill matters: with the gray fill Grad-CAM beats the controls for Models A and C, with blur it does not. Any heatmap evaluation must report which fill it used, as Kuturin et al. warn. Table: T6 (parts "Detected fakes", blur and gray). Finding: F9 (place in the paper there).
 - Limits to keep: two artificial fills; the detected fakes are mostly from the three SD-like generators; one Grad-CAM variant for CLIP; the deletion test does not prove an explanation is right. Finding: F9, caveats.
 
+### K9. Model B needs little SD v1.4 data, but more data still helps the unseen generators
+Setup: Model B retrained on 1,000 to 18,000 images per class of the SD v1.4 training split, seeds 42, 43, 44, all else unchanged; `t_95` from each run's own real holdout images. Numbers are means of the 3 seeds. Table: T10. Figure: `E4_data_size.png`. Finding: F14. Write-up: `docs/experiments/E_data_size.md`.
+- 1,000 images per class already give 95.2% on the holdout; 18,000 give 97.7%. Table: T10. Finding: F14.
+- On the 7 unseen generators, more data helps: accuracy at `t_95` 71.9% -> 77.0%, AP 79.8% -> 86.3%, TPR at 5% FPR 46.6% -> 55.4%. Most of the gain is on VQDM, BigGAN and GLIDE (AP on VQDM +14.3, BigGAN +16.4 points). It levels off from about 10,000 images per class. Table: T10. Finding: F14.
+- Accuracy at 0.5 hides the gain: flat at about 75% from 5,000 on. Reason: with more data the real holdout logits move down and `t_95` with them (+0.21 -> -0.86), while 0.5 stays fixed and becomes stricter. Same effect as K7, milder. Table: T10. Finding: F14 (explanation).
+- Points to state explicitly:
+  1. We expected more SD v1.4 data to make the probe more specific to SD v1.4. It did the opposite: the unseen generators gained at least as much as the holdout (hypothesis not supported, logged before the run). Finding: F14, verdict.
+  2. A study of training size was not found in the papers we read; no claim of agreement or disagreement. Finding: F14, point 2.
+  3. The seed spread is at most 1.5 points; differences under about 1 point between sizes should not be read. Finding: F14, caveats.
+- Limits to keep: one model on frozen features, one training generator; 3 seeds; `t_95` calls 6.6% to 7.1% of real test images fake at every size. Finding: F14, caveats.
+
 ### Placeholders (not tested yet)
 - **Robustness** to JPEG, blur and resizing at test time. Finding: F10.
 - **Extra test set:** our own phone photos and images from newer generators. It also tests point 3 of K7 (does the real-only threshold hold outside ImageNet?). Finding: to be added.

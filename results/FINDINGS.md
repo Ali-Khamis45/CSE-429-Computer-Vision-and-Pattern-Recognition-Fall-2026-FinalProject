@@ -1,10 +1,10 @@
 # Findings: our results next to what the papers claim
 
-This file is written by hand and updated after every new experiment. The numbers come from the generated tables in `results/tables/` (T1 to T6) and from the run folders in `runs/`.
+This file is written by hand and updated after every new experiment. The numbers come from the generated tables in `results/tables/` (T1 to T6, and T7 to T10 for the later experiments) and from the run folders in `runs/`. Each later experiment also has a write-up in `docs/experiments/`.
 
 **Setup of every result of ours.** Trained on Stable Diffusion v1.4 only (18,000 real + 18,000 fake images; 2,000 + 2,000 more as holdout). Tested on the val images of 8 generators, 1,000 real + 1,000 fake each. Unless a finding says otherwise, the `jpeg` protocol is used: every image, real and fake, is re-encoded to JPEG quality 95 before it reaches a model. Accuracy uses a threshold of 0.5 (F11 looks at other thresholds). Every setting was chosen on the holdout, never on the test generators.
 
-**Noise.** With 2,000 test images per generator, a difference of about 2 points on one generator is noise. Every model was trained once, with one seed.
+**Noise.** With 2,000 test images per generator, a difference of about 2 points on one generator is noise. Every model was trained once, with one seed (exception: F14 trains Model B again with 3 seeds per training size).
 
 **Where the paper claims were read.**
 - Kuturin et al., CausalCLIP (Liu et al.), DeeCLIP and our own proposal: the PDFs in `docs_imp/`. Page numbers are PDF pages.
@@ -27,6 +27,7 @@ This file is written by hand and updated after every new experiment. The numbers
 | F9 | Only occlusion maps pass the deletion test; Grad-CAM and attention rollout show no advantage over a random map, and rollout is the same for two different detectors | Partly confirmed |
 | F10 | Robustness to JPEG, blur and resizing at test time | Not tested yet |
 | F11 | A threshold set from real holdout images only lifts Model C from 66.6% to 81.2% on the unseen generators; it does not help the ResNet-50 | Partly confirmed |
+| F14 | Model B learns SD v1.4 from 1,000 images per class; more SD v1.4 data still helps the unseen generators, but accuracy at 0.5 hides it | No claim found in the papers (our own result) |
 
 ---
 
@@ -408,6 +409,38 @@ Main test (blur fill, detected fakes). Advantage over the best control, in logit
 - Model C's logits are computed in half precision: the 2,000 real holdout images have only 338 different values, so ties at the threshold are possible.
 - Against the papers: they train on ProGAN and calibrate with fake test images; the numbers cannot be compared, only the direction.
 - One run per model, one seed.
+
+## F14. How much training data Model B needs
+
+**1. Finding.** Model B (one linear layer on frozen CLIP features) reaches 95.2% on the SD v1.4 holdout with only 1,000 real + 1,000 fake training images; 18 times more data adds 2.5 points. More SD v1.4 data still helps the 7 unseen generators: accuracy at `t_95` +5.1 points (71.9% -> 77.0%), AP +6.5 points (79.8% -> 86.3%), most of it on VQDM, BigGAN and GLIDE. Accuracy at 0.5 shows almost none of this: it is flat at about 75% from 5,000 images per class on.
+
+**2. What the papers say.**
+- A study of the training set size: not found in the four papers we have as PDFs (Kuturin et al. 2026, CausalCLIP, DeeCLIP, our proposal).
+- Liu et al. (CausalCLIP), p. 2, cites Cozzolino et al. 2024 for the "strong zero- and few-shot generalization" of frozen CLIP features. We did not read Cozzolino et al.; this is second hand.
+- Ojha et al., Wang et al. and GenImage were not searched for this question.
+
+**3. Our evidence.** Table `T10_data_size`, figure `results/figures_report/E4_data_size.png`, run folder `runs/E4_data_size/`, write-up `docs/experiments/E_data_size.md`. Model B retrained 15 times: 1,000, 2,500, 5,000, 10,000 and 18,000 images per class, seeds 42, 43, 44, everything else as Model B. Same holdout in every run; `t_95` from each run's own real holdout logits. Seed 42 at 18,000 gives back Model B exactly. Mean of 3 seeds (lowest-highest), in %:
+
+| Images per class | Holdout accuracy | 7 unseen: accuracy at 0.5 | 7 unseen: accuracy at `t_95` | 7 unseen: AP | 7 unseen: TPR at 5% FPR |
+|---|---:|---:|---:|---:|---:|
+| 1,000 | 95.2 (95.0-95.5) | 72.5 (72.4-72.6) | 71.9 (71.7-72.3) | 79.8 (79.6-80.2) | 46.6 (46.1-47.7) |
+| 2,500 | 96.4 (96.1-96.5) | 73.8 (73.3-74.6) | 73.9 (73.2-74.7) | 82.7 (82.0-83.7) | 50.7 (49.9-51.8) |
+| 5,000 | 97.1 (97.0-97.2) | 74.7 (74.0-75.1) | 75.3 (74.5-76.0) | 84.7 (83.9-85.3) | 53.3 (51.9-54.4) |
+| 10,000 | 97.5 (97.5-97.5) | 74.9 (74.4-75.6) | 76.5 (76.2-77.0) | 85.9 (85.5-86.5) | 55.2 (54.4-56.7) |
+| 18,000 | 97.7 (97.7-97.8) | 74.8 (74.5-75.1) | 77.0 (76.8-77.3) | 86.3 (86.1-86.8) | 55.4 (55.1-55.9) |
+
+- Per generator, accuracy at `t_95` from 1,000 to 18,000: VQDM 51.5 -> 58.9, BigGAN 50.7 -> 59.0, GLIDE 76.8 -> 83.1, Wukong 86.4 -> 92.0, ADM 58.1 -> 62.3, Midjourney 86.1 -> 87.5 (flat). AP: VQDM +14.3, BigGAN +16.4, ADM +6.3 points.
+- The seed spread is at most 1.5 points everywhere; it is largest at 2,500 and 5,000, not at 1,000.
+
+**4. Verdict.** No claim found in the papers we read; our own result. Of our four hypotheses (written before the run, `EXPERIMENTS_LOG.md`), one holds (holdout above 95% at 1,000, less than 3 points gain), one is not supported (we expected the unseen generators to gain less than the holdout; they gain as much at 0.5 and more at `t_95` and in AP), one is wrong (seed spread largest at 1,000) and one holds in part (VQDM and BigGAN stay below 60%, ADM goes just above).
+
+**5. Explanation.** Why accuracy at 0.5 stops improving: with more data, the logits of the real holdout images move down, and `t_95` moves with them (mean logit +0.21 at 1,000, -0.86 at 18,000). The fixed threshold 0.5 (logit 0) stays where it is, so it becomes stricter as the data grows and misses more of the unseen fakes, which lie just above the real images. The ranking of fakes keeps improving (AP), and a threshold that follows the real images (`t_95`) shows it. This is the effect of F11 in a milder form. Why the hard generators gain most: not tested.
+
+**6. Caveats.**
+- One model on frozen features, one training generator. Models A and C were not tested and may need much more data.
+- 3 seeds; the spread is a range of 3 values. The smaller sets are inside the larger ones and the test images are the same, so differences under about 1 point between sizes should not be read.
+- `t_95` calls 6.6% to 7.1% of the real test images fake at every size, not 5% (as in F11). TPR at 5% FPR, which has exactly 5% false alarms, shows the same trend (+8.8 points).
+- With 1,000 images per class the holdout (4,000 images) is larger than the training set, because the holdout stays fixed by design.
 
 ---
 

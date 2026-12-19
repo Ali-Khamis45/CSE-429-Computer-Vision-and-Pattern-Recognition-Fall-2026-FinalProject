@@ -43,6 +43,7 @@ Always run the scripts with `.venv\Scripts\python`, from the project folder.
 | 9. Model C (CLIP + LoRA, trained on the images) | `.venv\Scripts\python scripts\clip_lora.py` (add `--timing-test` for a 4-minute speed test that saves nothing) | a folder in `runs\` (with `predictions\` and `test_per_epoch.csv`), `results\RESULTS.md` |
 | 10. Threshold analysis (no training) | `.venv\Scripts\python scripts\threshold_analysis.py` | `logits\` in the main-table run folders, `results\tables\T5_threshold`, `results\RESULTS.md` |
 | 11. Heatmaps and their deletion test (no training) | `.venv\Scripts\python scripts\heatmaps.py` (add `--timing-test` for a 3-minute test on 16 images that saves nothing) | `heatmaps\` and two figures in the run folders of Models A, B and C, `results\heatmap_sample.csv`, `results\tables\T6_faithfulness`, `results\RESULTS.md` |
+| 12. Training data size for Model B (Experiment 4, no image is read) | `.venv\Scripts\python scripts\data_size.py` (about 2 minutes; `--sizes` and `--seeds` run a part) | `runs\E4_data_size\`, then `make_report.py` writes `results\tables\T10_data_size` and `results\figures_report\E4_data_size.png`; write-up `docs\experiments\E_data_size.md` |
 | Rebuild the report | `.venv\Scripts\python scripts\make_report.py` | `results\RESULTS.md`, `results\tables\`, `results\figures_report\` |
 
 Model C adds small LoRA matrices (rank 8) to the attention of every block of the CLIP image
