@@ -1,86 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, api } from '../api/client.js'
+import { ApiError } from '../api/client.js'
 import { ErrorBanner } from '../components/ErrorBanner.jsx'
 import { Gallery } from '../components/Gallery.jsx'
 import { Gauge, GaugeLegend } from '../components/Gauge.jsx'
 import { HeatmapControls, HeatmapOverlay } from '../components/Heatmap.jsx'
 import { ImageStage } from '../components/ImageStage.jsx'
-import { fileFromTransfer, validateFile } from '../lib/files.js'
 import { VERDICT_LABEL, fmtInt, generatorName } from '../lib/format.js'
 import { useHealth } from '../state/health.jsx'
-import { fromFile, fromGallery, useHeatmap, usePrediction, useSelection } from '../state/selection.jsx'
+import { useHeatmap, usePrediction, useSelection } from '../state/selection.jsx'
+import { hashQuery, useGalleryDeepLink, useImageInput } from '../state/useImageInput.js'
 import './Detect.css'
 
 const MODEL = 'C'
 
 function deepLink() {
-  const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
-  return { img: q.get('img'), heatmap: q.get('hm') === '1' }
+  const q = hashQuery()
+  return { img: q.img, heatmap: q.hm === '1' }
 }
 
 export function Detect() {
-  const { selection, setSelection } = useSelection()
+  const { selection } = useSelection()
   const health = useHealth()
   const prediction = usePrediction(MODEL)
-  const [inputError, setInputError] = useState(null)
-
-  const takeFile = useCallback(
-    (file) => {
-      const err = validateFile(file)
-      if (err) {
-        setInputError(err)
-        return
-      }
-      setInputError(null)
-      setSelection(fromFile(file))
-    },
-    [setSelection],
-  )
-
-  const pick = useCallback(
-    (item) => {
-      setInputError(null)
-      setSelection(fromGallery(item))
-    },
-    [setSelection],
-  )
+  const { takeFile, pick, inputError, clearInputError } = useImageInput()
 
   // Deep link: #/?img=<gallery id> opens that gallery image, &hm=1 also shows its heatmap.
   const link = useRef(deepLink())
-  useEffect(() => {
-    const { img } = link.current
-    if (!img || selection) return undefined
-    const ctrl = new AbortController()
-    api
-      .gallery({ signal: ctrl.signal })
-      .then((items) => {
-        const item = Array.isArray(items) && items.find((i) => i.id === img)
-        if (item) pick(item)
-      })
-      .catch(() => {})
-    return () => ctrl.abort()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Paste an image anywhere on the page; a drop outside the stage must not open the file.
-  useEffect(() => {
-    const onPaste = (e) => {
-      if (e.target.closest?.('input, textarea, [contenteditable="true"]')) return
-      const file = fileFromTransfer(e.clipboardData)
-      if (file) {
-        e.preventDefault()
-        takeFile(file)
-      }
-    }
-    const block = (e) => e.preventDefault()
-    window.addEventListener('paste', onPaste)
-    window.addEventListener('dragover', block)
-    window.addEventListener('drop', block)
-    return () => {
-      window.removeEventListener('paste', onPaste)
-      window.removeEventListener('dragover', block)
-      window.removeEventListener('drop', block)
-    }
-  }, [takeFile])
+  useGalleryDeepLink(pick)
 
   const fresh = prediction.key === selection?.key
   const data = fresh && prediction.status === 'done' ? prediction.data : null
@@ -165,7 +111,7 @@ export function Detect() {
             <ErrorBanner
               error={error}
               onRetry={!inputError && error.kind !== 'bad_request' ? prediction.retry : undefined}
-              onDismiss={inputError ? () => setInputError(null) : undefined}
+              onDismiss={inputError ? clearInputError : undefined}
             />
           )}
 
