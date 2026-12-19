@@ -262,3 +262,8 @@ Scripts: `scripts/heatmaps.py`, `src/heatmaps.py`. Table: `results/tables/T6_fai
   - Newer tools: we expect fewer fakes caught than on the SD-like generators, as with the other unseen generators in the main table.
   - Sample size: with 50 images per tool the intervals are wide (about ±14 points near 50%), so only large differences between tools or models will count.
 - **Confounds the write-up will state:** size (phone photos are much larger than the roughly 1024-pixel fakes, so they are downscaled far more; the size-matched pass is the control for this); shape (landscape photos against mostly square fakes); watermarks (some tools add a visible mark); HEIC files need an extra small package unless the iPhone is set to "Most Compatible", as the guide says.
+
+## 2026-12-19: Note for the extra-test experiment: turn phone photos upright first (nothing run)
+- **What:** a rule for the extra-test experiment, written down before it is coded. A phone often stores a photo rotated and adds a note (the EXIF orientation) that says how to turn it. Our experiment code so far ignores that note; the GenImage files do not have one, so nothing changes for the results we have.
+- **Decision (2026-12-19):** the web app turns every uploaded image upright before a model sees it (`PIL.ImageOps.exif_transpose`), so the heatmap matches the picture the user sees. The extra-test experiment must apply the same step to the phone photos in `extra_test/Real*`, before the `jpeg` protocol step, so that the app and the experiment give the same answer for the same photo.
+- **To do when the experiment is written:** apply the step, say so in the table caption (T7), and count how many of the photos carried a rotation note.
