@@ -20,4 +20,5 @@ Copied by `scripts/make_report.py` from the run folders. Do not edit by hand.
 - `modelDv2_causalclip_aug_accuracy_per_generator.png`: from `runs/20261210-2245_causalclip-aug_jpeg/figures/accuracy_per_generator.png`
 - `modelB_linear_probe_aug_accuracy_per_generator.png`: from `runs/20261210-2242_linearprobe-aug_jpeg/figures/accuracy_per_generator.png`
 - `modelB_linear_probe_orig_no_jpeg_step_accuracy_per_generator.png`: from `runs/20261210-2123_linearprobe_orig/figures/accuracy_per_generator.png`
+- `E1_extra_test.png`: from `runs/E1_extra_test/figures/extra_test.png`
 - `E4_data_size.png`: from `runs/E4_data_size/figures/accuracy_vs_size.png`

@@ -27,6 +27,7 @@ This file is written by hand and updated after every new experiment. The numbers
 | F9 | Only occlusion maps pass the deletion test; Grad-CAM and attention rollout show no advantage over a random map, and rollout is the same for two different detectors | Partly confirmed |
 | F10 | Robustness to JPEG, blur and resizing at test time | Not tested yet |
 | F11 | A threshold set from real holdout images only lifts Model C from 66.6% to 81.2% on the unseen generators; it does not help the ResNet-50 | Partly confirmed |
+| F12 | On COCO photos the real-only threshold `t_95` calls 8% to 14% fake, not 5%; the CLIP models separate our ChatGPT and Gemini images from COCO photos well, but content and style differ too | Partly confirmed |
 | F14 | Model B learns SD v1.4 from 1,000 images per class; more SD v1.4 data still helps the unseen generators, but accuracy at 0.5 hides it | No claim found in the papers (our own result) |
 
 ---
@@ -394,7 +395,7 @@ Main test (blur fill, detected fakes). Advantage over the best control, in logit
 **Three points to state with this result.**
 1. The ResNet-50 does not recover with the same kind of threshold (65.8% -> 66.8%). This agrees with Ojha et al.: the failure of a trained CNN is not only a threshold problem. For Model C, most of it was.
 2. The papers we read that discuss thresholds (Ojha et al., Wang et al.) calibrate with fake test images. A threshold set from real images only was not found in the papers we read. We do not claim it is new.
-3. Main limit: the rule works because all real images, in the holdout and in every test set, are ImageNet photos that went through the same JPEG step. With real photos from another source the 5% false-alarm rate may not hold. Not tested yet (planned: our own phone photos and images from newer generators).
+3. Main limit: the rule works because all real images, in the holdout and in every test set, are ImageNet photos that went through the same JPEG step. With real photos from another source the 5% false-alarm rate may not hold. First check (F12): on 200 COCO photos `t_95` calls 8% to 14% fake, so it does not hold even for other web photos. Phone photos are not tested yet.
 
 **4. Verdict.** Partly confirmed. For Model C the threshold was most of the problem: of the five generators where it was at 50% to 66%, three are at 81% to 94% with t_95 (Midjourney, GLIDE, BigGAN). ADM (54.2%) and VQDM (62.4%) are not recovered. For Model A a better threshold does not help, which agrees with the statement of Ojha et al. about a trained CNN.
 
@@ -403,11 +404,50 @@ Main test (blur fill, detected fakes). Advantage over the best control, in logit
 **6. Caveats.**
 - t_95 has a price by design: 5% of real images are called fake, so accuracy cannot be above 97.5%. On SD v1.4, SD v1.5 and Wukong, Model C loses about 2 points.
 - t_95 and t_99 were both fixed before we looked at the test results, and both are reported. Picking the better of the two from the table would be a choice made on the test generators. At t_99 the gain for Model C is much smaller.
-- The threshold carries over because the real test images are of the same kind as the real holdout images. With other real photos (other cameras, other compression) the share of false alarms would not stay at 5%. We did not test this.
+- The threshold carries over because the real test images are of the same kind as the real holdout images. With other real photos (other cameras, other compression) the share of false alarms would not stay at 5%. Tested since on 200 COCO photos (F12): `t_95` calls 8% to 14% of them fake. Phone photos are not tested yet.
 - For the models on frozen CLIP features, t_95 calls 5.5% to 8.8% of the real test images fake, not 5%. A part of their gain at t_95 comes from these extra false alarms, which is why "TPR at 5% FPR" is the fair comparison across models. We did not look into the reason. Hypothesis: the holdout images are ImageNet training images and were also used to pick the epoch, the test images are ImageNet validation images.
 - Noise: about 2 points per generator. A percentile from 2,000 real holdout images is uncertain by about 0.5 points of FPR. The 1% FPR numbers rest on 10 real images per test set and are rough.
 - Model C's logits are computed in half precision: the 2,000 real holdout images have only 338 different values, so ties at the threshold are possible.
 - Against the papers: they train on ProGAN and calibrate with fake test images; the numbers cannot be compared, only the direction.
+- One run per model, one seed.
+
+## F12. Extra test: ChatGPT and Gemini images against COCO photos
+
+**1. Finding.** On 200 COCO photos, the real-only threshold `t_95` calls 8% to 14% of the photos fake, not the 5% it was set for, about twice its rate on the ImageNet test photos. The CLIP-based models separate our 100 ChatGPT and Gemini images from the COCO photos well (78% to 98% caught at exactly 5% false alarms on COCO; AP 86 to 96), the ResNet-50 less so (62% to 64%; AP 75 to 82). Model C again catches almost nothing at 0.5 (18% and 20%) and everything at `t_95`. The fakes and the COCO photos also differ in content and style, so this is not yet evidence that the models detect these tools in general.
+
+**COCO is a milder test than phone photos.** COCO photos are web photos from Flickr, like the ImageNet photos the thresholds were set on. The planned real images are our own phone photos (not collected yet). A threshold that already fails on COCO is unlikely to hold on phone photos, but that is not tested.
+
+**2. What the papers say.**
+- Keita et al. (DeeCLIP), p. 8, Table 2: detectors trained on ProGAN, tested on 3,000 MS COCO and 3,000 Flickr real photos and on 10 newer generators. Accuracy on the MS COCO photos: DeeCLIP 97.83%, RINE 99.80%, C2P-CLIP 99.67% (so 0.2% to 2.2% called fake); DeeCLIP on DALL·E 3: 69.33%. Their threshold rule is not stated in the passages we read.
+- Kuturin et al. 2026, p. 2 to 3: each synthetic image is generated from a real reference photo and "inherits the product group of its reference"; train and test are split by product group. So their real and fake images show the same kind of content, the control our COCO comparison lacks. Table A6 (p. 17): with the Gemini image family held out, PR-AUC 0.850 and recall 0.598 at 95% precision for their run with a CLIP-L backbone (other training data and real photos; not comparable).
+- A test of whether a threshold set on one kind of real photo carries over to another: not found in the papers we read.
+
+**3. Our evidence.** Table `T7_extra_test`, figure `results/figures_report/E1_extra_test.png`, run folder `runs/E1_extra_test/`, write-up `docs/experiments/E_extra_test.md`. Fakes: `extra_test/fakeChatgpt` and `extra_test/fakeGemini`, 50 each. Real: 200 COCO val2017 photos drawn with seed 42 (`extra_test/RealCOCO`, not in git; list in `results/extra_test/realcoco_files.csv`). Every image turned upright (`exif_transpose`; no image had a rotation note), then the `jpeg` protocol; the seven main-table checkpoints; thresholds from the real ImageNet holdout only. In %, 95% Wilson interval in brackets:
+
+| Model | COCO photos called fake at `t_95` | ChatGPT caught at `t_95` | Gemini caught at `t_95` | ChatGPT caught at 5% FPR on COCO (comparison) | Gemini caught at 5% FPR on COCO (comparison) | AP ChatGPT / Gemini vs COCO |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 8 (5-13) | 78 (65-87) | 76 (63-86) | 64 (50-76) | 62 (48-74) | 81.6 / 74.9 |
+| B | 11 (7-16) | 100 (93-100) | 96 (87-99) | 98 (90-100) | 86 (74-93) | 96.1 / 90.0 |
+| C | 12 (8-17) | 100 (93-100) | 100 (93-100) | 94 (84-98) | 96 (87-99) | 91.2 / 92.2 |
+| D v1 | 11 (7-16) | 100 (93-100) | 96 (87-99) | 98 (90-100) | 78 (65-87) | 95.7 / 85.9 |
+| D v2 | 14 (10-19) | 96 (87-99) | 92 (81-97) | 96 (87-99) | 78 (65-87) | 93.5 / 88.4 |
+| D v2 + aug | 14 (9-19) | 98 (90-100) | 96 (87-99) | 96 (87-99) | 92 (81-97) | 96.0 / 92.5 |
+| B + aug | 12 (8-17) | 100 (93-100) | 100 (93-100) | 96 (87-99) | 94 (84-98) | 96.3 / 94.0 |
+
+- At 0.5: COCO photos called fake 0% (C) to 8%; Model C catches 18% (ChatGPT) and 20% (Gemini). At `t_99`: 1% to 5% of COCO photos called fake (target 1%).
+- AP: a random ranking gives 20 (50 fakes against 200 photos).
+- "At 5% FPR on COCO" sets the threshold on the COCO photos themselves; it is only the yardstick that puts every model at the same false-alarm rate, as in F11, not a result of our rule.
+- Size-matched control (shorter side reduced to 1024 px first): at `t_95` one image changes in the whole table; no COCO photo is changed by it.
+
+**4. Verdict.** Partly confirmed. The threshold transfer fails as F11 warned, already on web photos. The CLIP models separate these fakes from COCO photos about as well as they separate the SD-like generators, which agrees with F3 (CLIP features carry over better than a CNN). But the separation cannot be credited to traces of generation alone (caveats). Our hypotheses (written before the run): false alarms of 4% to 9% at `t_95`, wrong; at most 80% of the fakes caught, wrong (92% to 100% for six models); Model A catches the fewest, holds; Model C above Model B, not shown (intervals overlap).
+
+**5. Explanation.** For Model C, the COCO photos sit only a little higher than the ImageNet photos (median logit -8.70 against about -9.0), but `t_95` = -7.59 lies at the upper edge of the real band, so this small shift moves about 12% of the photos above it. Why COCO photos sit higher: not tested (other scenes, other cameras and compression). Model C's logits for the fakes lie mostly between -7 and 0 (median -4.4 ChatGPT, -3.3 Gemini): above the real band, below 0. That is the pattern of F8 and F11 again.
+
+**6. Caveats.**
+- **Content and style:** all 100 fakes show one centred animal or object (the same 50 subjects for both tools), many ChatGPT images in studio style; the COCO photos are everyday scenes with several objects. CLIP features describe content and style, so part of the separation may come from this. Phone photos of the same subjects, as planned, would remove most of it.
+- **Size:** COCO photos have a shorter side of 428 px (median), the fakes 1024 px (ChatGPT) and 1752 px (Gemini). The size-matched control at 1024 px does not close this gap.
+- **Small samples:** 50 images per tool, one draw of 200 COCO photos. 1% at `t_99` is 2 photos.
+- **How the fakes were made:** not every image follows the prompt list of the guide, and whether only the first image was kept cannot be checked.
 - One run per model, one seed.
 
 ## F14. How much training data Model B needs

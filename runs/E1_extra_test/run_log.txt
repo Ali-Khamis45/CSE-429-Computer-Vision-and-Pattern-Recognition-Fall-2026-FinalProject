@@ -1,0 +1,24 @@
+2026-12-20 00:47  device NVIDIA GeForce RTX 3050 Ti Laptop GPU
+  chatgpt      50 images read, 0 skipped, 0 with a rotation note; shorter side median 1024 px
+  gemini       50 images read, 0 skipped, 0 with a rotation note; shorter side median 1752 px
+  RealCOCO    200 images read, 0 skipped, 0 with a rotation note; shorter side median 428 px
+as_is: all 300 images already saved
+size_matched: all 300 images already saved
+
+as_is (images as they are), in %, at 0.5 / t_95 / t_99:
+  A          chatgpt 52/78/46   gemini 46/76/38   RealCOCO 1/8/1
+  B          chatgpt 98/100/92   gemini 92/96/76   RealCOCO 8/11/4
+  C          chatgpt 18/100/94   gemini 20/100/94   RealCOCO 0/12/5
+  D v1       chatgpt 100/100/96   gemini 88/96/72   RealCOCO 8/11/3
+  D v2       chatgpt 96/96/90   gemini 86/92/72   RealCOCO 8/14/3
+  D v2 + aug chatgpt 94/98/90   gemini 90/96/80   RealCOCO 4/14/2
+  B + aug    chatgpt 96/100/94   gemini 98/100/84   RealCOCO 6/12/2
+
+size_matched (shorter side reduced to 1024 px first (never enlarged)), in %, at 0.5 / t_95 / t_99:
+  A          chatgpt 50/78/46   gemini 40/74/36   RealCOCO 1/8/1
+  B          chatgpt 98/100/92   gemini 94/96/76   RealCOCO 8/11/4
+  C          chatgpt 16/100/94   gemini 34/100/94   RealCOCO 0/12/5
+  D v1       chatgpt 100/100/96   gemini 92/96/70   RealCOCO 8/11/3
+  D v2       chatgpt 96/96/90   gemini 88/92/76   RealCOCO 8/14/3
+  D v2 + aug chatgpt 94/98/88   gemini 90/96/80   RealCOCO 4/14/2
+  B + aug    chatgpt 96/100/92   gemini 96/100/86   RealCOCO 6/12/2

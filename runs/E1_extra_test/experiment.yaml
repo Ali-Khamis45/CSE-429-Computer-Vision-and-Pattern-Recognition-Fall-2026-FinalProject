@@ -1,0 +1,23 @@
+experiment: E1_extra_test
+script: scripts/extra_test.py
+fake_folders:
+- extra_test/fakeChatgpt
+- extra_test/fakeGemini
+real_folders:
+- extra_test/RealCOCO
+- extra_test/Real
+conditions:
+  as_is: images as they are
+  size_matched: shorter side reduced to 1024 px first (never enlarged)
+runs:
+  resnet50: 20261211-0616_resnet50_jpeg
+  linearprobe: 20261210-2114_linearprobe_jpeg
+  cliplora: 20261211-0714_cliplora_jpeg
+  causalmask: 20261210-2140_causalmask_jpeg-2
+  causalclip: 20261210-2225_causalclip_jpeg
+  causalclip-aug: 20261210-2245_causalclip-aug_jpeg
+  linearprobe-aug: 20261210-2242_linearprobe-aug_jpeg
+thresholds: 0.5, and t_95 / t_99 from each run's real holdout logits
+steps: exif_transpose -> RGB -> [condition] -> JPEG quality 95 -> model preprocess
+git_commit: df25be2
+created: '2026-12-20T00:47:13'

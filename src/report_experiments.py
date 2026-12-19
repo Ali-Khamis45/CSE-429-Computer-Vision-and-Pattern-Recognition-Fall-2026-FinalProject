@@ -94,8 +94,13 @@ def extra_test_caption():
     skipped_text = (f" Not read: {len(skipped)} HEIC files ({', '.join(skipped.path.map(lambda p: p.split('/')[-1]))})."
                     if len(skipped) else "")
     return (
-        "Extra test on images from outside GenImage. Fake: ChatGPT and Gemini images made by us with the prompts "
-        "of `results/EXTRA_TEST_GUIDE.md` (\"a photo of a <ImageNet class>\", first image kept). Real: RealCOCO = "
+        "Extra test on images from outside GenImage. Fake: ChatGPT and Gemini images made by us (the collection "
+        "guide `results/EXTRA_TEST_GUIDE.md` asks for \"a photo of a <ImageNet class>\" and the first image; the "
+        "file names show that not every image follows its prompt list). All 100 show one centred animal or "
+        "object, the same 50 subjects for both tools; most ChatGPT images look like studio shots on a plain "
+        "background, the Gemini images like casual photos. COCO photos are everyday scenes with several objects, "
+        "so content and style differ between the fake and the real images, not only how they were made. "
+        "Real: RealCOCO = "
         "200 photos drawn at random (seed 42) from COCO val2017; Real = our own phone photos (when present). "
         f"Images read: {counts}. Every image is turned upright first (EXIF orientation, "
         f"`PIL.ImageOps.exif_transpose`; real photos with a rotation note: {rotated_text}), then re-encoded to JPEG "

@@ -1,0 +1,8 @@
+model,run,0.5,t_95,t_99
+resnet50,20261211-0616_resnet50_jpeg,0.000000,-4.097265,0.524282
+linearprobe,20261210-2114_linearprobe_jpeg,0.000000,-0.870976,1.910647
+cliplora,20261211-0714_cliplora_jpeg,0.000000,-7.589453,-6.366875
+causalmask,20261210-2140_causalmask_jpeg-2,0.000000,-0.727138,1.749983
+causalclip,20261210-2225_causalclip_jpeg,0.000000,-3.035127,5.936658
+causalclip-aug,20261210-2245_causalclip-aug_jpeg,0.000000,-5.125094,4.128675
+linearprobe-aug,20261210-2242_linearprobe-aug_jpeg,0.000000,-1.099154,1.789396

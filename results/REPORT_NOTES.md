@@ -1,12 +1,12 @@
 # Report notes: key messages for the final report
 
-Written by hand and updated after every experiment, like `FINDINGS.md`. Last update: 2026-12-11, after the heatmaps and their deletion test (T6, F9).
+Written by hand and updated after every experiment, like `FINDINGS.md`. Last update: 2026-12-20, after Experiment 4 (training data size: T10, F14, K9) and Experiment 1 (extra test with COCO photos: T7, F12, K10). Each later experiment has a write-up in `docs/experiments/`.
 
 How to read this file:
 - Every point names its sources: a table in [`tables/`](tables/), a figure in [`figures_report/`](figures_report/) and a finding in [`FINDINGS.md`](FINDINGS.md) (F-number). "Figure: none yet" means the figure still has to be made (list in section 5).
 - No number stands here without a source. If a number changes in a table, change it here too.
 - Unless a point says otherwise: `jpeg` protocol, trained on SD v1.4 only, tested on 8 generators with 1,000 real + 1,000 fake images each, accuracy at threshold 0.5. "Unseen (7)" is the mean over the 7 generators that were not trained on. About 2 points on one generator is noise (`FINDINGS.md`, header).
-- Tables: [T1](tables/T1_format_shortcut.md) file format, [T2](tables/T2_main.md) accuracy, [T3](tables/T3_main_ap.md) average precision (AP), [T4](tables/T4_d_settings.md) Model D settings, [T5](tables/T5_threshold.md) thresholds, [T6](tables/T6_faithfulness.md) deletion test of the heatmaps.
+- Tables: [T1](tables/T1_format_shortcut.md) file format, [T2](tables/T2_main.md) accuracy, [T3](tables/T3_main_ap.md) average precision (AP), [T4](tables/T4_d_settings.md) Model D settings, [T5](tables/T5_threshold.md) thresholds, [T6](tables/T6_faithfulness.md) deletion test of the heatmaps, [T7](tables/T7_extra_test.md) extra test (ChatGPT, Gemini, COCO photos), [T10](tables/T10_data_size.md) training data size.
 
 ---
 
@@ -134,7 +134,7 @@ e) **6 GB of GPU memory.** Without gradient checkpointing only batch size 8 fits
 - Three points to state explicitly:
   1. The ResNet-50 does not recover with the same kind of threshold (65.8% -> 66.8%). This agrees with Ojha et al.: the failure of a trained CNN is not only a threshold problem. Table: T5. Finding: F11 (quote and page there), F2.
   2. The papers we read that discuss thresholds (Ojha et al., Wang et al.) calibrate with fake test images. A real-only threshold was **not found in the papers we read**. Do not write "novel". Finding: F11, point 2.
-  3. Main limit: it works because all real images (holdout and test) are ImageNet photos through the same JPEG step. With real photos from another source the 5% false-alarm rate may not hold. Not tested yet. Finding: F11, caveats.
+  3. Main limit: it works because all real images (holdout and test) are ImageNet photos through the same JPEG step. With real photos from another source the 5% false-alarm rate may not hold. First check on 200 COCO photos: it does not hold (8% to 14% called fake at `t_95`; K10). Phone photos not tested yet. Finding: F11, caveats; F12.
 - Other limits to keep: `t_95` costs about 2 points where Model C was already right (SD v1.4, SD v1.5, Wukong); at `t_99` the gain is much smaller (72.9%); one run, one seed. Table: T5. Finding: F11, caveats.
 
 ### K8. Heatmaps: only occlusion passes the deletion test, and even it explains little
@@ -166,9 +166,20 @@ Setup: Model B retrained on 1,000 to 18,000 images per class of the SD v1.4 trai
   3. The seed spread is at most 1.5 points; differences under about 1 point between sizes should not be read. Finding: F14, caveats.
 - Limits to keep: one model on frozen features, one training generator; 3 seeds; `t_95` calls 6.6% to 7.1% of real test images fake at every size. Finding: F14, caveats.
 
+### K10. Extra test: ChatGPT and Gemini images against COCO photos; the real-only threshold does not carry over
+Setup: 50 ChatGPT and 50 Gemini images made by us; 200 COCO val2017 photos (seed 42) as the real images, because our phone photos are not collected yet. Every image turned upright, then the `jpeg` protocol; the seven main-table checkpoints; thresholds from the real ImageNet holdout only. Rates with 95% Wilson intervals. Table: T7. Figure: `E1_extra_test.png`. Finding: F12. Write-up: `docs/experiments/E_extra_test.md`.
+- `t_95` calls 8% (A) to 14% (D v2) of the COCO photos fake instead of 5%; for six of seven models the whole 95% interval is above 5%. On the ImageNet test photos it was 3.4% to 8.8%. Table: T7. Finding: F12.
+- The CLIP models catch 92% to 100% of both tools at `t_95` and 78% to 98% at exactly 5% false alarms on COCO; Model A 76% to 78% and 62% to 64%. AP: CLIP models 86 to 96, Model A 75 to 82 (random: 20). Table: T7. Finding: F12.
+- Model C again: 18% and 20% caught at 0.5, 100% at `t_95` (same pattern as K6 and K7). Table: T7. Finding: F12.
+- Points to state explicitly:
+  1. COCO photos are web photos like ImageNet, so this is a milder test than phone photos. The threshold already fails here; phone photos are still to be tested. Finding: F12.
+  2. The fakes (one centred subject, often studio style) and the COCO photos (everyday scenes) differ in content and style. Do not write "the models detect ChatGPT and Gemini images"; write "the models separate our 100 ChatGPT and Gemini images from 200 COCO photos". Finding: F12, caveats.
+  3. We expected these tools to be hard (at most 80% caught). They were not; the content difference may explain part of it. Finding: F12, verdict.
+- Limits to keep: 50 images per tool, one draw of 200 COCO photos; size difference (COCO shorter side 428 px, fakes 1024 to 1752 px) not closed by the size-matched control; not all fakes follow the prompt list of the guide. Finding: F12, caveats.
+
 ### Placeholders (not tested yet)
 - **Robustness** to JPEG, blur and resizing at test time. Finding: F10.
-- **Extra test set:** our own phone photos and images from newer generators. It also tests point 3 of K7 (does the real-only threshold hold outside ImageNet?). Finding: to be added.
+- **Phone photos** as the real images of the extra test (`extra_test/Real`); the script scores only the new photos. Finding: F12 will be updated.
 
 ---
 
@@ -180,6 +191,8 @@ List of figures for the report. Only the heatmap figures exist so far:
 - Made: heatmap examples, input image + the maps (Grad-CAM, occlusion, attention rollout), one detected fake per generator and two real photos, picked by a fixed rule: `modelA_resnet50_heatmap_examples.png`, `modelB_linear_probe_heatmap_examples.png`, `modelC_clip_lora_heatmap_examples.png`. Deletion curves: the three `*_heatmap_deletion.png`. Finding: F9. To say in the text: the rollout rows of B and C look alike (T6, rank correlation 1.00), and the examples illustrate, they are not the evidence.
 - A figure for K7: accuracy at 0.5 against accuracy at `t_95` per generator for Models A, B and C (numbers from T5), and the logits of real and fake images for Model C with both thresholds drawn in.
 - Already made: accuracy per generator for every model, loss curves for A and C, test accuracy and AP after every epoch for C (`figures_report/INDEX.md`).
+- Made: `E4_data_size.png` (K9: accuracy and AP against training size, error bars over 3 seeds) and `E1_extra_test.png` (K10: false alarms on COCO and fakes caught per tool at `t_95`, with Wilson intervals).
+- Extra test, to make with Experiment 2a: a contact sheet of the ChatGPT and Gemini images that Model C misses and of the real photos it calls fake at `t_95`, with occlusion maps. It should also show a few typical fakes next to typical COCO photos, so the reader sees the content difference (K10, point 2). Real photos of the extra test go only into figures that are not committed if they are our own phone photos.
 
 ---
 
@@ -196,7 +209,7 @@ List of figures for the report. Only the heatmap figures exist so far:
 - A heatmap evaluation must report its fill: with gray Grad-CAM passes for Models A and C, with blur it does not (K8, point 5).
 - Even then two generators stay hard: with `t_95`, Model C is at 54.2% on ADM and 62.4% on VQDM (T5, F11).
 - Future work:
-  - test the real-only threshold on real photos that are not from ImageNet (our own phone photos) and on newer generators (K7, point 3);
+  - test the real-only threshold on our own phone photos (on COCO photos it already fails, K10), and repeat the extra test with real photos of the same subjects as the fakes (K10, point 2);
   - repeat the deletion test with other fills and patch sizes, and with a Grad-CAM variant made for vision transformers (F9, caveats);
   - a coarser, faster occlusion map for the demo, to be used only if it passes the same deletion test (section 3.6);
   - check the leftover format cue with a random pixel shift before the JPEG step, as Kuturin et al. suggest (F1, caveats);
