@@ -1,16 +1,22 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, api } from '../api/client.js'
 import { ErrorBanner } from '../components/ErrorBanner.jsx'
 import { Gallery } from '../components/Gallery.jsx'
 import { Gauge, GaugeLegend } from '../components/Gauge.jsx'
+import { HeatmapControls, HeatmapOverlay } from '../components/Heatmap.jsx'
 import { ImageStage } from '../components/ImageStage.jsx'
 import { fileFromTransfer, validateFile } from '../lib/files.js'
 import { VERDICT_LABEL, fmtInt, generatorName } from '../lib/format.js'
 import { useHealth } from '../state/health.jsx'
-import { fromFile, fromGallery, usePrediction, useSelection } from '../state/selection.jsx'
+import { fromFile, fromGallery, useHeatmap, usePrediction, useSelection } from '../state/selection.jsx'
 import './Detect.css'
 
 const MODEL = 'C'
+
+function deepLink() {
+  const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '')
+  return { img: q.get('img'), heatmap: q.get('hm') === '1' }
+}
 
 export function Detect() {
   const { selection, setSelection } = useSelection()
@@ -39,22 +45,21 @@ export function Detect() {
     [setSelection],
   )
 
-  // Deep link: #/?img=<gallery id> opens that gallery image (handy to prepare demo examples).
+  // Deep link: #/?img=<gallery id> opens that gallery image, &hm=1 also shows its heatmap.
+  const link = useRef(deepLink())
   useEffect(() => {
-    const id = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('img')
-    if (!id || selection) return undefined
+    const { img } = link.current
+    if (!img || selection) return undefined
     const ctrl = new AbortController()
     api
       .gallery({ signal: ctrl.signal })
       .then((items) => {
-        const item = Array.isArray(items) && items.find((i) => i.id === id)
+        const item = Array.isArray(items) && items.find((i) => i.id === img)
         if (item) pick(item)
       })
       .catch(() => {})
     return () => ctrl.abort()
-    // only on first visit
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Paste an image anywhere on the page; a drop outside the stage must not open the file.
   useEffect(() => {
@@ -85,11 +90,73 @@ export function Detect() {
   if (data && !result) error = new ApiError('bad_response')
   const offline = health.phase === 'down' && !error
 
+  // ---------- heatmap ----------
+  const heatmap = useHeatmap(result ? data.image_id : null, MODEL)
+  const [visible, setVisible] = useState(true)
+  const [opacity, setOpacity] = useState(0.7)
+  const [smooth, setSmooth] = useState(true)
+  const showHeatmap = useCallback(() => {
+    setVisible(true)
+    heatmap.run()
+  }, [heatmap])
+
+  useEffect(() => {
+    if (link.current.heatmap && result && heatmap.status === 'idle' && selection?.item?.id === link.current.img) {
+      link.current.heatmap = false
+      showHeatmap()
+    }
+  }, [result, heatmap.status, selection, showHeatmap])
+
+  const overlay =
+    heatmap.status === 'done' && visible && data
+      ? (frame) => (
+          <HeatmapOverlay
+            frame={frame}
+            imageWidth={data.width}
+            imageHeight={data.height}
+            heatmap={heatmap.data}
+            opacity={opacity}
+            smooth={smooth}
+          />
+        )
+      : undefined
+
+  const hmError = heatmap.status === 'error' ? heatmap.error : null
+
   return (
     <div className="detect">
       <div className="detect__main">
         <div className="detect__stage">
-          <ImageStage selection={selection} onFile={takeFile} busy={loading} />
+          <div className="detect__stage-box">
+            <ImageStage
+              selection={selection}
+              onFile={takeFile}
+              busy={loading || heatmap.status === 'loading'}
+              overlay={overlay}
+            />
+          </div>
+
+          {result && (
+            <div className="detect__heatmap">
+              {hmError && (
+                <ErrorBanner
+                  error={hmError}
+                  onRetry={hmError.kind === 'not_found' ? prediction.retry : heatmap.run}
+                  retryLabel={hmError.kind === 'not_found' ? 'Measure again' : 'Try again'}
+                />
+              )}
+              <HeatmapControls
+                state={heatmap}
+                visible={visible}
+                onShow={showHeatmap}
+                onToggle={() => setVisible((v) => !v)}
+                opacity={opacity}
+                onOpacity={setOpacity}
+                smooth={smooth}
+                onSmooth={setSmooth}
+              />
+            </div>
+          )}
         </div>
 
         <aside className="detect__panel" aria-live="polite">
@@ -101,12 +168,8 @@ export function Detect() {
               onDismiss={inputError ? () => setInputError(null) : undefined}
             />
           )}
-          <Readout
-            result={result}
-            data={data}
-            selection={selection}
-            loading={loading}
-          />
+
+          <Readout result={result} data={data} selection={selection} loading={loading} />
         </aside>
       </div>
 

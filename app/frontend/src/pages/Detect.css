@@ -15,7 +15,13 @@
   gap: var(--space-6);
   min-height: 0;
 }
-.detect__stage { min-height: 0; }
+.detect__stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+.detect__stage-box { flex: 1; min-height: 0; }
 .detect__panel {
   display: flex;
   flex-direction: column;
@@ -98,6 +104,13 @@
 .readout__check.is-right::first-letter { color: var(--ok); }
 .readout__check.is-wrong::first-letter { color: var(--bad); }
 
+.detect__heatmap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  flex-shrink: 0;
+}
+
 /* ---------- short screens (laptops) ---------- */
 @media (max-height: 900px) {
   .detect { gap: var(--space-3); padding-top: var(--space-4); padding-bottom: var(--space-3); }
@@ -114,6 +127,6 @@
 @media (max-width: 1100px) {
   .detect { height: auto; }
   .detect__main { grid-template-columns: 1fr; }
-  .detect__stage { height: 60vh; }
+  .detect__stage-box { height: 60vh; flex: none; }
   .detect__panel { overflow: visible; }
 }

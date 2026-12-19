@@ -2,7 +2,7 @@ import { MESSAGES } from '../api/client.js'
 import './ErrorBanner.css'
 
 // One plain message per error kind, with an optional retry.
-export function ErrorBanner({ error, onRetry, onDismiss }) {
+export function ErrorBanner({ error, onRetry, onDismiss, retryLabel = 'Try again' }) {
   if (!error) return null
   const message = error.kind ? error.message || MESSAGES[error.kind] : MESSAGES.server
   return (
@@ -11,7 +11,7 @@ export function ErrorBanner({ error, onRetry, onDismiss }) {
       <p className="error-banner__text">{message}</p>
       {onRetry && (
         <button type="button" className="btn btn--ghost error-banner__btn" onClick={onRetry}>
-          Try again
+          {retryLabel}
         </button>
       )}
       {onDismiss && (
