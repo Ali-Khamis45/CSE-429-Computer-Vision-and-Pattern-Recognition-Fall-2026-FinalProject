@@ -147,7 +147,7 @@ def test_predict_errors(client, models):
 # ---- the routes that are not built yet -------------------------------------------------------
 
 @pytest.mark.parametrize("method, path", [
-    ("post", "/api/heatmap"), ("get", "/api/gallery"),
+    ("get", "/api/gallery"),
     ("get", "/api/gallery/midjourney_fake_1/image"), ("get", "/api/gallery/midjourney_fake_1/thumb"),
     ("get", "/api/results"), ("get", "/api/results/figures/x.png"), ("get", "/api/about"),
 ])

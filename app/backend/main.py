@@ -7,7 +7,7 @@ Start it from the project root:
     .venv\\Scripts\\python -m uvicorn app.backend.main:app --port 8000
 or double-click run_app.bat.
 
-State of the work: /api/health and /api/predict work; the other routes answer
+State of the work: /api/health, /api/predict and /api/heatmap work; the other routes answer
 501 ("not built yet") until their part is added.
 """
 import math
@@ -20,6 +20,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.datastructures import UploadFile
 
+from app.backend import heatmap as heatmap_code
 from app.backend import preprocess
 from app.backend.cache import ImageCache
 from app.backend.gallery import build_gallery
@@ -173,8 +174,22 @@ async def predict(request: Request):
 
 
 @app.post("/api/heatmap")
-def heatmap():
-    not_built_yet("heatmap")
+async def heatmap(request: Request):
+    started = time.perf_counter()
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    if not isinstance(body, dict) or not isinstance(body.get("image_id"), str):
+        error(400, "Send JSON with an 'image_id' (from /api/predict) and, if you like, a 'model'.")
+    letters = parse_models(body.get("model"))
+    if len(letters) != 1:
+        error(400, "model must be one letter: A, B or C.")
+    img = find_image(body["image_id"])
+    # 225 runs of the model: about 2.3 seconds for B and C on our GPU
+    answer = await run_in_threadpool(heatmap_code.heatmap, state.models, letters[0], img)
+    return {"image_id": body["image_id"], "model": letters[0], **answer,
+            "time_ms": round(1000 * (time.perf_counter() - started), 1)}
 
 
 @app.get("/api/gallery")

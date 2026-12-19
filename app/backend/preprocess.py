@@ -96,3 +96,28 @@ def cnn_input(img):
     img = img.crop((left, top, left + SIZE, top + SIZE))
     pixels = torch.from_numpy(np.array(img)).permute(2, 0, 1)      # height x width x 3 -> 3 x height x width
     return (pixels.float() / 255 - IMAGENET_MEAN) / IMAGENET_STD
+
+
+def crop_box(letter, width, height):
+    """[x0, y0, x1, y1]: the square of the image that a model sees, in pixels of the image itself.
+
+    Both kinds of model resize the image so that its shorter side has a fixed
+    length and then cut out the central 224 x 224 square:
+        Models B and C  shorter side to 224 (the CLIP preprocess of open_clip / torchvision)
+        Model A         shorter side to 256 (src/data.py resize_shorter_side)
+    The arithmetic below is the one of those two functions, so the box is exact
+    up to the rounding to whole pixels.
+    """
+    if letter == "A":
+        scale = RESNET_RESIZE / min(width, height)
+        new_width = max(RESNET_RESIZE, round(width * scale))
+        new_height = max(RESNET_RESIZE, round(height * scale))
+        left, top = (new_width - SIZE) // 2, (new_height - SIZE) // 2
+    else:
+        if width <= height:
+            new_width, new_height = SIZE, int(SIZE * height / width)
+        else:
+            new_width, new_height = int(SIZE * width / height), SIZE
+        left, top = int(round((new_width - SIZE) / 2.0)), int(round((new_height - SIZE) / 2.0))
+    to_x, to_y = width / new_width, height / new_height          # resized pixels -> original pixels
+    return [round(left * to_x), round(top * to_y), round((left + SIZE) * to_x), round((top + SIZE) * to_y)]

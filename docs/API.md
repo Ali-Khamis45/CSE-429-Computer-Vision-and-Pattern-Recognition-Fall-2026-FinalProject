@@ -16,7 +16,7 @@ returns the examples behaves like the real server.
 |---|---|
 | `GET /api/health` | works |
 | `POST /api/predict` | works |
-| `POST /api/heatmap` | not built yet, answers 501 |
+| `POST /api/heatmap` | works |
 | `GET /api/gallery`, `/api/gallery/{id}/image`, `/api/gallery/{id}/thumb` | not built yet, answer 501 |
 | `GET /api/results`, `/api/results/figures/{name}` | not built yet, answer 501 |
 | `GET /api/about` | not built yet, answers 501 |
@@ -133,7 +133,7 @@ thresholds of the three models. `time_ms` is made up.)
 ## POST /api/heatmap
 
 The occlusion heatmap of one image for one model: which parts of the image push the model towards
-"fake". It takes about 2.3 seconds for Model B or C on our laptop GPU and about 0.3 seconds for
+"fake". It takes about 2.4 seconds for Model B or C on our laptop GPU and about 0.3 seconds for
 Model A, so show a spinner.
 
 **Request** (`application/json`)
@@ -192,10 +192,14 @@ Model A, so show a spinner.
   - Model A: the shorter side is resized to 256 pixels and the central 224 x 224 square is cut
     out. So the box is a centered square with 87.5% of the shorter side. Example image
     (1024 x 1024): `[64, 64, 960, 960]`. A photo of 1500 x 1000: `[312, 62, 1188, 938]`.
-- `overlay_png_base64`: a PNG picture (448 x 448 pixels) of the `crop_box` square with the heatmap drawn on
+- `overlay_png_base64`: a PNG picture (448 x 448 pixels, about 150 to 200 KB) of the `crop_box` square with the heatmap drawn on
   top, as base64 without a `data:` prefix. Use it as
   `<img src={"data:image/png;base64," + overlay_png_base64}>`. The frontend can show this picture
   as it is, or draw its own overlay from `grid` and `crop_box`.
+  How the picture is drawn (the same way as the heatmap figures of our report): a pale gray copy of
+  the image, and on it one colour (orange) that is stronger where the map is higher. Only positive
+  values are drawn, scaled so that the highest cell of this image has the full colour. If no cell
+  is positive, the picture is only the gray image.
 - 404 if the `image_id` is unknown or has expired.
 
 ---
