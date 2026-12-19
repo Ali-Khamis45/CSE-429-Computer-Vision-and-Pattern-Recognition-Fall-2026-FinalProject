@@ -79,6 +79,52 @@ export function usePrediction(models) {
     return () => ctrl.abort()
   }, [selection, models, cache, attempt])
 
-  const retry = useCallback(() => setAttempt((n) => n + 1), [])
+  // Retry always asks the backend again (it may have restarted and forgotten the image_id).
+  const retry = useCallback(() => {
+    if (selection) cache.delete(`${selection.key}|predict|${models}`)
+    setAttempt((n) => n + 1)
+  }, [selection, models, cache])
   return { ...state, retry }
+}
+
+function checkHeatmap(data) {
+  const okGrid = Array.isArray(data?.grid) && data.grid.length > 0 && data.grid.every(Array.isArray)
+  const okBox = Array.isArray(data?.crop_box) && data.crop_box.length === 4 && data.crop_box.every(Number.isFinite)
+  if (!okBox || (!okGrid && !data?.overlay_png_base64)) throw new ApiError('bad_response')
+  return data
+}
+
+/** POST /api/heatmap for the image of a finished prediction. Runs only when run() is called. */
+export function useHeatmap(imageId, model = 'C') {
+  const { selection, cache } = useSelection()
+  const key = selection && imageId ? `${selection.key}|heatmap|${model}|${imageId}` : null
+  const [state, setState] = useState({ status: 'idle', key })
+  const ctrlRef = useRef(null)
+
+  useEffect(() => {
+    ctrlRef.current?.abort()
+    const hit = key ? cache.get(key) : null
+    setState(hit ? { status: 'done', data: hit, key } : { status: 'idle', key })
+    return () => ctrlRef.current?.abort()
+  }, [key, cache])
+
+  const run = useCallback(() => {
+    if (!key) return
+    ctrlRef.current?.abort()
+    const ctrl = new AbortController()
+    ctrlRef.current = ctrl
+    setState({ status: 'loading', startedAt: performance.now(), key })
+    api
+      .heatmap(imageId, model, { signal: ctrl.signal })
+      .then(checkHeatmap)
+      .then((data) => {
+        cache.set(key, data)
+        setState({ status: 'done', data, key })
+      })
+      .catch((error) => {
+        if (!isAbort(error)) setState({ status: 'error', error, key })
+      })
+  }, [key, imageId, model, cache])
+
+  return state.key === key ? { ...state, run } : { status: 'idle', key, run }
 }
