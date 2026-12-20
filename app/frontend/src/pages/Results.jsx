@@ -44,7 +44,12 @@ function splitFigure(f) {
   const m = /^(.*?)\.\s+(.+)$/.exec(f.caption ?? '')
   const who = m ? m[1] : ''
   const variant = /^([A-Z][^:]*):/.exec(who)?.[1] ?? ''
-  return { letter, who, variant, what: m ? m[2] : f.caption || f.name }
+  let what = m ? m[2] : f.caption || f.name
+  // A figure of an experiment ("E3_robustness.png") belongs to no single model, and the backend
+  // sends its file name as the caption: turn the name into words.
+  const e = /^E(\d+)[a-z]?_(.+?)(\.\w+)?$/.exec(what ?? '')
+  if (e) what = `Experiment ${e[1]}: ${e[2].replaceAll('_', ' ')}.`
+  return { letter, who, variant, what }
 }
 
 export function Results() {
@@ -64,6 +69,8 @@ export function Results() {
     if (!g) byModel.push((g = { letter: info.letter, items: [] }))
     g.items.push({ ...f, ...info })
   }
+  // figures that belong to no single model (letter '') come after the models
+  byModel.sort((a, b) => Number(!a.letter) - Number(!b.letter))
   // A figure of a variant of the model ("B + aug", "D v1", "... on the original files") says so
   // above its caption; a figure of the model itself (variant = the letter alone) does not.
   for (const g of byModel) {
@@ -75,6 +82,7 @@ export function Results() {
     }
   }
   const modelName = (letter) => {
+    if (!letter) return 'Experiments' // never match an empty letter to a model
     const m = (about?.models ?? []).find((x) => String(x.id).startsWith(letter))
     return m?.short_name ? splitShortName(m.short_name, letter).name : ''
   }
@@ -148,9 +156,9 @@ export function Results() {
             <h2>Figures</h2>
           </header>
           {byModel.map((g) => (
-            <div key={g.letter} className="figs">
+            <div key={g.letter || 'experiments'} className="figs">
               <p className="figs__who">
-                <span className="figs__letter">{g.letter}</span>
+                {g.letter && <span className="figs__letter">{g.letter}</span>}
                 {modelName(g.letter) && <span className="figs__name">{modelName(g.letter)}</span>}
               </p>
               <ul className="figs__list">
