@@ -381,20 +381,30 @@ def is_set(value):
 
 
 def count_part(sheet, part_name, error_column, weight_column=None):
-    """Error rate per tag among the reviewed rows. With weights (part b) the sample is re-weighted."""
+    """Error rate per tag among the reviewed rows, plus two reference rows per class: "(all reviewed)"
+    and "(no tag)". With weights (the samples) the rate is re-weighted, and its 95% Wilson interval
+    uses the effective sample size n_eff = (sum w)^2 / sum w^2 (Kish), so rows with large weights
+    count for less than one row each."""
     reviewed = sheet[sheet.reviewed.map(is_set)]
     rows = []
     for kind, tags in (("real", REAL_TAGS), ("fake", FAKE_TAGS)):
         part = reviewed[reviewed.kind == kind]
-        for tag in tags:
-            has = part[f"{kind}_{tag}"].map(is_set)
-            errors = part[error_column].map(is_set)
+        errors = part[error_column].map(is_set)
+        tagged = pd.DataFrame({tag: part[f"{kind}_{tag}"].map(is_set) for tag in tags}, index=part.index)
+        groups = [("(all reviewed)", pd.Series(True, index=part.index))]
+        groups += [(tag, tagged[tag]) for tag in tags]
+        groups += [("(no tag)", ~tagged.any(axis=1))]
+        for tag, has in groups:
             n_tag, n_err = int(has.sum()), int((has & errors).sum())
             row = {"part": part_name, "kind": kind, "tag": tag, "reviewed": len(part), "with_tag": n_tag,
                    "errors_with_tag": n_err, "errors_reviewed": int(errors.sum())}
             if weight_column:
-                w = part[weight_column].astype(float)
-                row["weighted_error_rate"] = (w[has & errors].sum() / w[has].sum()) if n_tag else np.nan
+                w = part.loc[has, weight_column].astype(float)
+                rate = (w[errors[has]].sum() / w.sum()) if n_tag else np.nan
+                n_eff = (w.sum() ** 2 / (w ** 2).sum()) if n_tag else 0.0
+                row["weighted_error_rate"], row["n_eff"] = rate, n_eff
+                row["ci_low"], row["ci_high"] = (metrics.wilson_interval(rate * n_eff, n_eff) if n_tag
+                                                 else (np.nan, np.nan))
             else:
                 row["error_rate"] = n_err / n_tag if n_tag else np.nan
                 row["ci_low"], row["ci_high"] = metrics.wilson_interval(n_err, n_tag)
@@ -549,9 +559,10 @@ def count():
         tables.append(count_part(sheet, "GenImage (A, B and C all wrong, t_95)", "is_error", weight))
     table = pd.concat(tables, ignore_index=True)
     table.to_csv(OUT / "tag_counts.csv", index=False, float_format="%.4f")
-    reviewed = table.groupby("part").reviewed.max()
-    for part, n in reviewed.items():
-        print(f"{part}: {n} rows reviewed (real and fake together: see tag_counts.csv)")
+    per_kind = table.groupby(["part", "kind"], sort=False).reviewed.first()     # same count on every tag row
+    for part in table["part"].unique():
+        counts = per_kind[part]
+        print(f"{part}: {counts.sum()} rows reviewed ({counts['real']} real, {counts['fake']} fake; see tag_counts.csv)")
     print(f"wrote {(OUT / 'tag_counts.csv').relative_to(config.ROOT)}")
 
 

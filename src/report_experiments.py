@@ -225,9 +225,14 @@ ERROR_CAPTION = (
     "GenImage test images that all three of Models A, B and C get wrong at their own t_95, per generator "
     "(1,000 real + 1,000 fake each). Lists of every error, the tag sheets and the contact sheets are in "
     "`results/error_analysis/`; pictures that show real photos of the extra test are kept out of git "
-    "(`extra_test/Real_private/`). Tags are given by hand; the error rate per tag is the share of the tagged "
-    "images with that tag that are errors (part b: the tag sheet is a random sample of 20 errors and 20 other "
-    "images per generator and class, re-weighted to the group sizes).")
+    "(`extra_test/Real_private/`). Parts c and d: error rate per tag on the 60-row tagging samples "
+    "(`tags_sample.csv`). The tags were proposed by a vision-language model in a separate session that saw only "
+    "the images and their row numbers, blind to the group (error or comparison); 10 rows per sample were checked "
+    "by eye and none was corrected. Error rate = weighted share of the tagged images that are errors, re-weighted "
+    "to the full sets (part c: Model C's false alarms among the 200 random COCO photos; part d: images wrong for "
+    "all three models among the 8,000 real or 8,000 fake GenImage test images); in brackets a 95% Wilson interval "
+    "on the effective sample size of the weighted rows. (all reviewed) = every tagged row of that class, "
+    "(no tag) = rows with none of the tags. The samples are small: read only large differences.")
 
 
 def error_parts():
@@ -255,18 +260,23 @@ def error_parts():
     counts = E2_DIR / "tag_counts.csv"
     if counts.exists():
         t = pd.read_csv(counts)
-        t = t[t.with_tag > 0]
-        if len(t):
-            rows = []
-            for r in t.itertuples():
-                if "error_rate" in t.columns and pd.notna(getattr(r, "error_rate", float("nan"))):
-                    rate = f"{100 * r.error_rate:.0f} ({100 * r.ci_low:.0f}-{100 * r.ci_high:.0f})"
-                else:
-                    rate = f"{100 * r.weighted_error_rate:.0f} (weighted)"
-                rows.append([r.part, r.kind, r.tag, r.reviewed, r.with_tag, r.errors_with_tag, rate])
-            parts.append(("Error rate per tag (tagged by hand; only rows marked as reviewed)",
-                          ["Part", "Class", "Tag", "Rows reviewed", "With tag", "Errors with tag",
-                           "Error rate (%)"], rows, 3))
+        rate_column = "weighted_error_rate" if "weighted_error_rate" in t.columns else "error_rate"
+
+        def fmt(v):
+            return MISSING if pd.isna(v) else (f"{100 * v:.1f}" if v >= 0.01 or v == 0 else f"{100 * v:.2f}")
+
+        titles = {"extra": "Part c, extra test: Model C's false-alarm rate at t_95 per tag (random COCO photos)",
+                  "GenImage": "Part d, GenImage test: rate of images wrong for all three models at t_95 per tag"}
+        for key, title in titles.items():
+            g = t[t.part.str.startswith(key) & (t.reviewed > 0)
+                  & ((t.with_tag > 0) | t.tag.str.startswith("("))]
+            if g.empty:
+                continue
+            rows = [[r.kind, r.tag, r.with_tag, r.errors_with_tag,
+                     f"{fmt(getattr(r, rate_column))} ({fmt(r.ci_low)}-{fmt(r.ci_high)})"]
+                    for r in g.itertuples()]
+            parts.append((title, ["Class", "Tag", "Tagged rows", "Errors among them", "Error rate (%), 95% CI"],
+                          rows, 2))
     return parts
 
 
