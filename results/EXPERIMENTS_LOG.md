@@ -413,3 +413,8 @@ Scripts: `scripts/heatmaps.py`, `src/heatmaps.py`. Table: `results/tables/T6_fai
 ## 2026-12-20: Size test, timing (no result seen)
 - `size_test.py --timing 32` (512 images, 2 conditions, Models B and C, batch 16): 63.7 s with 4 workers = 0.124 s per image, so about 33 minutes for all 16,000 images; with 8 workers slower (0.191 s per image). At most 2.39 GB of GPU memory.
 - By the rule written in the plan, the run uses 500 images per generator and arm (seed 42). That is still about 17 minutes of scoring plus about 2 minutes for starting workers and the check, so over the 15-minute limit: asked Nadeen before running.
+- Nadeen's answer: run all 1,000 images per generator and arm, so the size test matches every other table (this replaces the 500 rule of the plan; decided before any result was seen). Estimate about 35 minutes.
+
+## 2026-12-20: Error analysis, numbered contact sheets for tagging
+- New step `error_analysis.py sheets`: one contact sheet per `tags_sample.csv` (60 images, 10 x 6), the number above each image = its row in the CSV (1 = first row below the header). Labels show only real or fake (and the generator for 2b), not whether the image is an error; the order follows the CSV, which is grouped by stratum.
+- 2a sheet (real COCO photos): `extra_test/Real_private/error_analysis/extra/tags_sample_sheet.jpg`, not in git. 2b sheet: `results/error_analysis/genimage/tags_sample_sheet.jpg`. Nadeen tags 2a, Ali tags 2b.

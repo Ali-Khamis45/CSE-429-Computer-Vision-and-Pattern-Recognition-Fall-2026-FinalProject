@@ -1,6 +1,6 @@
 """Experiment 2: error analysis (table T8, finding F13).
 
-Two steps:
+Main steps (see also "sample" and "sheets" below):
 
   export   writes the lists of errors, the tag sheets to fill in by hand, contact
            sheets and (part a) occlusion heatmaps
@@ -33,11 +33,14 @@ reviewed = 1 when a row has been looked at.
 
 Tagging by hand: the "sample" step cuts every tag sheet with more than 60 rows to a
 seed-42 sample of 60 (tags_sample.csv, with a weight per row); fill that one. "count"
-uses tags_sample.csv where it exists and re-weights it.
+uses tags_sample.csv where it exists and re-weights it. The "sheets" step draws one
+numbered contact sheet per sample (tags_sample_sheet.jpg; number = row in the CSV); the
+extra one shows real photos and goes to extra_test/Real_private/.
 
 Run:  .venv\\Scripts\\python scripts\\error_analysis.py export                 (parts a and b)
       .venv\\Scripts\\python scripts\\error_analysis.py export --part extra    (part a only)
       .venv\\Scripts\\python scripts\\error_analysis.py sample                 (60-row sheets to tag)
+      .venv\\Scripts\\python scripts\\error_analysis.py sheets                 (numbered contact sheets)
       .venv\\Scripts\\python scripts\\error_analysis.py count                  (after tagging)
 """
 import argparse
@@ -439,6 +442,40 @@ def hand_sample():
               .to_string())
 
 
+def numbered_sheets(columns=10):
+    """One numbered contact sheet per tags_sample.csv, for tagging by hand. The number under each
+    image is its row in the CSV, counted from 1 below the header (in a spreadsheet: line number + 1).
+    Only the number and real/fake (which tag columns apply) are shown, not whether the image is an
+    error, so the sheet does not steer the tagging. The extra sheet shows real photos: it goes to
+    extra_test/Real_private/ (not in git); the GenImage sheet goes next to its CSV."""
+    written = []
+    for part, folder in (("extra", PRIVATE / "extra"), ("genimage", OUT / "genimage")):
+        path = OUT / part / "tags_sample.csv"
+        if not path.exists():
+            continue
+        sheet = pd.read_csv(path)
+        n_rows = int(np.ceil(len(sheet) / columns))
+        fig, axes = plt.subplots(n_rows, columns, figsize=(2.3 * columns, 2.55 * n_rows + 0.5), dpi=120,
+                                 squeeze=False)
+        for ax in axes.flat:
+            ax.axis("off")
+        for number, (ax, row) in enumerate(zip(axes.flat, sheet.itertuples()), start=1):
+            ax.imshow(thumbnail(row.path, size=300))
+            what = row.kind if part == "extra" else f"{row.kind} · {row.generator}"
+            ax.set_title(f"#{number}", fontsize=13, fontweight="bold", color=TEXT, loc="left", pad=3)
+            ax.set_title(what, fontsize=8, color=TEXT_SOFT, loc="right", pad=4)
+        fig.suptitle(f"{part}/tags_sample.csv: {len(sheet)} images, number = row in the CSV (1 = first row "
+                     f"below the header)", x=0.01, ha="left", fontsize=12, fontweight="bold", color=TEXT)
+        fig.tight_layout(rect=(0, 0, 1, 0.985))
+        out = folder / "tags_sample_sheet.jpg"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(out, bbox_inches="tight", pil_kwargs={"quality": 88})
+        plt.close(fig)
+        written.append(out)
+        print(f"wrote {out.relative_to(config.ROOT)} ({len(sheet)} images)")
+    return written
+
+
 def count():
     """Counts tags_sample.csv where it exists (weighted), else tags.csv."""
     tables = []
@@ -467,7 +504,7 @@ def count():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("step", choices=["export", "sample", "count"])
+    parser.add_argument("step", choices=["export", "sample", "sheets", "count"])
     parser.add_argument("--part", choices=["extra", "genimage", "both"], default="both",
                         help="extra = part a (re-run it when phone photos are added), genimage = part b")
     parser.add_argument("--no-heatmaps", action="store_true", help="without the occlusion maps (no GPU)")
@@ -477,6 +514,9 @@ def main():
         return
     if args.step == "sample":
         hand_sample()
+        return
+    if args.step == "sheets":
+        numbered_sheets()
         return
     runs_by_letter = model_runs()
     model_c = None if args.no_heatmaps else ModelC(runs_by_letter["C"])
