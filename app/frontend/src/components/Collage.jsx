@@ -1,7 +1,8 @@
 // The picture on the empty Detect page: two torn photos taped side by side, one real and one
-// generated, both from our own gallery and both printed the same way, so nothing in the picture
-// says which is which. A pen loop runs across both; a sticker on the seam marks the footnote.
-// Clicking a photo loads that gallery image into the detector.
+// generated, both from our own gallery. Both are printed as the same halftone, one in warm dots
+// and one in teal dots, and which photo gets the warm dots is picked at random on every page
+// load, so the colour does not say which is which. A pen loop runs across both; a sticker on the
+// seam marks the footnote. Clicking a photo loads that gallery image into the detector.
 import { useEffect, useState } from 'react'
 import { api, isAbort } from '../api/client.js'
 import { treatedPhoto } from '../lib/collage.js'
@@ -12,6 +13,9 @@ import './Collage.css'
 // Which gallery images to show. If one is missing on this computer, the first real photo and
 // the first generated image of the gallery are used instead.
 export const COLLAGE = { real: 'biggan_real_1', made: 'chatgpt_03', subject: 'dogs' }
+
+// Picked once when the page loads (not on every render): the dot colour of each photo.
+const TONES = Math.random() < 0.5 ? { real: 'warm', made: 'teal' } : { real: 'teal', made: 'warm' }
 
 // Everything is drawn in one 1240 x 560 box, so the collage scales as a whole.
 // Corners go clockwise from the top left. The two pieces overlap along the tear in the middle.
@@ -71,8 +75,8 @@ function useCollageItems() {
   return items
 }
 
-/** The treated picture of one gallery item as a data URL, or null while it is made. */
-function useTreated(item, piece) {
+/** The halftone picture of one gallery item as a data URL, or null while it is made. */
+function useTreated(item, piece, tone) {
   const [src, setSrc] = useState(null)
   const url = item?.image_url
   useEffect(() => {
@@ -82,6 +86,7 @@ function useTreated(item, piece) {
     }
     const ctrl = new AbortController()
     treatedPhoto(url, {
+      tone,
       w: Math.round(piece.box.w * 1.5),
       h: Math.round(piece.box.h * 1.5),
       focus: piece.focus,
@@ -91,7 +96,7 @@ function useTreated(item, piece) {
       .then(setSrc)
       .catch(() => {})
     return () => ctrl.abort()
-  }, [url, piece])
+  }, [url, piece, tone])
   return src
 }
 
@@ -134,8 +139,8 @@ function Piece({ piece, id, src, label, onPick }) {
 /** onPick(item) is called with the gallery item of the photo that was clicked. */
 export function Collage({ onPick, onReady }) {
   const items = useCollageItems()
-  const left = useTreated(items?.real, LEFT)
-  const right = useTreated(items?.made, RIGHT)
+  const left = useTreated(items?.real, LEFT, TONES.real)
+  const right = useTreated(items?.made, RIGHT, TONES.made)
 
   // Tell the page whether the planned pair is shown, so the footnote can name the subject.
   useEffect(() => {

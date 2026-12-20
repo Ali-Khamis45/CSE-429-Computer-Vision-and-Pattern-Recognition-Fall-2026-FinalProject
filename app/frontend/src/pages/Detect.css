@@ -1,4 +1,4 @@
-/* The page fills the window under the breadcrumb: headline, picture, strip. No scrolling at
+/* The page fills the window under the top bar: headline, picture, strip. No scrolling at
    1920 x 1080 or 1366 x 768. */
 .detect {
   position: relative;
@@ -78,8 +78,6 @@
   font-weight: 500;
   line-height: 1;
 }
-/* Before a verdict nothing on the page is warm. */
-.start__note b { color: var(--teal); }
 
 /* ---------- result ---------- */
 .detect__head--result {

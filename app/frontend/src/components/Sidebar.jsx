@@ -1,9 +1,8 @@
-// The teal slab on the left: name, pages, sample library, backend status.
-import { Fragment } from 'react'
-import { DEMO_MODELS, USE_MOCK } from '../config.js'
+// The teal slab on the left: name, pages, sample library, and a warning when the backend is offline.
+import { USE_MOCK } from '../config.js'
 import { loopPath } from '../lib/shapes.js'
 import { ROUTES } from '../router.js'
-import { isGpu, useHealth } from '../state/health.jsx'
+import { useHealth } from '../state/health.jsx'
 import { IconBook, IconCompare, IconDetect, IconGrid, IconResults } from './icons.jsx'
 import './Sidebar.css'
 
@@ -32,12 +31,7 @@ export function Sidebar({ route }) {
         <NavLink r={library} current={route === 'library'} />
       </nav>
 
-      <div className="side__foot">
-        <Status />
-        <p className="side__course">
-          CSE 429 <span aria-hidden="true">/</span> Fall 2026
-        </p>
-      </div>
+      <Offline />
     </aside>
   )
 }
@@ -53,46 +47,21 @@ function NavLink({ r, current }) {
 }
 
 /**
- * From GET /api/health: a dot and one line ("GPU online", "CPU online" or "Backend offline"),
- * then the loaded models on their own line. Online is a filled dot, offline a hollow one in a
- * dark block, so the two differ by shape and by word, not only by colour.
+ * The bottom of the slab is empty while the backend answers. When GET /api/health fails, a dark
+ * block with a hollow dot says "Backend offline"; it goes away by itself when the backend
+ * answers again. The dev server with fake answers (VITE_USE_MOCK=true) says "Mock data" here.
  */
-function Status() {
-  const { phase, health } = useHealth()
-
-  let tone = 'checking'
-  let label = 'Checking backend'
-  let title = 'Waiting for /api/health'
-  if (phase === 'down') {
-    tone = 'down'
-    label = 'Backend offline'
-    title = 'GET /api/health failed. Start the backend on port 8000.'
-  } else if (phase === 'up') {
-    tone = health.status === 'ok' ? 'up' : 'warn'
-    label = `${isGpu(health) ? 'GPU' : 'CPU'} online`
-    const mem = Number(health.gpu_memory_mb) > 0 ? `, ${Math.round(health.gpu_memory_mb)} MB GPU memory` : ''
-    title = `${health.device ?? 'unknown device'}${mem}, status ${health.status}`
-  }
-  const loaded = new Set(health?.models_loaded ?? [])
-
+function Offline() {
+  const { phase } = useHealth()
   return (
-    <div className={`status status--${tone}`} title={title} role="status" aria-live="polite">
-      <p className="status__line">
-        <span className="status__dot" aria-hidden="true" />
-        <span className="status__label">{label}</span>
-        {USE_MOCK && <span className="status__mock">Mock</span>}
-      </p>
-      {phase === 'up' && (
-        <p className="status__models" aria-label={`Models loaded: ${[...loaded].join(', ') || 'none'}`}>
-          Models
-          {DEMO_MODELS.map((m, i) => (
-            <Fragment key={m}>
-              <span aria-hidden="true">{i ? '·' : ''}</span>
-              {/* a model that did not load is struck through */}
-              <b className={loaded.has(m) ? '' : 'is-off'}>{m}</b>
-            </Fragment>
-          ))}
+    <div className="side__foot" role="status" aria-live="polite">
+      {phase === 'down' ? (
+        <p className="status" title="GET /api/health failed. Start the backend on port 8000.">
+          <span className="status__dot" aria-hidden="true" />
+          Backend offline
         </p>
+      ) : (
+        USE_MOCK && <p className="side__mock">Mock data</p>
       )}
     </div>
   )

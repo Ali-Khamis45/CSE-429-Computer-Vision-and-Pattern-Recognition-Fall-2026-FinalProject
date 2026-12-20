@@ -1,11 +1,11 @@
 // The two photos of the collage on the Detect page. They are images from our own gallery
 // (GET /api/gallery/{id}/image), treated in the browser so they sit in the palette.
-// Both get exactly the same treatment, a grainy ink-and-paper print, so the picture does not
-// say which of the two was generated. Nothing is stored: no image file of the collage exists
-// in the repository.
+// Both get the same halftone, one in warm dots and one in teal dots. Which photo gets which
+// colour is chosen at random by the page, so the colour does not say which one was generated.
+// Nothing is stored: no image file of the collage exists in the repository.
 
 const INK = [11, 19, 43]
-const PAPER = [230, 236, 243]
+export const DOTS = { warm: '#ff8a5b', teal: '#5bc0be' }
 
 async function loadBitmap(url, signal) {
   const res = await fetch(url, { signal })
@@ -40,33 +40,49 @@ function brightness(canvas) {
   return out
 }
 
-/** Black-and-white print with film grain: dark pixels become ink, light pixels become paper. */
-function print(canvas) {
+/** Halftone: one dot per cell on ink, larger where the picture is brighter. Rows are staggered. */
+function halftone(canvas, colour, cell = 9) {
   const { width, height } = canvas
-  const ctx = canvas.getContext('2d')
   const lum = brightness(canvas)
-  const img = ctx.createImageData(width, height)
-  let seed = 20261220
-  for (let i = 0; i < lum.length; i += 1) {
-    seed = (seed * 1664525 + 1013904223) >>> 0 // cheap fixed noise: the same grain every time
-    const grain = (seed / 4294967296 - 0.5) * 0.1
-    // more contrast than the snapshot has, like a photocopy
-    const t = Math.min(1, Math.max(0, (lum[i] - 0.5) * 1.22 + 0.5 + grain))
-    img.data[i * 4] = INK[0] + (PAPER[0] - INK[0]) * t
-    img.data[i * 4 + 1] = INK[1] + (PAPER[1] - INK[1]) * t
-    img.data[i * 4 + 2] = INK[2] + (PAPER[2] - INK[2]) * t
-    img.data[i * 4 + 3] = 255
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = `rgb(${INK.join(' ')})`
+  ctx.fillRect(0, 0, width, height)
+  ctx.fillStyle = colour
+  const rowH = cell * 0.866 // rows of a triangular grid
+  for (let row = 0; row * rowH < height + cell; row += 1) {
+    const cy = row * rowH
+    for (let col = -1; col * cell < width + cell; col += 1) {
+      const cx = col * cell + (row % 2 ? cell / 2 : 0)
+      // average brightness around the cell centre (5 samples)
+      let sum = 0
+      let n = 0
+      for (const [dx, dy] of [[0, 0], [-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) {
+        const x = Math.round(cx + dx * cell)
+        const y = Math.round(cy + dy * cell)
+        if (x >= 0 && y >= 0 && x < width && y < height) {
+          sum += lum[y * width + x]
+          n += 1
+        }
+      }
+      if (!n) continue
+      const t = Math.min(1, Math.max(0, (sum / n - 0.12) * 1.25))
+      const r = cell * 0.62 * Math.sqrt(t)
+      if (r < 0.6) continue
+      ctx.beginPath()
+      ctx.arc(cx, cy, r, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
-  ctx.putImageData(img, 0, 0)
   return canvas
 }
 
 /**
- * Loads a gallery image and returns the printed copy as a data URL. w, h: size in canvas pixels.
+ * Loads a gallery image and returns the halftone copy as a data URL.
+ * tone: 'warm' or 'teal' (the colour of the dots). w, h: size in canvas pixels.
  */
-export async function treatedPhoto(url, { w, h, focus, zoom, signal }) {
+export async function treatedPhoto(url, { tone, w, h, focus, zoom, signal }) {
   const bitmap = await loadBitmap(url, signal)
-  const canvas = print(cover(bitmap, w, h, { focus, zoom }))
+  const canvas = halftone(cover(bitmap, w, h, { focus, zoom }), DOTS[tone])
   bitmap.close?.()
   return canvas.toDataURL('image/jpeg', 0.9)
 }

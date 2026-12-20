@@ -21,7 +21,7 @@ npm run dev        # http://localhost:5173
 
 | Setting | What happens |
 |---|---|
-| `VITE_USE_MOCK=true` | The dev server answers `/api` itself with fake responses that follow the API contract. The status line at the bottom of the sidebar shows **MOCK**. |
+| `VITE_USE_MOCK=true` | The dev server answers `/api` itself with fake responses that follow the API contract. The bottom of the sidebar says **MOCK DATA**. |
 | `VITE_USE_MOCK=false` | The dev server forwards `/api` to the backend at `BACKEND_URL` (default `http://localhost:8000`). |
 
 To switch without editing `.env`, put the line in `.env.local` (not in git), or in PowerShell:
@@ -51,10 +51,10 @@ only needs to serve `dist/index.html` at `/` and the files in `dist/assets/`.
   prediction), `#/compare?img=<id>` opens it on Compare. Bookmark the examples you want to show.
   The Sample library (`#/library`) lists every gallery image; the switch at its top chooses whether
   a picked image opens on Detect or on Compare.
-- The status line at the bottom of the sidebar polls `/api/health` every 10 s (every 3 s while the backend is down): GPU
-  or CPU, and which of A, B, C are loaded. **MOCK** means the answers are fake (dev server with
-  `VITE_USE_MOCK=true`).
-- If the backend stops, the page says so at once (the status line turns into a dark block that says "Backend offline", and the page shows "Can't reach the backend"), also for a
+- The app polls `/api/health` every 10 s (every 3 s while the backend is down). While the backend
+  answers, the bottom of the sidebar is empty. **MOCK DATA** there means the answers are fake (dev
+  server with `VITE_USE_MOCK=true`).
+- If the backend stops, the page says so at once (a dark block at the bottom of the sidebar says "Backend offline", and the page shows "Can't reach the backend"), also for a
   gallery image picked while it is down. When `/api/health` answers again, the page redoes what
   failed by itself (prediction, heatmap, gallery, tables): no need to click "Try again".
 - Paste works anywhere on Detect and Compare (`Ctrl+V`), for example a screenshot.
@@ -65,7 +65,7 @@ only needs to serve `dist/index.html` at `/` and the files in `dist/assets/`.
 |---|---|
 | "Can't reach the backend" and "Backend offline" in the sidebar | The backend is not running on `BACKEND_URL`, or `VITE_USE_MOCK=false` was set before it started. Start it; the page recovers by itself within a few seconds. |
 | Port 5173 is already in use | Another dev server is running; the port is fixed (`strictPort`) so the proxy and bookmarks stay valid. |
-| The sidebar says MOCK during the demo | `VITE_USE_MOCK=true` in `.env` or `.env.local`; set it to `false` and restart `npm run dev`, or use the build served by the backend. |
+| The sidebar says MOCK DATA during the demo | `VITE_USE_MOCK=true` in `.env` or `.env.local`; set it to `false` and restart `npm run dev`, or use the build served by the backend. |
 
 ## What the frontend expects from the backend
 

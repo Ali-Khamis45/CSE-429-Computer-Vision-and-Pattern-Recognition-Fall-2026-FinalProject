@@ -23,14 +23,15 @@
 .collage__piece.is-live:active { transform: translateY(-1px); transition-duration: 100ms; }
 
 .collage__tape { fill: var(--text-2); opacity: 0.62; pointer-events: none; }
+/* Paper white, so the pen line shows on the warm photo and on the teal one. */
 .collage__loop {
   fill: none;
-  stroke: var(--teal);
+  stroke: var(--text);
   stroke-width: 3;
   stroke-linecap: round;
   pointer-events: none;
 }
 .collage__sticker { pointer-events: none; }
-/* Teal here, not warm: warm means AI-generated and only appears once there is a verdict. */
-.collage__sticker circle { fill: var(--teal); }
+/* On the seam, so the warm sticker belongs to neither photo. */
+.collage__sticker circle { fill: var(--warm); }
 .collage__sticker path { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }

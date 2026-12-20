@@ -1,5 +1,5 @@
 import { Sidebar } from './components/Sidebar.jsx'
-import { ROUTES, useRoute } from './router.js'
+import { useRoute } from './router.js'
 import { HealthProvider } from './state/health.jsx'
 import { SelectionProvider } from './state/selection.jsx'
 import { Detect } from './pages/Detect.jsx'
@@ -13,7 +13,6 @@ const PAGES = { detect: Detect, compare: Compare, results: Results, about: About
 export function App() {
   const route = useRoute()
   const Page = PAGES[route]
-  const index = ROUTES.findIndex((r) => r.id === route)
   return (
     <HealthProvider>
       <SelectionProvider>
@@ -21,11 +20,6 @@ export function App() {
           <Sidebar route={route} />
           <div className="shell__main">
             <div className="topbar">
-              <p className="crumb">
-                {String(index + 1).padStart(2, '0')}
-                <span className="crumb__slash" aria-hidden="true">/</span>
-                {ROUTES[index].crumb}
-              </p>
               {route !== 'about' && (
                 <a className="help" href="#/about" aria-label="How it works" title="How it works">
                   ?
