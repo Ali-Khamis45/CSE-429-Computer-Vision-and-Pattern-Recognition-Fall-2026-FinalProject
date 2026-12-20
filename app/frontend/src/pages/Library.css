@@ -1,0 +1,103 @@
+.lib__target {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.7rem;
+}
+
+/* A narrow margin on the left (contents, the name of the image under the pointer), the sheets
+   of images on the right. */
+.lib__body {
+  display: grid;
+  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+  column-gap: clamp(2rem, 4vw, 5rem);
+  padding-top: clamp(1.5rem, 4vh, 2.75rem);
+}
+.lib__side {
+  position: sticky;
+  top: 1.5rem;
+  align-self: start;
+}
+.lib__side .toc { min-width: 0; }
+.lib__side .toc button { grid-template-columns: auto minmax(0, 1fr) auto; font-size: 1.1rem; }
+.lib__under {
+  min-height: 4.2rem;
+  margin-top: 1.6rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+  color: var(--text-2);
+  font-size: var(--fs-small);
+}
+.lib__under .mono { display: block; margin-bottom: 0.15rem; color: var(--text); font-size: var(--fs-body); }
+
+.lib__sec { scroll-margin-top: 1.5rem; }
+.lib__sec + .lib__sec { margin-top: clamp(2.5rem, 6vh, 4.25rem); }
+
+.lib__title {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.9rem;
+  align-items: baseline;
+  margin-bottom: 1.2rem;
+}
+.lib__title h2 {
+  font-family: var(--font-serif);
+  font-size: clamp(2.2rem, 2.7vw, 3.25rem);
+  font-weight: 400;
+  line-height: 1;
+}
+.lib__n { color: var(--text-2); font-size: var(--fs-body); }
+.lib__title p { grid-column: 1 / -1; margin-top: 0.5rem; max-width: 62ch; color: var(--text-2); }
+
+.lib__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr));
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* An image on a paper mat, like the prints on the other pages. */
+.lib__thumb {
+  display: block;
+  width: 100%;
+  padding: 0.28rem;
+  border: 0;
+  background: var(--text);
+  cursor: pointer;
+  box-shadow: 0 3px 7px rgb(3 6 15 / 0.45);
+  transition: transform 180ms var(--ease-out);
+}
+.lib__thumb img { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--panel); }
+@media (hover: hover) and (pointer: fine) {
+  .lib__thumb:hover { transform: translateY(-4px) rotate(-1.2deg); }
+}
+.lib__thumb:active { transform: translateY(-1px); }
+.lib__thumb[aria-current='true'] { outline: 2px solid var(--teal); outline-offset: 3px; }
+
+/* The test generators: one short column per generator, name on top. */
+.lib__gens {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13.6rem, 1fr));
+  gap: 1.6rem 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lib__gen {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7rem;
+  margin-bottom: 0.55rem;
+  white-space: nowrap;
+}
+.lib__gen b { font-size: 1.1rem; font-weight: 600; }
+.lib__gen .mono { color: var(--text-2); font-size: var(--fs-small); }
+.lib__train {
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--teal);
+}
+.lib__gens .lib__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

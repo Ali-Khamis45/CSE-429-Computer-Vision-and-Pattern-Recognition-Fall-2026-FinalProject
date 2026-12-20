@@ -1,0 +1,65 @@
+{
+  "run_name": "E4_data_size/n18000_seed42",
+  "config_hash": "e5313e8347",
+  "n_per_class": 18000,
+  "seed": 42,
+  "train_seconds": 9.9,
+  "best_epoch": 46,
+  "epochs_trained": 56,
+  "holdout_accuracy": 0.978,
+  "holdout_average_precision": 0.996627552634971,
+  "t_95": -0.8709753513336185,
+  "t_99": 1.910647568702697,
+  "mean_unseen": {
+    "accuracy_0.5": 0.751142857142857,
+    "accuracy_t_95": 0.7728571428571429,
+    "fpr_t_95": 0.06857142857142857,
+    "tpr_t_95": 0.6142857142857144,
+    "tpr_at_5pct_fpr": 0.5588571428571428,
+    "average_precision": 0.8676818810909708
+  },
+  "sdv14": {
+    "accuracy_0.5": 0.9715,
+    "accuracy_t_95": 0.965,
+    "average_precision": 0.9946454224423943
+  },
+  "check_against_model_b": {
+    "holdout": {
+      "largest_logit_difference": 0.0,
+      "same_decision_at_0.5": 1.0
+    },
+    "midjourney": {
+      "largest_logit_difference": 0.0,
+      "same_decision_at_0.5": 1.0
+    },
+    "sdv14": {
+      "largest_logit_difference": 0.0,
+      "same_decision_at_0.5": 1.0
+    },
+    "sdv15": {
+      "largest_logit_difference": 0.0,
+      "same_decision_at_0.5": 1.0
+    },
+    "adm": {
+      "largest_logit_difference": 0.0,
+      "same_decision_at_0.5": 1.0
+    },
+    "glide": {
+      "largest_logit_difference": 0.0,
+      "same_decision_at_0.5": 1.0
+    },
+    "wukong": {
+      "largest_logit_difference": 0.0,
+      "same_decision_at_0.5": 1.0
+    },
+    "vqdm": {
+      "largest_logit_difference": 0.0,
+      "same_decision_at_0.5": 1.0
+    },
+    "biggan": {
+      "largest_logit_difference": 0.0,
+      "same_decision_at_0.5": 1.0
+    },
+    "largest_logit_difference": 0.0
+  }
+}

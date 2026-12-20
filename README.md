@@ -1,13 +1,221 @@
-# Detecting AI-generated images with CLIP (CSE 429 final project)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/readme/banner.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/readme/banner-light.svg">
+    <img src="assets/readme/banner.svg" width="100%" alt="Real or imagined? Detecting AI-generated images from generators the model never saw. Below the title, 90 real photos and 90 AI-generated images sit on a line by the score Model C gives them, and the decision threshold moves from 0.5 to t95.">
+  </picture>
+</p>
 
-Ali Mohammed Abdelmgeed | Nadeen Hany Mohammed Ahmed
+<p align="center">
+  <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.12-5BC0BE?style=flat&labelColor=1C2541&logo=python&logoColor=E6ECF3" alt="Python 3.12"></a>
+  <a href="https://pytorch.org/"><img src="https://img.shields.io/badge/PyTorch-2.5.1-5BC0BE?style=flat&labelColor=1C2541&logo=pytorch&logoColor=E6ECF3" alt="PyTorch 2.5.1"></a>
+  <a href="https://github.com/mlfoundations/open_clip"><img src="https://img.shields.io/badge/open__clip-3.3.0-5BC0BE?style=flat&labelColor=1C2541" alt="open_clip 3.3.0"></a>
+  <a href="https://fastapi.tiangolo.com/"><img src="https://img.shields.io/badge/FastAPI-0.140-5BC0BE?style=flat&labelColor=1C2541&logo=fastapi&logoColor=E6ECF3" alt="FastAPI 0.140"></a>
+  <a href="app/frontend/"><img src="https://img.shields.io/badge/React_19-Vite_8-5BC0BE?style=flat&labelColor=1C2541&logo=react&logoColor=E6ECF3" alt="React 19 and Vite 8"></a>
+  <a href="report/CSE429_Final_Report.pdf"><img src="https://img.shields.io/badge/Report-PDF-FF8A5B?style=flat&labelColor=1C2541" alt="Report PDF"></a>
+</p>
 
-We train a real-vs-fake detector on images from one generator (Stable Diffusion v1.4)
-and test how well it works on 8 generators (cross-generator generalisation).
-The main model follows UnivFD (Ojha et al., CVPR 2023): a frozen CLIP ViT-L/14 with a
-light classifier on its image features.
+<p align="center">
+  <a href="assets/readme/demo.mp4"><img src="assets/readme/demo.gif" width="100%" alt="The demo app in 38 seconds: a Midjourney image from the sample library is called AI-generated and gets an occlusion map, the three models are compared at 0.5 and at t95, a real photo is called real, and the Results page is scrolled."></a>
+</p>
 
-## Setup (Windows, NVIDIA GPU)
+<p align="center"><sub>The app, recorded against the real models. <a href="assets/readme/demo.mp4">Watch the full-size video (mp4, 38 s)</a>.</sub></p>
+
+<!-- VIDEO: replace this whole comment with the GitHub video URL (https://github.com/user-attachments/assets/...) on a line of its own. GitHub turns it into a player. -->
+
+<p align="center">
+  <a href="#results">Results</a>&nbsp;&nbsp;&nbsp;
+  <a href="#how-it-works">How it works</a>&nbsp;&nbsp;&nbsp;
+  <a href="#what-we-found">What we found</a>&nbsp;&nbsp;&nbsp;
+  <a href="#limits">Limits</a>&nbsp;&nbsp;&nbsp;
+  <a href="#run-it-yourself">Run it yourself</a>&nbsp;&nbsp;&nbsp;
+  <a href="#team">Team</a>
+</p>
+
+## In one minute
+
+A detector of AI-generated images usually works on the generator it was trained on and fails on new ones. We train five detectors on Stable Diffusion v1.4 only and test them on eight generators, 56,000 images in total.
+
+First we removed a shortcut. In GenImage the real images are JPEG files and the fake ones are PNG, and a detector can learn the file format instead of the image. Giving every image the same JPEG encoding cost our CLIP probe 4.4 points of accuracy, so every later number is measured without that shortcut.
+
+The main result needs no retraining. With a decision threshold set from 2,000 real photos, in place of the usual 0.5, CLIP + LoRA goes from 66.6% to 81.2% accuracy on the seven generators it never saw.
+
+The limits are just as real. ADM and VQDM stay near chance, blur and resizing move the scores, each model was trained once, and we did not test phone photos.
+
+## Results
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/glance.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/readme/glance-light.svg">
+  <img src="assets/readme/glance.svg" width="100%" alt="Results at a glance. Model C on 7 unseen generators: 66.6% accuracy at the 0.5 threshold, 81.2% with a threshold set from real photos (Table T5). File-format shortcut: 4.4 points of accuracy lost once real and fake images get the same JPEG encoding (Table T1). 1 of 3 heatmap methods passed the deletion test: occlusion (Table T6). 56,000 images.">
+</picture>
+
+All five models are trained on SD v1.4 and tested on 1,000 real and 1,000 fake images from each of eight generators. "Unseen" is the mean over the seven generators that are not SD v1.4. Numbers are in %.
+
+| Model | What it is | Accuracy, 8 generators, at 0.5 | Unseen, at 0.5 | Unseen, at t<sub>95</sub> | Average precision |
+|---|---|---:|---:|---:|---:|
+| A | ResNet-50, fine-tuned on pixels | 70.0 | 65.8 | 66.8 | 73.4 |
+| B | Linear probe on frozen CLIP ViT-L/14 | 77.9 | 75.1 | 77.3 | 88.4 |
+| **C** | **CLIP ViT-L/14 + LoRA** | 70.7 | 66.6 | **81.2** | **92.0** |
+| D v1 | CausalCLIP-style mask, simplified | 77.5 | 74.7 | 76.4 | 87.4 |
+| D v2 | CausalCLIP as in the paper | 77.6 | 74.7 | 76.8 | 86.9 |
+
+Sources: accuracy at 0.5 from [T2](results/tables/T2_main.md), the two unseen columns from [T5](results/tables/T5_threshold.md), average precision from [T3](results/tables/T3_main_ap.md). Every table is rebuilt from the run folders by `scripts/make_report.py`.
+
+Model C has the best ranking of all five (average precision 92.0) and almost the worst accuracy at 0.5. The figure shows why. Real photos sit in a narrow group near a logit of −9. Many fakes land just above that group but below 0, so the usual threshold calls them real.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/threshold.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/readme/threshold-light.svg">
+  <img src="assets/readme/threshold.svg" width="100%" alt="Histogram of Model C's scores for 7,000 real photos and 7,000 AI-generated images from 7 unseen generators. Real photos form a narrow group near a logit of minus 9. With the threshold at 0.5 (logit 0) accuracy is 66.6%. With the threshold t95 at minus 7.59 accuracy is 81.2%.">
+</picture>
+
+## How it works
+
+```mermaid
+flowchart LR
+    I["Image"] --> J["Re-encode as<br/>JPEG quality 95"]
+    J --> E["CLIP ViT-L/14 and a linear head<br/>(+ LoRA in Model C)"]
+    E --> L["Logit"]
+    R["2,000 real photos<br/>held out from training"] --> T["Threshold t95<br/>95% of them score below it"]
+    L --> V{"Logit above t95?"}
+    T --> V
+    V -- "yes" --> F["AI-generated"]
+    V -- "no" --> N["Real"]
+    V -- "within 1 logit" --> U["Not sure"]
+    L -.-> O["Occlusion map:<br/>cover 225 patches,<br/>read the score again"]
+```
+
+1. **Same file format for everyone.** Every image, real or fake, is re-encoded to JPEG quality 95 in memory before any model sees it.
+2. **A score.** CLIP ViT-L/14 turns the image into features and a linear head turns them into one number, the logit. Model C also trains small LoRA matrices (rank 8) inside CLIP.
+3. **A threshold that never saw a fake.** t<sub>95</sub> is the value that 95% of 2,000 held-out real photos stay below. No image of a test generator is used to set it.
+4. **A verdict, and a map.** Above the threshold the image is called AI-generated. For the map we cover 225 patches one at a time and read the score again, the one method that passed our deletion test.
+
+| Model | Backbone | What is trained | Input |
+|---|---|---|---|
+| A | ResNet-50 (ImageNet weights) | the whole network | pixels, 224 x 224 crop |
+| B | CLIP ViT-L/14, frozen | a linear layer | saved CLIP features |
+| C | CLIP ViT-L/14 | LoRA (rank 8) in every attention block, and a linear head | pixels, CLIP preprocess |
+| D v1 | CLIP ViT-L/14, frozen | a learned mask over the 768 features, and a linear layer | saved CLIP features |
+| D v2 | CLIP ViT-L/14, frozen | CausalCLIP as described in its paper | saved CLIP features |
+
+The demo app shows Models A, B and C. Its pages read the tables and figures from `results/`, so the app and the report cannot disagree.
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/readme/app-detect.png" alt="Detect page: a Midjourney image is called likely AI-generated, with the occlusion map next to the original."></td>
+    <td width="50%"><img src="assets/readme/app-detect-real.png" alt="Detect page: a real photo is called likely real."></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="assets/readme/app-compare.png" alt="Compare page: the three models score one image, each on its own axis with its threshold."></td>
+    <td width="50%"><img src="assets/readme/app-how-it-works.png" alt="How it works page of the app."></td>
+  </tr>
+</table>
+
+## What we found
+
+Each finding names its table. The longer write-up, with what the papers claim next to what we measured, is in [results/FINDINGS.md](results/FINDINGS.md).
+
+### 1. The file format was a shortcut
+
+Model B trained and tested on the files as they are reaches 82.3% mean accuracy. With the same JPEG encoding for real and fake images it reaches 77.9%. The drop is largest on the generators that were hard anyway: BigGAN falls from 71.9% to 56.5% and VQDM from 67.7% to 56.5%. Table: [T1](results/tables/T1_format_shortcut.md).
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/readme/fig-format-orig.png" alt="Accuracy per generator of the linear probe on the original files."></td>
+    <td width="50%"><img src="assets/readme/fig-format-jpeg.png" alt="Accuracy per generator of the linear probe after the JPEG step."></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Files as they are (real = JPEG, fake = PNG)</sub></td>
+    <td align="center"><sub>Every image re-encoded to JPEG 95</sub></td>
+  </tr>
+</table>
+
+### 2. A CNN learns one generator, CLIP features carry further
+
+ResNet-50 scores 99.1% on SD v1.4 and about 50% on ADM, GLIDE, VQDM and BigGAN: it is a coin flip on four of eight generators. The frozen CLIP probe reaches 77.9% mean accuracy and 88.4% average precision with one linear layer. Fine-tuning CLIP with LoRA gives the best ranking (92.0% average precision) but, at 0.5, barely better accuracy than the CNN (70.7% against 70.0%). Tables: [T2](results/tables/T2_main.md), [T3](results/tables/T3_main_ap.md).
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/readme/fig-accuracy-resnet50.png" alt="Accuracy per generator of Model A, ResNet-50."></td>
+    <td width="50%"><img src="assets/readme/fig-accuracy-clip-lora.png" alt="Accuracy per generator of Model C, CLIP with LoRA, at the 0.5 threshold."></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Model A, ResNet-50</sub></td>
+    <td align="center"><sub>Model C, CLIP + LoRA, both at 0.5</sub></td>
+  </tr>
+</table>
+
+### 3. We could not reproduce CausalCLIP
+
+The CausalCLIP paper reports 91.0% mean accuracy on seven of these generators (all but BigGAN). On the same seven, our version built from the paper reaches 80.3%, our simplified mask 80.8% and the plain linear probe 80.9%. Across all the settings we tried, the best mean accuracy over eight generators is 78.2%, against 77.9% for the probe. We do not know the paper's augmentation or its code, so this is "not reproduced by us", not "wrong". Tables: [T2](results/tables/T2_main.md), [T4](results/tables/T4_d_settings.md).
+
+### 4. A threshold set from real photos only
+
+Moving the threshold from 0.5 to t<sub>95</sub> lifts Model C from 66.6% to 81.2% on the unseen generators, Model B from 75.1% to 77.3% and Model A from 65.8% to 66.8%. The threshold keeps its promise on photos it has not seen: it calls 4.6% of the real test photos fake, against a target of 5%. ADM (54.2%) and VQDM (62.4%) stay hard for Model C even so. Table: [T5](results/tables/T5_threshold.md).
+
+### 5. Only one of three heatmap methods found what the model uses
+
+We tested Grad-CAM, attention rollout and occlusion with a deletion test: delete the cells a map ranks highest and see how far the score drops, compared with a random map and a centre map. Occlusion beat both controls for Model A (+1.50 logits, 95% interval 1.19 to 1.83) and Model C (+0.86, 0.70 to 1.02). Grad-CAM and attention rollout did not beat them for any model, and for Model B no method did. So the app shows occlusion maps only. Table: [T6](results/tables/T6_faithfulness.md).
+
+<img src="assets/readme/fig-deletion-test.png" width="70%" alt="Deletion test for Model C: the occlusion line is far above Grad-CAM, attention rollout and the two controls.">
+
+<img src="assets/readme/fig-heatmap-examples.jpg" width="100%" alt="Example heatmaps of Model C for the three methods.">
+
+### 6. Newer generators are caught, photos from outside ImageNet raise false alarms
+
+We made 50 images with ChatGPT and 50 with Gemini. At t<sub>95</sub> Model C caught all 100, Model B missed 2 and Model A missed 23. Real photos are the weak side: t<sub>95</sub> calls 8% to 14% of 200 random COCO photos fake, depending on the model, and 4% to 8% of 200 object-centred COCO photos. The target was 5%. Tables: [T7](results/tables/T7_extra_test.md), [T8](results/tables/T8_error_analysis.md). Write-up: [E_extra_test.md](docs/experiments/E_extra_test.md).
+
+<img src="assets/readme/fig-extra-test.png" width="100%" alt="Extra test: false alarms on COCO and ImageNet photos and the share of ChatGPT and Gemini images caught, per model, with 95% intervals.">
+
+### 7. Everyday image changes, and a size cue in Model C
+
+JPEG quality 50 takes Model B from 77.3% to 69.5% on the unseen generators, and a blur of sigma 2 takes it to 62.6%. Blur also breaks the threshold: at sigma 2, t<sub>95</sub> calls 35.0% of real photos fake for Model B and 32.5% for Model C.
+
+Model C looked better under compression (81.2% to 91.9% at JPEG 50). That made us suspicious, so we ran a size test. Real photos resized to the size of the fakes are called AI-generated 24.1% of the time, against 4.6% at their own size. Fakes resized to 375 px are caught 31.4% of the time, down from 67.0%. Part of what Model C reads is image size, not content. Table: [T9](results/tables/T9_robustness.md). Write-up: [E_robustness.md](docs/experiments/E_robustness.md).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/size-test.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/readme/size-test-light.svg">
+  <img src="assets/readme/size-test.svg" width="100%" alt="Size test of Model C at t95. Real photos called AI-generated: 4.6% at their own size, 24.1% when resized to the size of the fakes. AI-generated images caught: 67.0% at their own size, 31.4% when resized to 375 px. Means of the 7 unseen generators.">
+</picture>
+
+<img src="assets/readme/fig-robustness.png" width="80%" alt="Accuracy of Models A, B and C at t95 on the 7 unseen generators under JPEG compression, downscaling, blur and a WhatsApp-like change.">
+
+### 8. What the errors have in common
+
+All three models miss the same 1,689 of 8,000 fakes, and almost all of them come from four generators: ADM (631), VQDM (581), BigGAN (301) and GLIDE (137). Shared false alarms are rare: 27 of 8,000 real photos. On the COCO photos, 15 of Model C's 23 false alarms are black-and-white or visibly edited, against 1 of the 37 other photos we tagged. Table: [T8](results/tables/T8_error_analysis.md). Write-up: [E_error_analysis.md](docs/experiments/E_error_analysis.md).
+
+### 9. More training data helps a little
+
+Model B trained on 1,000 images per class already reaches 95.2% on the SD v1.4 holdout and 71.9% on the unseen generators at t<sub>95</sub>. With 18,000 per class it reaches 97.7% and 77.0%. Eighteen times the data buys about five points on new generators. Table: [T10](results/tables/T10_data_size.md). Write-up: [E_data_size.md](docs/experiments/E_data_size.md).
+
+<img src="assets/readme/fig-data-size.png" width="100%" alt="Accuracy and average precision of Model B for 1,000 to 18,000 training images per class, three seeds each.">
+
+## Limits
+
+- **Some generators stay hard.** With the new threshold Model C still reaches only 54.2% on ADM and 62.4% on VQDM.
+- **Scenes.** The threshold is set on ImageNet photos. On everyday COCO scenes it raises 8% to 14% false alarms, not 5%.
+- **Blur.** A light blur pushes real photos over the threshold. At sigma 2 the two CLIP models call about a third of them fake.
+- **Image size.** Model C reacts to the size of an image. Resizing alone can flip its verdict.
+- **Edited photos.** Black-and-white and visibly edited photos set off most of Model C's false alarms on COCO.
+- **One training run.** Each model was trained once with seed 42. Only the training-size experiment used three seeds.
+- **Phone photos.** We planned to test our own phone photos and replaced them with COCO photos. Photos straight from a phone are not tested.
+- **Small extra test.** The ChatGPT and Gemini sets have 50 images each.
+
+The app says so too. It answers "Not sure" when a score is within 1 logit of the threshold, and it adds a note to small uploads.
+
+## Run it yourself
+
+Windows with an NVIDIA GPU is what we used. The app also runs on the CPU.
+
+```
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python scripts\check_env.py
+```
+
+**Setup**
 
 1. Install Python 3.12.
 2. In the project folder:
@@ -28,7 +236,12 @@ light classifier on its image features.
 
 Always run the scripts with `.venv\Scripts\python`, from the project folder.
 
-## Steps
+**The experiments, in order**
+
+Fifteen steps take the project from the raw images to every table. Each script continues where it stopped, and none of them needs to run twice.
+
+<details>
+<summary>All 15 steps, with the exact command and what each one writes</summary>
 
 | Step | Command | Output |
 |---|---|---|
@@ -43,7 +256,16 @@ Always run the scripts with `.venv\Scripts\python`, from the project folder.
 | 9. Model C (CLIP + LoRA, trained on the images) | `.venv\Scripts\python scripts\clip_lora.py` (add `--timing-test` for a 4-minute speed test that saves nothing) | a folder in `runs\` (with `predictions\` and `test_per_epoch.csv`), `results\RESULTS.md` |
 | 10. Threshold analysis (no training) | `.venv\Scripts\python scripts\threshold_analysis.py` | `logits\` in the main-table run folders, `results\tables\T5_threshold`, `results\RESULTS.md` |
 | 11. Heatmaps and their deletion test (no training) | `.venv\Scripts\python scripts\heatmaps.py` (add `--timing-test` for a 3-minute test on 16 images that saves nothing) | `heatmaps\` and two figures in the run folders of Models A, B and C, `results\heatmap_sample.csv`, `results\tables\T6_faithfulness`, `results\RESULTS.md` |
+| 12. Training data size for Model B (Experiment 4, no image is read) | `.venv\Scripts\python scripts\data_size.py` (about 2 minutes; `--sizes` and `--seeds` run a part) | `runs\E4_data_size\`, then `make_report.py` writes `results\tables\T10_data_size` and `results\figures_report\E4_data_size.png`; write-up `docs\experiments\E_data_size.md` |
+| 13. Extra test: ChatGPT and Gemini images against real photos from outside ImageNet (Experiment 1, no training) | `.venv\Scripts\python scripts\sample_coco.py` once (200 COCO photos from `extra_test\Real.zip` into `extra_test\RealCOCO`) and `.venv\Scripts\python scripts\sample_imagenet.py` once (200 ImageNet photos into `extra_test\RealImageNet`, the content control) and `.venv\Scripts\python scripts\sample_coco_object.py` once (needs the COCO 2017 annotations, `annotations_trainval2017.zip` from cocodataset.org, in `extra_test\RealCOCO_annotations\`; writes the subject-to-category mapping to `results\extra_test\` and copies 200 object-centred COCO photos of our prompt subjects into `extra_test\RealCOCO_object`, which replaced the planned phone photos), then `.venv\Scripts\python scripts\extra_test.py` (about 2 minutes; only new images are scored) | `runs\E1_extra_test\`, then `make_report.py` writes `results\tables\T7_extra_test` and `results\figures_report\E1_extra_test.png`; write-up `docs\experiments\E_extra_test.md` |
+| 14. Error analysis (Experiments 2a and 2b, no training) | `.venv\Scripts\python scripts\error_analysis.py export` (about 2 minutes; `--part extra` for part a only, which is re-run when the extra test changes), then `.venv\Scripts\python scripts\error_analysis.py sample` (cuts each tag sheet to 60 rows, seed 42, shuffled; the group of each row is kept apart in `tags_sample_key.csv` so the tagging is blind) and `.venv\Scripts\python scripts\error_analysis.py sheets` (one numbered contact sheet per sample, `tags_sample_sheet.jpg`), fill in the two `tags_sample.csv` (we had the tags proposed blind by a vision-language model that saw only the numbered images in the git-ignored `tag_images\`, and checked 10 rows per sample by eye) and run `.venv\Scripts\python scripts\error_analysis.py count` | `results\error_analysis\` (pictures of real extra-test photos in `extra_test\Real_private\`, not in git), then `make_report.py` writes `results\tables\T8_error_analysis`; write-up `docs\experiments\E_error_analysis.md` |
+| 15. Robustness to image changes for Models A, B and C (Experiment 3, no training) | `.venv\Scripts\python scripts\robustness.py --timing 16` for a timing test (saves nothing), then `.venv\Scripts\python scripts\robustness.py` (about 75 minutes on a 4 GB laptop GPU; saves every 250 images and skips finished parts when run again); then `.venv\Scripts\python scripts\robustness_size_check.py` (1 minute, checks whether Model C's scores follow image size); then the size test `.venv\Scripts\python scripts\size_test.py` (25 minutes; real photos resized to each generator's fake size and fakes resized to 375 px, Models B and C; skips finished files) | `runs\E3_robustness\` and `runs\E3_robustness\size_test\` (the `parts\` folder is not in git), then `make_report.py` writes `results\tables\T9_robustness` and `results\figures_report\E3_robustness.png`; write-up `docs\experiments\E_robustness.md` |
 | Rebuild the report | `.venv\Scripts\python scripts\make_report.py` | `results\RESULTS.md`, `results\tables\`, `results\figures_report\` |
+
+</details>
+
+<details>
+<summary>Notes on the models, the feature variants, the augmentation and the data split</summary>
 
 Model C adds small LoRA matrices (rank 8) to the attention of every block of the CLIP image
 encoder and trains them together with a linear head (`src\lora.py`). It uses the same image
@@ -98,7 +320,10 @@ Data split:
 - holdout: 2,000 real + 2,000 fake from SD v1.4 train, used to pick the best epoch and for early stopping
 - test: the val images of all 8 generators (1,000 real + 1,000 fake each), never used for any decision
 
-## Two rules every script follows
+</details>
+
+<details>
+<summary>The two rules every script follows, and what is in <code>results/</code></summary>
 
 **Nothing heavy runs twice.**
 - Feature extraction saves a part every 2,000 images. After a crash, run the same command
@@ -144,29 +369,16 @@ What is in `results\`:
   README and the two notebooks; no code and no result changed), so every commit got a new hash. The
   `git_commit` values in the runs' `config.yaml` files are the first 7 characters of an **old** hash;
   look them up in the `old_hash` column to find the commit as it is in this repository.
-- `EXTRA_TEST_GUIDE.md`: how we collect the extra test set (our own phone photos and images from newer
-  tools): the 50 prompts, how to save the files, the folder structure. The images themselves are in
+- `EXTRA_TEST_GUIDE.md`: how we planned to collect the extra test set (our own phone photos and images from newer
+  tools; the phone photos were later replaced by object-centred COCO photos, see `docs\experiments\E_extra_test.md`): the 50 prompts, how to save the files, the folder structure. The images themselves are in
   `extra_test\`, which is not in git.
 - `REPORT_NOTES.md`: written by hand, updated after every experiment. The key messages for the
   final report, in the order of the report's sections; every point names its table, figure
   and finding.
 
-## Folders
+</details>
 
-```
-src\        shared code: config.py, data.py, runs.py, trainer.py, lora.py, metrics.py, thresholds.py, heatmaps.py, plots.py, results.py, report.py
-scripts\    the commands in the table above
-dataset\    the images (read-only, not in git)
-features\   CLIP embeddings (not in git)
-runs\       one folder per training run
-results\    index, split, result tables
-notebooks\  the two Colab notebooks that built the dataset
-```
-
-`notebooks\GenImage_subset_builder_fixed.ipynb` is the Colab notebook that built `dataset\` from GenImage.
-`notebooks\GenImage_subset_builder.ipynb` is its first version, kept for reference.
-
-## Run the app
+**The app**
 
 The web app has two parts: the backend in `app\backend\` (Python; it loads the models) and the frontend
 in `app\frontend\` (the pages in the browser). `run_app.bat` starts both under one address,
@@ -222,6 +434,9 @@ the right column the GPU was hidden from the server (`CUDA_VISIBLE_DEVICES=-1`):
 | Heatmap, Model A | 0.36 s | 9.3 s |
 | GPU memory held by the server, all models loaded, after the first heatmap | 2,860 MB (the weights alone: 1,290 MB); about 3.1 of 6 GB in use on the card | none |
 
+<details>
+<summary>Working on the frontend, and what to do if something goes wrong</summary>
+
 **Working on the frontend.** For pages that reload while you edit them, start the server
 (`set NO_BROWSER=1`, then `run_app.bat`) and, in a second terminal, `npm run dev` in `app\frontend`
 (http://localhost:5173). `app\frontend\.env` has `VITE_USE_MOCK=false`, so these pages talk to the real
@@ -237,9 +452,10 @@ server; with `true` they answer with made-up data and need no server. More in `a
 | The server stops at once with an error about port 8000 ("only one usage of each socket address") | Another copy is still running. Close its window. |
 | The badge shows only some of A, B, C | The checkpoint of the missing model is not on this computer (table above). |
 
-Screenshots of the four pages (1920 x 1080) are in `results\figures_report\app\`.
+</details>
 
-## Web app (backend)
+<details>
+<summary>What the backend does, and its tests</summary>
 
 `app\backend\` is the server of the project's web app (FastAPI). It loads Models A, B and C once and
 answers the frontend (`app\frontend\`) under `/api`. The routes, with one example answer each, are in
@@ -276,21 +492,61 @@ tests that need the models are skipped on a computer without `dataset\` or the c
 
 Times and memory, measured through `run_app.bat`: the table in "Run the app" above.
 
-## Web app (frontend)
+</details>
 
-`app\frontend\` is the demo web app (React + Vite): Detect, Compare, Results and How it works. It talks to
-the backend in `app\backend\` through `/api`. How to run the dev server and how to build it:
-[`app/frontend/README.md`](app/frontend/README.md).
+More on the pages: [app/frontend/README.md](app/frontend/README.md). The API, with one example answer per route: [docs/API.md](docs/API.md).
 
-## Papers
+## Repository map
 
-The PDFs are kept locally in `docs_imp\` and are not in git.
+```
+src/                  shared code: data, training loop, LoRA, metrics, thresholds, heatmaps, plots, report
+scripts/              one script per step of the table above
+scripts/readme/       builds the pictures and the demo video of this README
+app/backend/          FastAPI server: loads Models A, B and C, answers /api
+app/frontend/         React + Vite pages: Detect, Compare, Results, How it works, Sample library
+runs/                 one folder per training run: config, logs, metrics, logits, figures (checkpoints not in git)
+results/              RESULTS.md, FINDINGS.md, REPORT_NOTES.md, EXPERIMENTS_LOG.md, the index and the split
+results/tables/       tables T1 to T10, each as .md and .csv
+results/figures_report/   the figures of the report
+docs/                 API.md and one write-up per experiment
+extra_test/           the ChatGPT and Gemini images of the extra test (our real photos are not in git)
+notebooks/            the two Colab notebooks that built the dataset
+assets/readme/        the pictures and the demo video of this README
+dataset/, features/   the images and the CLIP features (not in git)
+```
 
-- CausalCLIP: https://arxiv.org/abs/2512.13285
-- Explaining AI-Image Detection: https://arxiv.org/abs/2607.29581
-- DeeCLIP: https://arxiv.org/abs/2504.19876
+## Tech stack
 
-Not in `docs_imp\`, read on arXiv (full references are at the end of `results\FINDINGS.md`):
-- UnivFD (Ojha et al.): https://arxiv.org/abs/2302.10174
-- Wang et al., CNN-generated images: https://arxiv.org/abs/1912.11035
-- GenImage: https://arxiv.org/abs/2306.08571
+| What | Used for |
+|---|---|
+| Python 3.12, PyTorch 2.5.1 (CUDA 12.1) | training and evaluation of all models |
+| open_clip 3.3.0 | CLIP ViT-L/14 weights and preprocessing |
+| LoRA, written in `src/lora.py` | Model C: rank 8 matrices in every attention block |
+| torchvision | ResNet-50 with ImageNet weights (Model A) |
+| scikit-learn, NumPy, pandas | average precision, thresholds, tables |
+| Matplotlib | the figures of the report |
+| FastAPI, Uvicorn | the backend of the demo app |
+| React 19, Vite 8 | the pages of the demo app |
+| pytest | 38 backend tests: the app gives the same logits and maps as the experiments |
+| Playwright, ffmpeg | the demo video of this README |
+
+## Team
+
+CSE 429, Computer Vision and Pattern Recognition, Fall 2026. Egypt-Japan University of Science and Technology (E-JUST). Instructor: Dr. Ahmed Gomaa.
+
+| | Student ID | Worked on |
+|---|---|---|
+| **Ali Mohammed Abdelmgeed Khamis** | 120230129 | Data index and split, the JPEG protocol and feature extraction, Models A, B, C, D v1 and D v2, the threshold analysis, the heatmaps and their deletion test, the backend, the redesign of the frontend |
+| **Nadeen Hany Mohammed Ahmed** | 120230139 | The first version of the frontend (Detect, Compare, Results, How it works), the ChatGPT and Gemini image sets, the extra test, the error analysis, the robustness and size tests, the training-size experiment |
+
+## References
+
+- Adebayo, J., Gilmer, J., Muelly, M., Goodfellow, I., Hardt, M., Kim, B. "Sanity Checks for Saliency Maps." Advances in Neural Information Processing Systems 31 (NeurIPS 2018). arXiv:1810.03292. <https://arxiv.org/abs/1810.03292>
+- Kuturin, L., Sotnikov, I., Khusnutdinov, M., Potemkin, M., Baranas, P., Korepanova, A., Kalashnikov, A. "Explaining AI-Image Detection: What the Heatmap Actually Shows." arXiv preprint arXiv:2607.29581, 2026. <https://arxiv.org/abs/2607.29581>
+- Liu, B., Qin, Q., He, Q. "CausalCLIP: Causally-Informed Feature Disentanglement and Filtering for Generalizable Detection of Generated Images." AAAI 2026. arXiv:2512.13285. <https://arxiv.org/abs/2512.13285>
+- Keita, M., Hamidouche, W., Bougueffa Eutamene, H., Taleb-Ahmed, A., Hadid, A. "DeeCLIP: A Robust and Generalizable Transformer-Based Framework for Detecting AI-Generated Images." arXiv preprint arXiv:2504.19876, 2025. <https://arxiv.org/abs/2504.19876>
+- Ojha, U., Li, Y., Lee, Y. J. "Towards Universal Fake Image Detectors that Generalize Across Generative Models." CVPR 2023, pp. 24480-24489. arXiv:2302.10174. <https://arxiv.org/abs/2302.10174>
+- Wang, S.-Y., Wang, O., Zhang, R., Owens, A., Efros, A. A. "CNN-generated images are surprisingly easy to spot... for now." CVPR 2020, pp. 8695-8704. arXiv:1912.11035. <https://arxiv.org/abs/1912.11035>
+- Zhu, M., Chen, H., Yan, Q., Huang, X., Lin, G., Li, W., Tu, Z., Hu, H., Hu, J., Wang, Y. "GenImage: A Million-Scale Benchmark for Detecting AI-Generated Image." Advances in Neural Information Processing Systems 36 (NeurIPS 2023), pp. 77771-77782. arXiv:2306.08571. <https://arxiv.org/abs/2306.08571>
+
+Notes on each reference (where the venue and page numbers come from) are at the end of [results/FINDINGS.md](results/FINDINGS.md).

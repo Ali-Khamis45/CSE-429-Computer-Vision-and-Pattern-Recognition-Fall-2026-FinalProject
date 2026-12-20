@@ -1,7 +1,8 @@
 """Builds results/RESULTS.md from the run folders. Nothing is trained or evaluated here.
 
-Also writes the report-ready copies: the tables T1 to T6 in results/tables/ (.md and
-.csv) and the key figures in results/figures_report/.
+Also writes the report-ready copies: the tables T1 to T10 in results/tables/ (.md and
+.csv) and the key figures in results/figures_report/. T7 to T10 come from
+src/report_experiments.py and appear once their experiment has run.
 """
 import json
 import math
@@ -10,7 +11,7 @@ import shutil
 import numpy as np
 import pandas as pd
 
-from src import config, heatmaps, runs, thresholds
+from src import config, heatmaps, report_experiments, runs, thresholds
 from src.metrics import RANDOM_GUESS
 
 COLUMNS = config.GENERATORS + ["mean"]
@@ -320,6 +321,18 @@ def write_report_tables(finished, published):
     parts = faithfulness_parts(finished)
     if parts:                                   # only after scripts/heatmaps.py has run
         write_table("T6_faithfulness", f"{FAITHFULNESS_CAPTION} Models: A, B and C on the {jpeg}.", parts)
+    for name, caption, parts in report_experiments.tables():   # T7 to T10, once their experiment has run
+        write_table(name, caption, parts)
+
+
+def experiment_sections():
+    """T7 to T10 as sections of RESULTS.md (the same parts as the table files)."""
+    out = []
+    for name, caption, parts in report_experiments.tables():
+        out += [f"## Table {name.split('_')[0]}", "", caption, ""]
+        for subtitle, header, rows, text_columns in parts:
+            out += [f"{subtitle}:", "", markdown_table(header, rows, text_columns), ""]
+    return out
 
 
 # ---- threshold analysis (table T5) -----------------------------------------------
@@ -614,6 +627,10 @@ def write_report_figures(finished):
             if source.exists():
                 shutil.copyfile(source, FIGURES_DIR / f"{name}_{figure}.png")
                 index.append(f"- `{name}_{figure}.png`: from `runs/{run_name}/figures/{figure}.png`")
+    for source, name in report_experiments.FIGURES:              # the later experiments (T7 to T10)
+        if source.exists():
+            shutil.copyfile(source, FIGURES_DIR / name)
+            index.append(f"- `{name}`: from `{source.relative_to(config.ROOT).as_posix()}`")
     (FIGURES_DIR / "INDEX.md").write_text("\n".join(index) + "\n", encoding="utf-8")
 
 
@@ -660,6 +677,7 @@ def write_results_md():
 
     out += threshold_section(finished)
     out += faithfulness_section(finished)
+    out += experiment_sections()
     out += causal_mask_table(finished)
     out += causal_clip_table(finished)
 

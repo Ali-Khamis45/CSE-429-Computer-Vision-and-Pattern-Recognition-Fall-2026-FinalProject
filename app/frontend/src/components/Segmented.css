@@ -1,0 +1,38 @@
+.seg {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  padding: 0.25rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+}
+/* The filled part slides to the chosen option. */
+.seg__thumb {
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  left: 0.25rem;
+  width: calc((100% - 0.5rem) / var(--n));
+  border-radius: var(--pill);
+  background: var(--teal);
+  transform: translateX(calc(var(--i) * 100%));
+  transition: transform 220ms var(--ease-out);
+}
+.seg__opt {
+  position: relative;
+  min-height: 2.75rem;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: var(--pill);
+  background: none;
+  color: var(--text-2);
+  font-size: 1.1rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+.seg__opt[aria-checked='true'] { color: var(--ink); font-weight: 600; }
+@media (hover: hover) and (pointer: fine) {
+  .seg__opt[aria-checked='false']:hover { color: var(--text); }
+}

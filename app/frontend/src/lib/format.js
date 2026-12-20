@@ -2,21 +2,37 @@ const MINUS = '\u2212'
 
 /** -3.1234 -> "−3.12", 2 -> "+2.00" */
 export function fmtLogit(v, digits = 2) {
-  if (v == null || !Number.isFinite(Number(v))) return '—'
+  if (v == null || !Number.isFinite(Number(v))) return 'n/a'
   const n = Number(v)
   const s = Math.abs(n).toFixed(digits)
   if (Number(s) === 0) return s
   return (n < 0 ? MINUS : '+') + s
 }
 
-export const fmtInt = (v) => (v == null ? '—' : Number(v).toLocaleString('en-US'))
+export const fmtInt = (v) => (v == null ? 'n/a' : Number(v).toLocaleString('en-US'))
 
 export function fmtPct(v, digits = 1) {
-  if (v == null || !Number.isFinite(Number(v))) return '—'
+  if (v == null || !Number.isFinite(Number(v))) return 'n/a'
   return `${Number(v).toFixed(digits)}%`
 }
 
-export const VERDICT_LABEL = { real: 'Real', fake: 'AI-generated' }
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+/** 8 -> "eight" (numbers up to ten are written as words in the prose); 12 -> "12" */
+export const numberWord = (n) => WORDS[n] ?? String(n)
+
+/** Scrolls to a part of a long page. (Not a link: the hash is already used by the routes.) */
+export function scrollToId(id) {
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  document.getElementById(id)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
+}
+
+export const VERDICT_LABEL = { real: 'Real', fake: 'AI-generated', unsure: 'Not sure' }
+
+/** "C · CLIP + LoRA" -> { letter: 'C', name: 'CLIP + LoRA' } (short_name of /api/about). */
+export function splitShortName(short, fallbackLetter = '') {
+  const m = /^\s*([A-Z])\s*[·:.-]\s*(.+)$/.exec(String(short ?? ''))
+  return m ? { letter: m[1], name: m[2] } : { letter: fallbackLetter, name: String(short ?? '') }
+}
 
 const GENERATOR_NAMES = {
   midjourney: 'Midjourney',

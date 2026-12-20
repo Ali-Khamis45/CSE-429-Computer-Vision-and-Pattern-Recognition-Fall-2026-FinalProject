@@ -27,3 +27,6 @@ extra_test/[Rr]eal*/
 
 # the copy of checkpoints, features and test images made for the other student (large, local only)
 share_for_nadeen/
+
+# images and blank sheets for tagging by hand (contain real extra-test photos): never in git
+tag_images/

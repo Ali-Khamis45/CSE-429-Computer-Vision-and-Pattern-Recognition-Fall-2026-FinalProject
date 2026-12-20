@@ -1,10 +1,10 @@
 # Findings: our results next to what the papers claim
 
-This file is written by hand and updated after every new experiment. The numbers come from the generated tables in `results/tables/` (T1 to T6) and from the run folders in `runs/`.
+This file is written by hand and updated after every new experiment. The numbers come from the generated tables in `results/tables/` (T1 to T6, and T7 to T10 for the later experiments) and from the run folders in `runs/`. Each later experiment also has a write-up in `docs/experiments/`.
 
 **Setup of every result of ours.** Trained on Stable Diffusion v1.4 only (18,000 real + 18,000 fake images; 2,000 + 2,000 more as holdout). Tested on the val images of 8 generators, 1,000 real + 1,000 fake each. Unless a finding says otherwise, the `jpeg` protocol is used: every image, real and fake, is re-encoded to JPEG quality 95 before it reaches a model. Accuracy uses a threshold of 0.5 (F11 looks at other thresholds). Every setting was chosen on the holdout, never on the test generators.
 
-**Noise.** With 2,000 test images per generator, a difference of about 2 points on one generator is noise. Every model was trained once, with one seed.
+**Noise.** With 2,000 test images per generator, a difference of about 2 points on one generator is noise. Every model was trained once, with one seed (exception: F14 trains Model B again with 3 seeds per training size).
 
 **Where the paper claims were read.**
 - Kuturin et al., CausalCLIP (Liu et al.), DeeCLIP and our own proposal: the PDFs in `docs_imp/`. Page numbers are PDF pages.
@@ -25,8 +25,11 @@ This file is written by hand and updated after every new experiment. The numbers
 | F7 | Which generators are easy and which are hard | Partly confirmed |
 | F8 | LoRA on CLIP (Model C) raises average precision on unseen generators but lowers accuracy at the fixed threshold | Partly confirmed |
 | F9 | Only occlusion maps pass the deletion test; Grad-CAM and attention rollout show no advantage over a random map, and rollout is the same for two different detectors | Partly confirmed |
-| F10 | Robustness to JPEG, blur and resizing at test time | Not tested yet |
-| F11 | A threshold set from real holdout images only lifts Model C from 66.6% to 81.2% on the unseen generators; it does not help the ResNet-50 | Partly confirmed |
+| F10 | Under JPEG 50 and blur, Model B loses 8 to 15 points and blur makes a third of real photos look fake; Model A hardly moves; Model C even gains, but its scores follow image size (confirmed by a size test), so the gain is not robustness | Partly confirmed |
+| F11 | A threshold set from real holdout images only lifts Model C from 66.6% to 81.2% on the unseen generators; it does not help the ResNet-50; about a fifth of the gain on ADM, GLIDE, VQDM and BigGAN rests on image size | Partly confirmed |
+| F12 | On random COCO photos (scenes) the real-only threshold `t_95` calls 8% to 14% fake, not 5%; on object-centred COCO photos of our subjects 4.5% to 7.5% (intervals include 5%); the CLIP models separate our ChatGPT and Gemini images from COCO and ImageNet photos well, but the style of the fakes is not controlled | Partly confirmed |
+| F13 | Most misses on the hard generators are shared by A, B and C (73% of C's); false alarms are mostly model-specific (27 shared of 8,000 real photos); Model C's COCO false alarms are mostly black-and-white or edited photos (15 of 23) | No claim found in the papers (our own result) |
+| F14 | Model B learns SD v1.4 from 1,000 images per class; more SD v1.4 data still helps the unseen generators, but accuracy at 0.5 hides it | No claim found in the papers (our own result) |
 
 ---
 
@@ -213,7 +216,7 @@ Without the JPEG step (`orig`, closer to the paper's setup) Model B is higher st
 - For Model B every generator other than GLIDE moves by 2 points or less.
 - Runs: `20261210-2242_linearprobe-aug_jpeg`, `20261210-2245_causalclip-aug_jpeg`; without augmentation `20261210-2114_linearprobe_jpeg`, `20261210-2225_causalclip_jpeg`.
 
-**4. Verdict.** Partly confirmed. The general gain ("usually improves") does not appear in our setup. What does appear is the kind of exception the paper describes: one generator on which augmentation costs a lot. The robustness claim was not tested (see F10).
+**4. Verdict.** Partly confirmed. The general gain ("usually improves") does not appear in our setup. What does appear is the kind of exception the paper describes: one generator on which augmentation costs a lot. The robustness claim was not tested for the augmented models; F10 tests robustness only for models A, B and C, which were trained without augmentation.
 
 **5. Explanation.** Hypothesis, not tested: blur teaches the model to ignore fine high-frequency detail, and that detail may be the trace GLIDE leaves. This is the reason Wang et al. give for their SAN exception. A test would be to train with JPEG only and with blur only. A second point: in our setup the augmentation acts on a frozen CLIP that already reduces every image to 224 px, so it has less to change than in a CNN trained on pixels.
 
@@ -351,11 +354,43 @@ Main test (blur fill, detected fakes). Advantage over the best control, in logit
 - Kuturin et al. use another detector, another dataset (review photos) and a normalised score. Only the direction of the results can be compared.
 - One run per model, one seed, one sample of 800 images.
 
-## F10. Robustness to JPEG, blur and resizing at test time: not tested yet
+## F10. Robustness to JPEG, blur and resizing at test time
 
-- **What the papers say.** Wang et al. 2020, Section 4.2: models trained with augmentation are more robust to the post-processing they were trained with. Zhu et al. 2023, Section 3.3 and Table 5: detectors lose accuracy on low-resolution, JPEG-compressed and blurred test images. Keita et al. 2025, Abstract: DeeCLIP is built to be robust to compression and blurring.
-- **Our evidence.** None. All our test images go through the same JPEG quality 95 step and nothing else. F1 only compares four fixed preprocessing variants that are applied to training and test images alike.
-- **Verdict.** Not tested yet.
+**1. Finding.** With the clean-holdout threshold `t_95` kept fixed, Model B loses 7.8 points of unseen-7 accuracy under JPEG 50 and 11.9 to 14.7 under blur, and blur makes a third of the real photos look fake to it. Model A changes by at most 3.1 points, but it was already near chance on four of the seven unseen generators. Model C gains, up to 10.7 points under JPEG 50, but its scores move with image size, so we do not read this as robustness. A direct size test confirms it: real photos resized to 512 px, the size of C's training fakes, are called fake 44% of the time, and the JPEG 50 gain disappears when the small fakes are enlarged to the size of the real photos.
+
+**2. What the papers say.**
+- DeeCLIP (Keita et al. 2025), Table 3 on p. 10 and Figure 5 on p. 11: under Gaussian blur "performance decreases as severity increases", and under JPEG compression "both methods degrade with lower quality" (DeeCLIP and C2P-CLIP). DeeCLIP's mean accuracy is 86.38% at blur sigma 1 and 69.82% at sigma 3; 68.33% at JPEG 80 and 61.52% at JPEG 60. Abstract: built for "robustness against degradations such as compression and blurring".
+- CausalCLIP, "Robustness" on p. 7 and Figure 4: under JPEG and Gaussian blur, "Conventional approaches degrade significantly as perturbations increase" (UnivFD is one of them).
+- Kuturin et al., p. 11: a study of preprocessing finds "per-generator conclusions moving by up to 0.38 AUROC when the resize policy changes". p. 13: a JPEG applied to both classes could create a new shortcut ("aligned double JPEG = fake").
+- Wang et al. 2020, Section 4.2 (from the HTML text, see the header): models trained with augmentation are more robust to the post-processing they were trained with. Not tested here (see Caveats).
+
+**3. Our evidence.** Table `T9_robustness`, figure `E3_robustness.png`, run `runs/E3_robustness/` (8 conditions × 16,000 test images × models A, B, C; write-up `docs/experiments/E_robustness.md`). Mean over the 7 unseen generators, accuracy at `t_95` / FPR at `t_95` / AP, in %:
+
+| | clean | JPEG 50 | down50 | blur 1 | blur 2 |
+|---|---:|---:|---:|---:|---:|
+| A | 66.8 / 4.5 / 69.7 | 65.5 / 1.5 / 66.9 | 66.7 / 3.9 / 70.7 | 63.9 / 13.2 / 66.1 | 63.7 / 11.3 / 66.0 |
+| B | 77.3 / 6.9 / 86.8 | 69.5 / 1.4 / 87.1 | 73.5 / 5.2 / 86.0 | 65.4 / 34.0 / 72.1 | 62.6 / 35.0 / 68.6 |
+| C | 81.2 / 4.6 / 90.9 | 91.9 / 5.2 / 97.1 | 83.8 / 5.4 / 93.8 | 85.6 / 16.4 / 88.1 | 82.7 / 32.5 / 86.8 |
+
+- JPEG 90 and 75 change A and B by at most 2.2 points; C gains 1.6 (JPEG 90) and 4.7 (JPEG 75). The WhatsApp-like condition equals JPEG 75 within 0.1 points, because only 42 of 16,000 images are larger than 1600 px.
+- Model C under JPEG 50 gains on its three weakest generators: ADM 54.2 to 75.5, VQDM 62.4 to 93.0, GLIDE 81.7 to 94.6.
+- Model C's real-photo logits hardly move under any change (median −9.0 clean, −8.9 JPEG 50). Its fake logits follow size: halving 1024 px Midjourney fakes to 512 px (the size of the training fakes) moves their median from −3.1 to 5.5; halving 512 px SD v1.4 fakes to 256 px moves it from 8.0 to −4.2. Under JPEG 50, C's false-alarm rate rises only on small real photos (shorter side under 300 px: 4.3% to 17.2%; 375 px and more: 4.9% to 4.4%).
+- The clean condition reproduces the saved logits of the main runs (largest difference 0.016; every decision at 0.5 the same).
+- **Size test** (`runs/E3_robustness/size_test/`, last four parts of T9, Models B and C; hypotheses S1 to S7 logged before the run). Arm R: the real photos of each generator resized to the size of its fakes; arm F: the fakes resized to 375 px. Model C, mean over the 7 unseen generators, own size → resized: arm R clean accuracy at `t_95` 81.2 → 71.4 (FPR 4.6 → 24.1); arm F clean 81.2 → 63.4 (TPR 67.0 → 31.4); arm F JPEG 50 91.9 → 57.0 (AP 97.1 → 68.9).
+  - Strongest at 512 px: real photos enlarged to 512 px are called fake 44% of the time; SD v1.4 fakes reduced to 375 px are caught 56.6% of the time (from 100.0).
+  - JPEG 50 with the ADM, GLIDE and VQDM fakes at 375 px changes C's TPR by −5.0 points (at their own size +43.5). With the real photos at 256 px instead, JPEG 50 still raises accuracy, but calls 24% of the real photos fake.
+  - Model B reacts less: its FPR changes by 6.7 points on average in arm R, C's by 22.1; but B also calls 20% of the real photos fake at 512 px.
+
+**4. Verdict.** Partly confirmed. For Model B the papers' claim holds: strong JPEG and blur cost accuracy, blur the most. For Model C it does not: its accuracy rises under JPEG and resizing. The size test shows why: C's decision depends strongly on image size, and the GenImage size gap between the 375 px real photos and the fakes of each generator lets JPEG 50 help it. This is not the kind of robustness the papers mean.
+
+**5. Explanation.** Model C has learned, in large part, how an image of the size of its training fakes (512 px) looks after CLIP's resize to 224 px. The size test supports this: moving a real photo to 512 px makes it look fake, and moving an SD v1.4 fake away from 512 px makes it look real. Why JPEG 50 makes small images look fake to C is not tested; one guess is that compression artefacts look different after the resize to 224 px when the image is small. For Model B, blur seems to remove what separates real from fake: the classes overlap more (AP −18.2) and real photos cross `t_95`. This fits F6, where blur augmentation cost B 11 points on GLIDE.
+
+**6. Caveats.**
+- Only A, B and C. The augmented models (B + aug, D v2 + aug) were not tested, so Wang et al.'s claim about augmentation and robustness is still open.
+- One strength per change and no combinations.
+- The size test cannot fully separate image size from the traces a resize leaves. Two results point to size: resizing moves real photos towards "fake" but SD fakes towards "real", and an enlargement to 1024 px raises false alarms less than one to 512 px. One resize method (bicubic), Models B and C only.
+- Every changed image is compressed again at JPEG 95 (our protocol), so "JPEG 50" is two compressions.
+- With 2,000 images per generator, differences under about 2 points are noise.
 
 ## F11. A decision threshold set from real images only
 
@@ -390,10 +425,11 @@ Main test (blur fill, detected fakes). Advantage over the best control, in logit
 - Where the thresholds are: for Model C, t_95 is logit -7.59 (score 0.0005); for Model B, logit -0.87 (score 0.30); for Model A, logit -4.10 (score 0.016).
 - **"TPR at 5% FPR" is the fair comparison across models.** `t_95` does not carry over equally: it gives the frozen-feature models more false alarms than Models A and C (previous point), and more false alarms mean more caught fakes. "TPR at 5% FPR" sets the threshold on each generator's own real test images, so every model has exactly 5% false alarms on every test set. It is not a result of our rule (it uses real test images), only the yardstick. Mean over the unseen generators: C 68.2, D v2 + aug 61.4, D v2 57.9, B 55.9, D v1 54.8, B + aug 52.9, A 38.4. Model C leads here too, by 12.3 points over Model B.
 
-**Three points to state with this result.**
+**Four points to state with this result.**
 1. The ResNet-50 does not recover with the same kind of threshold (65.8% -> 66.8%). This agrees with Ojha et al.: the failure of a trained CNN is not only a threshold problem. For Model C, most of it was.
 2. The papers we read that discuss thresholds (Ojha et al., Wang et al.) calibrate with fake test images. A threshold set from real images only was not found in the papers we read. We do not claim it is new.
-3. Main limit: the rule works because all real images, in the holdout and in every test set, are ImageNet photos that went through the same JPEG step. With real photos from another source the 5% false-alarm rate may not hold. Not tested yet (planned: our own phone photos and images from newer generators).
+3. Main limit: the rule works because all real images, in the holdout and in every test set, are ImageNet photos that went through the same JPEG step. With real photos from another source the 5% false-alarm rate may not hold. Check (F12): on 200 random COCO photos, mostly scenes, `t_95` calls 8% to 14% fake, so it does not hold there. On 200 object-centred COCO photos of the subjects of our fakes (same source and size) it calls 4.5% to 7.5% fake, and every interval includes 5%. So the rule carries over to another web source when the photos show the same kind of content as the holdout, and fails when the content changes. Phone photos were not tested (replaced by the object-centred COCO set for lack of time).
+4. Part of the gain rests on image size (size test, F10). In GenImage the real photos are about 375 px and the fakes of ADM, GLIDE and VQDM 256 px, BigGAN 128 px. With the real photos resized to the fakes' size, Model C's accuracy at `t_95` on these four falls from 69.8% to 65.5%, and 13% of the real photos are called fake instead of 5%. At 0.5 these four were at 50.2%, so about a fifth of the gain (4.3 of 19.6 points) goes away. Most of it stays (GLIDE 78.8%). Midjourney is lower too with real photos enlarged to 1024 px (93.8% to 82.2%).
 
 **4. Verdict.** Partly confirmed. For Model C the threshold was most of the problem: of the five generators where it was at 50% to 66%, three are at 81% to 94% with t_95 (Midjourney, GLIDE, BigGAN). ADM (54.2%) and VQDM (62.4%) are not recovered. For Model A a better threshold does not help, which agrees with the statement of Ojha et al. about a trained CNN.
 
@@ -402,12 +438,142 @@ Main test (blur fill, detected fakes). Advantage over the best control, in logit
 **6. Caveats.**
 - t_95 has a price by design: 5% of real images are called fake, so accuracy cannot be above 97.5%. On SD v1.4, SD v1.5 and Wukong, Model C loses about 2 points.
 - t_95 and t_99 were both fixed before we looked at the test results, and both are reported. Picking the better of the two from the table would be a choice made on the test generators. At t_99 the gain for Model C is much smaller.
-- The threshold carries over because the real test images are of the same kind as the real holdout images. With other real photos (other cameras, other compression) the share of false alarms would not stay at 5%. We did not test this.
+- The threshold carries over because the real test images are of the same kind as the real holdout images. With other real photos (other cameras, other compression) the share of false alarms would not stay at 5%. Tested since (F12): `t_95` calls 8% to 14% of 200 random COCO photos fake, but 4.5% to 7.5% of 200 object-centred COCO photos (intervals include 5%). Phone photos were not tested.
 - For the models on frozen CLIP features, t_95 calls 5.5% to 8.8% of the real test images fake, not 5%. A part of their gain at t_95 comes from these extra false alarms, which is why "TPR at 5% FPR" is the fair comparison across models. We did not look into the reason. Hypothesis: the holdout images are ImageNet training images and were also used to pick the epoch, the test images are ImageNet validation images.
 - Noise: about 2 points per generator. A percentile from 2,000 real holdout images is uncertain by about 0.5 points of FPR. The 1% FPR numbers rest on 10 real images per test set and are rough.
 - Model C's logits are computed in half precision: the 2,000 real holdout images have only 338 different values, so ties at the threshold are possible.
 - Against the papers: they train on ProGAN and calibrate with fake test images; the numbers cannot be compared, only the direction.
 - One run per model, one seed.
+
+## F12. Extra test: ChatGPT and Gemini images against COCO photos
+
+**1. Finding.** On 200 random COCO photos (mostly scenes), the real-only threshold `t_95` calls 8% to 14% of the photos fake, not the 5% it was set for, about twice its rate on the ImageNet test photos. On 200 object-centred COCO photos of the subjects of our fakes (same source and size, one large subject) it calls 4.5% to 7.5% fake, and every 95% interval includes 5%: the threshold fails on scenes, not on COCO as such. The CLIP-based models separate our 100 ChatGPT and Gemini images from the COCO photos well (78% to 98% caught at exactly 5% false alarms on COCO; AP 86 to 96), the ResNet-50 less so (62% to 64%; AP 75 to 82). Model C again catches almost nothing at 0.5 (18% and 20%) and everything at `t_95`. Against the object-centred COCO photos and against 200 object-centred ImageNet photos (content control) the fakes are caught as often or more often (CLIP models 90% to 100% at 5% FPR against object-centred COCO), so COCO's scene content does not explain the separation. The studio style of many fakes is not controlled, so this is not yet evidence that the models detect these tools in general.
+
+**The phone photos were replaced by object-centred COCO photos.** There was no time to collect the planned phone photos. The object-centred COCO set (`extra_test/RealCOCO_object`, `scripts/sample_coco_object.py`) gives real photos of the same kinds of subjects from a source other than ImageNet. It is still a web source like ImageNet, so it is a milder test than phone photos would have been, and it says nothing about phone cameras or messenger compression.
+
+**2. What the papers say.**
+- Keita et al. (DeeCLIP), p. 8, Table 2: detectors trained on ProGAN, tested on 3,000 MS COCO and 3,000 Flickr real photos and on 10 newer generators. Accuracy on the MS COCO photos: DeeCLIP 97.83%, RINE 99.80%, C2P-CLIP 99.67% (so 0.2% to 2.2% called fake); DeeCLIP on DALL·E 3: 69.33%. Their threshold rule is not stated in the passages we read.
+- Kuturin et al. 2026, p. 2 to 3: each synthetic image is generated from a real reference photo and "inherits the product group of its reference"; train and test are split by product group. So their real and fake images show the same kind of content, the control our COCO comparison lacks. Table A6 (p. 17): with the Gemini image family held out, PR-AUC 0.850 and recall 0.598 at 95% precision for their run with a CLIP-L backbone (other training data and real photos; not comparable).
+- A test of whether a threshold set on one kind of real photo carries over to another: not found in the papers we read.
+
+**3. Our evidence.** Table `T7_extra_test`, figure `results/figures_report/E1_extra_test.png`, run folder `runs/E1_extra_test/`, write-up `docs/experiments/E_extra_test.md`. Fakes: `extra_test/fakeChatgpt` and `extra_test/fakeGemini`, 50 each. Real: 200 COCO val2017 photos drawn with seed 42 (`extra_test/RealCOCO`, not in git; list in `results/extra_test/realcoco_files.csv`). Every image turned upright (`exif_transpose`; no image had a rotation note), then the `jpeg` protocol; the seven main-table checkpoints; thresholds from the real ImageNet holdout only. In %, 95% Wilson interval in brackets:
+
+| Model | COCO photos called fake at `t_95` | ChatGPT caught at `t_95` | Gemini caught at `t_95` | ChatGPT caught at 5% FPR on COCO (comparison) | Gemini caught at 5% FPR on COCO (comparison) | AP ChatGPT / Gemini vs COCO |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 8 (5-13) | 78 (65-87) | 76 (63-86) | 64 (50-76) | 62 (48-74) | 81.6 / 74.9 |
+| B | 11 (7-16) | 100 (93-100) | 96 (87-99) | 98 (90-100) | 86 (74-93) | 96.1 / 90.0 |
+| C | 12 (8-17) | 100 (93-100) | 100 (93-100) | 94 (84-98) | 96 (87-99) | 91.2 / 92.2 |
+| D v1 | 11 (7-16) | 100 (93-100) | 96 (87-99) | 98 (90-100) | 78 (65-87) | 95.7 / 85.9 |
+| D v2 | 14 (10-19) | 96 (87-99) | 92 (81-97) | 96 (87-99) | 78 (65-87) | 93.5 / 88.4 |
+| D v2 + aug | 14 (9-19) | 98 (90-100) | 96 (87-99) | 96 (87-99) | 92 (81-97) | 96.0 / 92.5 |
+| B + aug | 12 (8-17) | 100 (93-100) | 100 (93-100) | 96 (87-99) | 94 (84-98) | 96.3 / 94.0 |
+
+- At 0.5: COCO photos called fake 0% (C) to 8%; Model C catches 18% (ChatGPT) and 20% (Gemini). At `t_99`: 1% to 5% of COCO photos called fake (target 1%).
+- AP: a random ranking gives 20 (50 fakes against 200 photos).
+- "At 5% FPR on COCO" sets the threshold on the COCO photos themselves; it is only the yardstick that puts every model at the same false-alarm rate, as in F11, not a result of our rule.
+- Size-matched control (shorter side reduced to 1024 px first): at `t_95` one image changes in the whole table; no COCO photo is changed by it.
+- **Content control (comparison only):** 200 real ImageNet photos, 25 from each GenImage test folder (seed 42), mostly centred on one object like the fakes. Fakes caught at 5% FPR against them, ChatGPT / Gemini: A 74 / 70, B 98 / 90, C 100 / 100, D v1 100 / 90, D v2 96 / 90, D v2 + aug 96 / 92, B + aug 96 / 96, the same or higher than against COCO for every model and tool (all within the Wilson intervals); AP higher for all 14 pairs. False alarms at `t_95` on them: 3% (C) to 10%, near the T5 values. Caveat: these photos come from the same source as the holdout photos that set `t_95` and that the models learned "real" from, so they are the easiest real photos for the models (Model C median logit -8.97, COCO -8.70); their false-alarm rate tests nothing about the threshold. T7, last part.
+- **Object-centred COCO photos (in place of the phone photos; hypotheses O1 to O5 logged before the run):** 200 COCO val2017 photos whose largest annotated object is of one of the 28 COCO categories our subjects map to and covers at least 25% of the photo (equal quota per category, seed 42, no overlap with the random COCO set; 32 of each tool's 50 subjects have a category; `results/extra_test/coco_subject_mapping.csv`). In %, called fake at `t_95` / ChatGPT and Gemini caught at 5% FPR against them / AP ChatGPT and Gemini:
+
+| Model | Called fake at `t_95` | ChatGPT at 5% FPR | Gemini at 5% FPR | AP ChatGPT / Gemini |
+|---|---:|---:|---:|---:|
+| A | 6 (4-11) | 62 (48-74) | 54 (40-67) | 84.3 / 79.3 |
+| B | 5 (3-9) | 100 (93-100) | 98 (90-100) | 97.9 / 94.6 |
+| C | 8 (5-12) | 98 (90-100) | 100 (93-100) | 97.2 / 98.0 |
+| D v1 | 6 (3-10) | 100 (93-100) | 96 (87-99) | 98.4 / 92.8 |
+| D v2 | 7 (4-11) | 96 (87-99) | 90 (79-96) | 96.4 / 93.7 |
+| D v2 + aug | 4 (2-8) | 98 (90-100) | 96 (87-99) | 97.7 / 96.1 |
+| B + aug | 5 (3-9) | 100 (93-100) | 100 (93-100) | 97.7 / 96.8 |
+
+  Exact false-alarm rates: A 6.5, B 5.0, C 7.5, D v1 5.5, D v2 7.0, D v2 + aug 4.5, B + aug 5.0; lower than on random COCO by 1.5 (A), 4.0 (C) and 5.5 to 9.0 points (frozen-feature models). AP is higher than against random COCO for all 14 pairs. Experiment 2a: Model C has 15 false alarms on this set (random COCO 23), none shared by A and B.
+
+**4. Verdict.** Partly confirmed. The threshold transfer fails on COCO scenes, as F11 warned, but not on object-centred COCO photos of the same kinds of subjects (all intervals include 5%): what breaks it here is content, not the photo source. Our hypotheses for the object-centred set (written before the run) expected the opposite: O1 (fails there too) wrong, O2 (within 5 points of random COCO) wrong for 5 of 7 models, O3 (Model C at least 8%) wrong just (7.5%), O4 wrong for 3 of 14 pairs (all upward), Model A lowest holds, O5 (few shared false alarms) holds. The CLIP models separate these fakes from COCO photos, and from object-centred ImageNet photos, about as well as they separate the SD-like generators, which agrees with F3 (CLIP features carry over better than a CNN). The scene content of COCO does not explain it (content control), but the separation cannot yet be credited to traces of generation alone (caveats). Our hypotheses (written before the run): false alarms of 4% to 9% at `t_95`, wrong; at most 80% of the fakes caught, wrong (92% to 100% for six models); Model A catches the fewest, holds; Model C above Model B, not shown (intervals overlap). Content control (hypotheses written before it ran): false alarms near T5, holds; fewer fakes caught against ImageNet than against COCO, wrong.
+
+**5. Explanation.** For Model C, the COCO photos sit only a little higher than the ImageNet photos (median logit -8.70 against about -9.0), but `t_95` = -7.59 lies at the upper edge of the real band, so this small shift moves about 12% of the photos above it. Why COCO photos sit higher: the object-centred COCO set, with the same cameras, compression and size, gives fewer false alarms for every model (C 7.5%), so most of it comes from the scenes; the mechanism is not tested. Model C's logits for the fakes lie mostly between -7 and 0 (median -4.4 ChatGPT, -3.3 Gemini): above the real band, below 0. That is the pattern of F8 and F11 again.
+
+**6. Caveats.**
+- **Style:** all 100 fakes show one centred animal or object (the same 50 subjects for both tools), many ChatGPT images in studio style. The object-centred COCO set controls content and source, but not the style.
+- **Object-centred COCO instead of phone photos:** web photos, not phone photos; only 32 of the 50 subjects have a COCO category; the largest object often shares the frame with others; uneven draw across categories (1 to 14 photos). With 200 photos an interval that includes 5% does not rule out rates up to about 8% to 12%.
+- **Size:** COCO photos have a shorter side of 428 px (median), the fakes 1024 px (ChatGPT) and 1752 px (Gemini). The size-matched control at 1024 px does not close this gap.
+- **Small samples:** 50 images per tool, one draw of 200 COCO photos. 1% at `t_99` is 2 photos.
+- **How the fakes were made:** not every image follows the prompt list of the guide, and whether only the first image was kept cannot be checked.
+- One run per model, one seed.
+
+## F13. Error analysis: which images the models get wrong
+
+**1. Finding.** At their own `t_95`, Models A, B and C miss mostly the same fakes: 1,689 GenImage fakes are missed by all three, 73% of Model C's 2,312 misses (90% on BigGAN, 83% on VQDM, 73% on ADM), and 90% of these shared misses come from ADM, VQDM and BigGAN. False alarms are mostly model-specific: each model calls 352 to 542 of the 8,000 real test photos fake, all three only 27; on the extra test, 3 of Model C's 23 COCO false alarms are shared by A and B. Tags show one clear pattern: among the tagged random COCO photos, Model C's false alarms are mostly black-and-white or visibly edited photos (15 of its 23 false alarms, against 1 of 37 other photos). On GenImage the same direction appears for the photos all three models call fake, but on 30 tagged photos it is not significant, and no tag separates the fakes all three miss.
+
+**2. What the papers say.** A study of which images detectors get wrong, or of edited (black-and-white, filtered) or studio photos as false alarms: not found in the papers we read (Kuturin et al. 2026, CausalCLIP, DeeCLIP, our proposal).
+
+**3. Our evidence.** Table `T8_error_analysis`, `results/error_analysis/` (lists of errors, tag sheets, 28 contact sheets, occlusion maps of Model C), write-up `docs/experiments/E_error_analysis.md`. Thresholds: A -4.10, B -0.87, C -7.59 (real holdout only).
+
+| | Midjourney | SD v1.4 | SD v1.5 | ADM | GLIDE | Wukong | VQDM | BigGAN | all 8 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Fakes missed by C | 87 | 0 | 0 | 866 | 322 | 0 | 703 | 334 | 2,312 |
+| Fakes missed by A, B and C | 39 | 0 | 0 | 631 | 137 | 0 | 581 | 301 | 1,689 |
+| Real photos called fake by C | 38 | 43 | 42 | 50 | 44 | 51 | 49 | 47 | 364 |
+| Real photos called fake by A, B and C | 3 | 1 | 4 | 10 | 3 | 0 | 3 | 3 | 27 |
+
+(out of 1,000 fakes and 1,000 real photos per generator)
+
+- Extra test (2a): Model C misses none of the 100 ChatGPT and Gemini images and calls 23 of 200 COCO photos fake; A also calls 7 of these 23 fake, B 10, all three 3. On the 200 object-centred COCO photos (added in place of the phone photos) Model C has 15 false alarms, A 13, B 10, and none is shared by all three (hypothesis O5, fewer than a third shared, holds). C's 15 are spread over 11 categories, at most 3 in one.
+- Tags (60-row samples, seed 42; proposed by a vision-language model that saw only the images and their row numbers, 10 rows per sample checked by eye, none corrected; table T8 parts c and d):
+
+| Sample | Tag | Errors with tag | Comparison rows with tag | Weighted error rate (95% CI) | Rate without the tag |
+|---|---|---:|---:|---:|---:|
+| 2a, Model C's false alarms, random COCO | black-and-white or edited | 15 of 23 | 1 of 37 | 75.8% (45.5-92.2) | 4.4% (1.1-15.9) |
+| 2a | black_and_white | 5 of 23 | 0 of 37 | 100% (56.5-100) | |
+| 2a | filter_or_edit | 11 of 23 | 1 of 37 | 69.7% (35.2-90.7) | |
+| 2a | text_or_document or night_or_low_light | 4 of 23 | 4 of 37 | 17.3% (3.1-58.1) | |
+| 2b, real photos called fake by A, B and C | black-and-white or edited | 8 of 15 | 3 of 15 | 0.89% | 0.20% |
+| 2b | close_up_or_pattern | 7 of 15 | 4 of 15 | 0.59% | |
+| 2b, fakes missed by A, B and C | smooth_or_low_detail | 9 of 15 | 6 of 15 | 28.9% (10.0-59.8) | |
+| 2b | visible_artifacts | 4 of 15 | 5 of 15 | 22.1% (5.3-59.2) | |
+
+  Overall rates for comparison: Model C calls 11.5% of the random COCO photos fake; 0.34% of the 8,000 GenImage real photos are called fake by all three models and 21.1% of the 8,000 fakes are missed by all three. Fisher's exact test on errors against comparison rows: 2a black-and-white or edited p = 1e-7; 2b real black-and-white or edited p = 0.13, close-up p = 0.45; 2b fakes smooth p = 0.47. The 2b intervals of the real photos are 0% to 50% or wider (a few comparison rows carry weights of about 530), so only the counts are given above.
+
+**4. Verdict.** No claim found in the papers we read; our own result. Hypotheses (written before the export): fewer than half of C's COCO false alarms shared with A and B, holds (3 of 23); at least 80% of the shared misses from ADM, VQDM and BigGAN, holds (90%); shared false alarms under 1%, holds (0.34%); Model C's false-alarm rate above 12% for COCO photos tagged `text_or_document`, `screenshot` or `night_or_low_light`: not shown. The 8 photos with either of the two tags kept give 17.3%, but the interval is 3% to 58%; `screenshot` was dropped from the list. Not hypothesised, so exploratory but large: black-and-white or edited COCO photos, 75.8% against 4.4%.
+
+**5. Explanation.** The shared misses agree with F7 and F11: on ADM, VQDM and BigGAN the fakes lie inside the band of real photos for every model, so no threshold of any of the three separates them. False alarms sit at the upper edge of each model's real band, and which photos land there depends on the model. Black-and-white and edited COCO photos land above Model C's `t_95` far more often than other COCO photos. Why they look fake to Model C (lost colour statistics, smoothing or added grain from the edit, or a style the model links to generated images) was not tested. Studio photos did not appear in the tagged COCO sample, so that part of the first impression is not checked on COCO.
+
+**6. Caveats.**
+- The tags come from one tagger, a vision-language model in a separate session that saw only the numbered images and the real or fake label; we checked 20 of its 120 rows by eye (none corrected), not all of them, and there is no second rater.
+- In 2b the images keep their original size, and the fakes of each generator have their own size (BigGAN 128 px, ADM, GLIDE and VQDM 256 px). Most shared misses come from these generators, so the size can hint at the group, and `smooth_or_low_detail` may partly describe low resolution.
+- The 2b tag sheet is a sample (20 errors and 20 other images per generator and class), re-weighted to the group sizes. For tagging by hand both sheets were cut again to 60 rows each, seed 42 (`tags_sample.csv`: 2a all 23 of C's COCO false alarms and 37 other COCO photos; 2b 15 per stratum), re-weighted in the count. The tagging is blind to the group: the 60 rows are shuffled (seed 42), and the sheet and CSV handed to the tagger show only a row number, real or fake and the tag columns; the group, path, generator, logits and weights are in `tags_sample_key.csv`, which `count` joins back in.
+- The tag list was changed to a short fixed list after the export (`docs/experiments/E_error_analysis.md`, Section 4). The black-and-white and edited pattern was first seen by eye on the same 23 COCO false alarms, so the 2a count confirms, with blind tags, a pattern found in these photos; it was not tested on new photos. Only `night_or_low_light` and `text_or_document` were named before; the rates of the other tags are exploratory.
+- One threshold (`t_95`); 2a has no misses, and its real photos are COCO photos (random and object-centred; the planned phone photos were replaced for lack of time). The tagging sample of 2a holds only random COCO photos; the 15 false alarms of Model C on the object-centred photos are listed and shown in a contact sheet, not tagged.
+
+## F14. How much training data Model B needs
+
+**1. Finding.** Model B (one linear layer on frozen CLIP features) reaches 95.2% on the SD v1.4 holdout with only 1,000 real + 1,000 fake training images; 18 times more data adds 2.5 points. More SD v1.4 data still helps the 7 unseen generators: accuracy at `t_95` +5.1 points (71.9% -> 77.0%), AP +6.5 points (79.8% -> 86.3%), most of it on VQDM, BigGAN and GLIDE. Accuracy at 0.5 shows almost none of this: it is flat at about 75% from 5,000 images per class on.
+
+**2. What the papers say.**
+- A study of the training set size: not found in the four papers we have as PDFs (Kuturin et al. 2026, CausalCLIP, DeeCLIP, our proposal).
+- Liu et al. (CausalCLIP), p. 2, cites Cozzolino et al. 2024 for the "strong zero- and few-shot generalization" of frozen CLIP features. We did not read Cozzolino et al.; this is second hand.
+- Ojha et al., Wang et al. and GenImage were not searched for this question.
+
+**3. Our evidence.** Table `T10_data_size`, figure `results/figures_report/E4_data_size.png`, run folder `runs/E4_data_size/`, write-up `docs/experiments/E_data_size.md`. Model B retrained 15 times: 1,000, 2,500, 5,000, 10,000 and 18,000 images per class, seeds 42, 43, 44, everything else as Model B. Same holdout in every run; `t_95` from each run's own real holdout logits. Seed 42 at 18,000 gives back Model B exactly. Mean of 3 seeds (lowest-highest), in %:
+
+| Images per class | Holdout accuracy | 7 unseen: accuracy at 0.5 | 7 unseen: accuracy at `t_95` | 7 unseen: AP | 7 unseen: TPR at 5% FPR |
+|---|---:|---:|---:|---:|---:|
+| 1,000 | 95.2 (95.0-95.5) | 72.5 (72.4-72.6) | 71.9 (71.7-72.3) | 79.8 (79.6-80.2) | 46.6 (46.1-47.7) |
+| 2,500 | 96.4 (96.1-96.5) | 73.8 (73.3-74.6) | 73.9 (73.2-74.7) | 82.7 (82.0-83.7) | 50.7 (49.9-51.8) |
+| 5,000 | 97.1 (97.0-97.2) | 74.7 (74.0-75.1) | 75.3 (74.5-76.0) | 84.7 (83.9-85.3) | 53.3 (51.9-54.4) |
+| 10,000 | 97.5 (97.5-97.5) | 74.9 (74.4-75.6) | 76.5 (76.2-77.0) | 85.9 (85.5-86.5) | 55.2 (54.4-56.7) |
+| 18,000 | 97.7 (97.7-97.8) | 74.8 (74.5-75.1) | 77.0 (76.8-77.3) | 86.3 (86.1-86.8) | 55.4 (55.1-55.9) |
+
+- Per generator, accuracy at `t_95` from 1,000 to 18,000: VQDM 51.5 -> 58.9, BigGAN 50.7 -> 59.0, GLIDE 76.8 -> 83.1, Wukong 86.4 -> 92.0, ADM 58.1 -> 62.3, Midjourney 86.1 -> 87.5 (flat). AP: VQDM +14.3, BigGAN +16.4, ADM +6.3 points.
+- The seed spread is at most 1.5 points everywhere; it is largest at 2,500 and 5,000, not at 1,000.
+
+**4. Verdict.** No claim found in the papers we read; our own result. Of our four hypotheses (written before the run, `EXPERIMENTS_LOG.md`), one holds (holdout above 95% at 1,000, less than 3 points gain), one is not supported (we expected the unseen generators to gain less than the holdout; they gain as much at 0.5 and more at `t_95` and in AP), one is wrong (seed spread largest at 1,000) and one holds in part (VQDM and BigGAN stay below 60%, ADM goes just above).
+
+**5. Explanation.** Why accuracy at 0.5 stops improving: with more data, the logits of the real holdout images move down, and `t_95` moves with them (mean logit +0.21 at 1,000, -0.86 at 18,000). The fixed threshold 0.5 (logit 0) stays where it is, so it becomes stricter as the data grows and misses more of the unseen fakes, which lie just above the real images. The ranking of fakes keeps improving (AP), and a threshold that follows the real images (`t_95`) shows it. This is the effect of F11 in a milder form. Why the hard generators gain most: not tested.
+
+**6. Caveats.**
+- One model on frozen features, one training generator. Models A and C were not tested and may need much more data.
+- 3 seeds; the spread is a range of 3 values. The smaller sets are inside the larger ones and the test images are the same, so differences under about 1 point between sizes should not be read.
+- `t_95` calls 6.6% to 7.1% of the real test images fake at every size, not 5% (as in F11). TPR at 5% FPR, which has exactly 5% false alarms, shows the same trend (+8.8 points).
+- With 1,000 images per class the holdout (4,000 images) is larger than the training set, because the holdout stays fixed by design.
 
 ---
 

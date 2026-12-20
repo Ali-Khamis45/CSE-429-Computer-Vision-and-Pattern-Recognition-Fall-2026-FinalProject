@@ -18,6 +18,7 @@ import json
 import os
 import random
 import subprocess
+import time
 from datetime import datetime
 
 import numpy as np
@@ -132,11 +133,31 @@ def set_rng_state(state):
         torch.cuda.set_rng_state_all(state["cuda"])
 
 
+def replace_with_retry(tmp, path, tries=5, wait=1.0):
+    """os.replace(tmp, path), tried again if Windows refuses it.
+
+    On Windows a file that was just written can be held open for a moment by
+    another program (most likely the virus scanner), and the rename then fails
+    with PermissionError. This happened once in Experiment 4. We wait and try
+    again, up to `tries` times, `wait` seconds apart; after the last try the
+    error is raised as before.
+    """
+    for attempt in range(1, tries + 1):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError as error:
+            if attempt == tries:
+                raise
+            print(f"rename refused, try {attempt} of {tries}, waiting {wait:g} s: {error}", flush=True)
+            time.sleep(wait)
+
+
 def save_checkpoint(path, state):
     """Write under a temporary name, then rename, so a checkpoint file is never half-written."""
     tmp = str(path) + ".tmp"
     torch.save(state, tmp)
-    os.replace(tmp, path)
+    replace_with_retry(tmp, path)
 
 
 def load_checkpoint(path):

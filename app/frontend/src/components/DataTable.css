@@ -1,93 +1,107 @@
-.dtable { display: flex; flex-direction: column; gap: var(--space-3); }
-
-.dtable__part {
-  margin-top: var(--space-4);
-  max-width: 90ch;
-  font-size: var(--fs-body);
-  font-weight: 700;
-  line-height: 1.35;
-  letter-spacing: 0;
-  color: var(--text);
-}
-.dtable__part:first-child { margin-top: 0; }
-
-.dtable__scroll {
-  max-height: 72vh;
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  scrollbar-color: var(--line-strong) transparent;
-}
-.dtable__scroll:focus-visible { outline-offset: 2px; }
+/* A table set like a printed one: no boxes, one rule under the head, numbers in mono. */
+.dtable__scroll { overflow-x: auto; }
+.dtable__scroll:focus-visible { outline-offset: 6px; }
 
 .dtable table {
   width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
+  border-collapse: collapse;
   font-size: var(--fs-body);
 }
-
 .dtable th,
 .dtable td {
-  padding: 0.6rem 0.9rem;
-  border-bottom: 1px solid var(--line);
+  padding: 0.5rem 0.75rem;
   text-align: left;
   vertical-align: baseline;
-  white-space: nowrap;
 }
-.dtable .is-num {
-  text-align: right;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
+.dtable th:first-child { padding-left: 0; }
 
 .dtable thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--raised);
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--text-2);
   color: var(--text-2);
-  font-family: var(--font-sans);
   font-size: var(--fs-small);
-  font-weight: 750;
-  letter-spacing: 0.03em;
-  border-bottom: 1px solid var(--line-strong);
+  font-weight: 500;
+  line-height: 1.25;
+  vertical-align: bottom;
 }
-
-/* first column: the row label, kept visible when the table scrolls sideways */
+.dtable tbody tr:first-child > * { padding-top: 0.85rem; }
 .dtable tbody th {
-  position: sticky;
-  left: 0;
-  z-index: 1;
+  min-width: 9rem;
   max-width: 26rem;
+  font-weight: 400;
+  line-height: 1.3;
+}
+.dtable__letter { margin-right: 0.55em; font-weight: 600; white-space: nowrap; }
+
+.dtable .is-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.dtable thead .is-num { font-family: var(--font-sans); white-space: normal; }
+
+/* Accuracy: the closer to 100%, the more paper shows through. */
+.dtable td[style] { background: rgb(230 236 243 / calc(var(--tint) * 0.17)); }
+/* Rows copied from other papers are set quieter. */
+.dtable tr.is-published > * { color: var(--text-2); }
+.dtable tr.is-published:first-of-type > *,
+.dtable tr:not(.is-published) + tr.is-published > * { border-top: 1px dashed var(--rule); }
+.dtable tr.is-new > * { padding-top: 1.15rem; }
+@media (hover: hover) and (pointer: fine) {
+  .dtable tbody tr:hover > th { color: var(--teal); }
+}
+
+/* ---------- a table in several parts: a numbered list, one part shown at a time ---------- */
+.dtable__parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr));
+  gap: 0.1rem 2rem;
+  margin: 0 0 1.75rem;
+  padding: 0;
+  list-style: none;
+}
+.dtable__parts button {
+  display: grid;
+  grid-template-columns: 1.7rem minmax(0, 1fr);
+  width: 100%;
+  padding: 0.42rem 0;
+  border: 0;
+  border-top: 1px solid transparent;
+  background: none;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+.dtable__partname {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  background: var(--surface);
-  font-weight: 600;
-  box-shadow: 1px 0 0 var(--line);
 }
-.dtable thead th:first-child { left: 0; z-index: 3; }
-
-.dtable td { background: var(--bg); }
-.dtable td[style] {
-  background:
-    linear-gradient(rgb(244 241 234 / calc(var(--tint) * 0.2)), rgb(244 241 234 / calc(var(--tint) * 0.2))),
-    var(--bg);
+.dtable__no {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.dtable__parts button[aria-pressed='true'] { color: var(--text); }
+.dtable__parts button[aria-pressed='true'] .dtable__no { color: var(--teal); font-weight: 600; }
+@media (hover: hover) and (pointer: fine) {
+  .dtable__parts button:hover { color: var(--text); }
 }
 
-.dtable tbody tr:hover td,
-.dtable tbody tr:hover th { box-shadow: inset 0 1px 0 var(--line-strong), inset 0 -1px 0 var(--line-strong); }
-
-/* the three demo models stand out, published rows step back */
-.dtable tr[class^='model-'] th { color: var(--text); font-weight: 800; }
-.dtable tr[class^='model-'] th::before {
-  content: '';
-  display: inline-block;
-  width: 4px;
-  height: 0.9em;
-  margin-right: 0.6em;
-  background: var(--text);
-  vertical-align: -0.05em;
+.dtable__caption {
+  display: grid;
+  grid-template-columns: 1.7rem minmax(0, 1fr);
+  max-width: 88ch;
+  margin-bottom: 1.1rem;
+  font-size: 1.1rem;
+  font-weight: 500;
+  line-height: 1.4;
+  text-wrap: pretty;
 }
-.dtable tr.published th,
-.dtable tr.published td { color: var(--text-2); font-style: italic; }
+.dtable__caption .dtable__no { color: var(--teal); }

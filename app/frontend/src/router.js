@@ -6,6 +6,7 @@ export const ROUTES = [
   { id: 'compare', label: 'Compare', href: '#/compare' },
   { id: 'results', label: 'Results', href: '#/results' },
   { id: 'about', label: 'How it works', href: '#/about' },
+  { id: 'library', label: 'Sample library', href: '#/library' },
 ]
 
 function current() {

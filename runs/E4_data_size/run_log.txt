@@ -1,0 +1,24 @@
+2026-12-20 00:33  device cuda  train 36000 (real 18000, fake 18000)  holdout 4000
+n1000_seed42     already done, skipped  best epoch  55  holdout 94.97  unseen@0.5 72.35  unseen@t95 71.83  unseen AP 79.56
+n1000_seed43     already done, skipped  best epoch  83  holdout 95.53  unseen@0.5 72.59  unseen@t95 72.26  unseen AP 80.25
+n1000_seed44     already done, skipped  best epoch  69  holdout 95.00  unseen@0.5 72.48  unseen@t95 71.66  unseen AP 79.74
+n2500_seed42     already done, skipped  best epoch  70  holdout 96.50  unseen@0.5 74.56  unseen@t95 74.69  unseen AP 83.68
+n2500_seed43     trained in 5 s         best epoch  50  holdout 96.50  unseen@0.5 73.47  unseen@t95 73.76  unseen AP 82.32
+n2500_seed44     trained in 3 s         best epoch  50  holdout 96.08  unseen@0.5 73.26  unseen@t95 73.18  unseen AP 81.99
+n5000_seed42     trained in 4 s         best epoch  49  holdout 96.97  unseen@0.5 74.91  unseen@t95 75.57  unseen AP 85.02
+n5000_seed43     trained in 5 s         best epoch  58  holdout 97.15  unseen@0.5 75.07  unseen@t95 75.96  unseen AP 85.32
+n5000_seed44     trained in 4 s         best epoch  62  holdout 97.08  unseen@0.5 73.99  unseen@t95 74.46  unseen AP 83.89
+n10000_seed42    trained in 6 s         best epoch  50  holdout 97.52  unseen@0.5 75.64  unseen@t95 76.97  unseen AP 86.52
+n10000_seed43    trained in 6 s         best epoch  46  holdout 97.52  unseen@0.5 74.36  unseen@t95 76.18  unseen AP 85.70
+n10000_seed44    trained in 5 s         best epoch  41  holdout 97.55  unseen@0.5 74.61  unseen@t95 76.34  unseen AP 85.46
+n18000_seed42    trained in 10 s        best epoch  46  holdout 97.80  unseen@0.5 75.11  unseen@t95 77.29  unseen AP 86.77
+  check against Model B (20261210-2114_linearprobe_jpeg): largest logit difference 0.0
+n18000_seed43    trained in 6 s         best epoch  25  holdout 97.70  unseen@0.5 74.67  unseen@t95 76.85  unseen AP 86.09
+n18000_seed44    trained in 6 s         best epoch  25  holdout 97.70  unseen@0.5 74.54  unseen@t95 76.85  unseen AP 86.12
+
+mean over seeds (lowest - highest), in %:
+  n=  1000  holdout 95.2 (95.0-95.5)  unseen@0.5 72.5 (72.3-72.6)  unseen@t95 71.9 (71.7-72.3)  unseen AP 79.8 (79.6-80.2)
+  n=  2500  holdout 96.4 (96.1-96.5)  unseen@0.5 73.8 (73.3-74.6)  unseen@t95 73.9 (73.2-74.7)  unseen AP 82.7 (82.0-83.7)
+  n=  5000  holdout 97.1 (97.0-97.2)  unseen@0.5 74.7 (74.0-75.1)  unseen@t95 75.3 (74.5-76.0)  unseen AP 84.7 (83.9-85.3)
+  n= 10000  holdout 97.5 (97.5-97.5)  unseen@0.5 74.9 (74.4-75.6)  unseen@t95 76.5 (76.2-77.0)  unseen AP 85.9 (85.5-86.5)
+  n= 18000  holdout 97.7 (97.7-97.8)  unseen@0.5 74.8 (74.5-75.1)  unseen@t95 77.0 (76.9-77.3)  unseen AP 86.3 (86.1-86.8)

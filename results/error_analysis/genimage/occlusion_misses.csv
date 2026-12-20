@@ -1,0 +1,6 @@
+path,generator,kind,logit_C,logit_check
+dataset/imagenet_midjourney/val/ai/46_midjourney_88.png,midjourney,fake,-9.1016,-9.1040
+dataset/imagenet_ai_0508_adm/val/ai/959_adm_174.PNG,adm,fake,-9.2031,-9.2008
+dataset/imagenet_glide/val/ai/GLIDE_1000_200_01_124_glide_00020.png,glide,fake,-8.9375,-8.9392
+dataset/imagenet_ai_0419_vqdm/val/ai/VQDM_1000_200_09_960_vqdm_00074.png,vqdm,fake,-9.2969,-9.2965
+dataset/imagenet_ai_0419_biggan/val/ai/928_biggan_00127.png,biggan,fake,-8.9141,-8.9102

@@ -1,145 +1,261 @@
+/* The page fills the window under the top bar: headline and photo, three rows, the sentences.
+   No scrolling at 1920 x 1080 or 1366 x 768. */
 .compare {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: var(--space-5) var(--gutter) var(--space-5);
+  height: calc(100dvh - var(--topbar-h));
+  min-height: 40rem;
+  padding: 0 var(--pad-x) clamp(1.1rem, 2.6vh, 2rem);
 }
+.compare > .error-banner { flex: none; margin-top: 1rem; }
 
-.compare__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: var(--space-5);
-  flex-wrap: wrap;
-}
-.compare__head .page-title { margin-bottom: 0; }
-
-.compare__body {
+/* ---------- top: headline and switch on the left, the photo hanging on the right ---------- */
+.compare__top {
+  flex: none;
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 2.6fr);
-  gap: var(--space-5);
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-6);
+  align-items: start;
 }
-
-.compare__image { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.compare__stage { flex: 1; min-height: 20rem; }
-.compare__stage .stage { min-height: 100%; }
-.compare__stage .stage__title { font-size: var(--fs-h3); }
-.compare__stage .stage__hint { font-size: var(--fs-body); }
-.compare__stage .stage__icon { width: 4rem; height: 4rem; }
-.compare__truth { display: flex; flex-direction: column; gap: 0.1rem; font-size: var(--fs-lead); font-weight: 650; }
-
-.compare__cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-/* ---------- model card ---------- */
-.mcard {
-  position: relative;
+.compare__switch {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  overflow: hidden;
-}
-.mcard--split { border-color: var(--line-strong); }
-
-/* The screen name ("C · CLIP + LoRA") stays on one line: sized by the card width. */
-.mcard__name {
-  font-size: min(var(--fs-h2), 7.6cqi);
-  font-weight: 900;
-  font-stretch: 120%;
-  white-space: nowrap;
-}
-.mcard__desc { margin-top: 0.3rem; color: var(--text-2); font-weight: 550; }
-
-.mcard__verdicts {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--line);
-}
-.mcard { container-type: inline-size; }
-.mcard__row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas: 'thr mark' 'verdict verdict';
   align-items: center;
-  gap: 0.1rem var(--space-3);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--line);
+  gap: 1.4rem;
+  margin-top: clamp(1.2rem, 3.4vh, 2.5rem);
 }
-.mcard__thr { grid-area: thr; }
-.mcard__mark { grid-area: mark; }
-.mcard__verdict { grid-area: verdict; }
-.mcard--split .mcard__row:last-child {
-  background: repeating-linear-gradient(135deg, rgb(255 138 61 / 0.1) 0 3px, transparent 3px 9px);
+
+.photo {
+  --maxw: clamp(13rem, 24vw, 27rem);
+  --maxh: clamp(11rem, 29vh, 21rem);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0.9rem 0.6rem 0.4rem 0;
 }
-.mcard__thr { color: var(--text-2); font-size: var(--fs-small); font-weight: 700; }
-.mcard__verdict {
-  font-size: min(2.6rem, 12cqi);
-  font-weight: 850;
-  font-stretch: 115%;
-  line-height: 1.1;
+/* A paper print: white border, a little crooked, held by one strip of tape. */
+.print {
+  position: relative;
+  margin: 0;
+  padding: 0.55rem 0.55rem 0.6rem;
+  background: var(--text);
+  transform: rotate(2.4deg);
+  box-shadow: 0 10px 18px rgb(3 6 15 / 0.55);
+}
+.print img,
+.print__broken {
+  /* as large as fits in maxw x maxh, whatever the shape of the image */
+  width: min(var(--maxw), calc(var(--maxh) * var(--ar, 1)));
+  aspect-ratio: var(--ar, 1);
+}
+.print__broken {
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--panel);
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  text-align: center;
+}
+.print__tape { top: -0.95rem; left: 50%; transform: translateX(-58%) rotate(-5deg); }
+.print__sticker { position: absolute; z-index: 2; right: -1.9rem; bottom: -1.6rem; }
+/* "New image" ends the row of the switch, next to the print */
+.compare__new { margin-left: auto; }
+
+/* ---------- no image yet ---------- */
+.photo--empty {
+  align-items: flex-start;
+  gap: clamp(1.1rem, 3vh, 2rem);
+  padding-top: clamp(0.6rem, 2.4vh, 1.75rem);
+}
+.starters ul {
+  display: flex;
+  gap: 0.7rem;
+  margin: 0.8rem 0 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+.starters li { transform: rotate(var(--tilt)); }
+.starters button {
+  display: block;
+  padding: 0.22rem;
+  border: 0;
+  background: var(--text);
+  cursor: pointer;
+  box-shadow: 0 4px 8px rgb(3 6 15 / 0.5);
+  transition: transform 180ms var(--ease-out);
+}
+.starters img { width: clamp(3.4rem, 4.4vw, 5.2rem); aspect-ratio: 1; object-fit: cover; }
+@media (hover: hover) and (pointer: fine) {
+  .starters button:hover { transform: translateY(-4px); }
+}
+.starters button:active { transform: translateY(-1px); }
+.starters__all {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  letter-spacing: 0.06em;
+  color: var(--teal);
+  text-underline-offset: 0.3em;
+}
+
+/* ---------- one row per model ---------- */
+/* (one grid for the three rows, so the logits and the small axes line up under each other) */
+.mrows {
+  flex: 1;
+  display: grid;
+  grid-template-columns: clamp(3.6rem, 6vw, 6.5rem) minmax(11rem, 1.5fr) minmax(10rem, 0.8fr) minmax(8rem, 1.2fr) minmax(13.5rem, auto);
+  column-gap: clamp(1rem, 2vw, 2.5rem);
+  align-content: center;
+  min-height: 0;
+  margin: clamp(0.9rem, 2.2vh, 1.75rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mrow {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  padding: clamp(0.65rem, 1.9vh, 1.4rem) 0;
+  border-top: 1px solid var(--rule);
+}
+.mrow:last-child { border-bottom: 1px solid var(--rule); }
+
+.mrow__letter {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(3.4rem, min(5vw, 8.6vh), 6rem);
+  line-height: 0.9;
+}
+.mrow__who h2 { font-size: clamp(1.35rem, 1.5vw, 1.8rem); font-weight: 600; letter-spacing: -0.01em; }
+.mrow__who p { margin-top: 0.2rem; color: var(--text-2); font-size: var(--fs-body); white-space: nowrap; }
+.mrow__logit {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  font-family: var(--font-mono);
+  font-size: clamp(1.25rem, 1.4vw, 1.65rem);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.mcard__verdict--real { color: var(--real); }
-.mcard__verdict--fake { color: var(--fake); }
-.mcard__verdict--none { color: var(--line-strong); }
-.mcard__mark { font-size: var(--fs-small); font-weight: 750; color: var(--text-2); }
+.mrow__verdict {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(2rem, min(3vw, 5.4vh), 3.5rem);
+  line-height: 1;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+.mrow__verdict--real { color: var(--teal); }
+.mrow__verdict--fake { color: var(--warm); }
+/* no image yet: a short rule where the number and the verdict will be */
+.mrow__blank { display: inline-block; width: 1.8rem; height: 1px; background: var(--text-2); vertical-align: middle; }
+.mrow__missing { grid-column: 3 / -1; color: var(--text-2); }
 
-.mcard__missing { color: var(--text-2); }
-
-.mcard__loading {
+/* The logit on a line from -16 to +16. The tick is the threshold; it moves when the switch is
+   changed, and that move is the whole point of the page. */
+.axis {
+  position: relative;
+  height: 2.6rem;
+}
+.axis__line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0.9rem;
+  height: 1px;
+  background: var(--rule);
+}
+.axis__tick,
+.axis__dot {
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 30%, rgb(244 241 234 / 0.05) 50%, transparent 70%);
-  background-size: 250% 100%;
-  animation: mcard-shimmer 1.2s linear infinite;
-  pointer-events: none;
+  transition: transform 320ms var(--ease-out);
 }
-@keyframes mcard-shimmer {
-  from { background-position: 120% 0; }
-  to { background-position: -120% 0; }
+.axis__tick i {
+  position: absolute;
+  left: -0.5px;
+  top: 0.3rem;
+  width: 1px;
+  height: 1.25rem;
+  background: var(--text);
 }
+/* 1 logit on each side of the threshold: a logit that lands here reads "Not sure" */
+.axis__tick u {
+  position: absolute;
+  top: calc(0.9rem - 2px);
+  height: 5px;
+  background: var(--rule);
+  text-decoration: none;
+}
+.axis__tick b {
+  position: absolute;
+  left: 0;
+  top: 1.7rem;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.axis__dot i {
+  position: absolute;
+  left: -0.4rem;
+  top: calc(0.9rem - 0.4rem + 0.5px);
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--text-2);
+  transition: background-color 200ms ease;
+}
+.axis__dot--real i { background: var(--teal); }
+.axis__dot--fake i { background: var(--warm); }
+/* A logit beyond the end of the line: an arrowhead at the edge, pointing outwards. */
+.axis__dot.is-left i { border-radius: 0; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
+.axis__dot.is-right i { border-radius: 0; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 
-/* ---------- explanation line ---------- */
-.compare__line {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4) var(--space-5);
-  border-left: 4px solid var(--line-strong);
-  background: var(--surface);
+/* ---------- the sentences ---------- */
+.closing {
+  flex: none;
+  margin-top: clamp(0.9rem, 2.4vh, 1.75rem);
+  min-height: clamp(5.5rem, 12vh, 8.5rem);
 }
-.compare__line p {
-  font-size: var(--fs-h3);
-  font-weight: 650;
-  line-height: 1.3;
-  max-width: 70ch;
+.closing__main {
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, min(2.9vw, 5.2vh), 3.4rem);
+  line-height: 1.08;
+  letter-spacing: -0.01em;
 }
-.compare__line--disagree { border-left-color: var(--text); }
-
-.compare__gallery { padding-top: var(--space-4); border-top: 1px solid var(--line); min-width: 0; }
-
-/* ---------- smaller screens ---------- */
-@media (max-height: 900px) {
-  .compare { gap: var(--space-4); padding-top: var(--space-4); }
-  .mcard { padding: var(--space-4); gap: var(--space-3); }
-  .mcard__name { font-size: min(var(--fs-h3), 7.6cqi); }
-  .compare__line p { font-size: var(--fs-lead); }
-  .compare__gallery .thumb { width: 6.25rem; }
+.closing__main em { color: var(--teal); }
+.closing__main em.is-quiet { color: var(--text-2); } /* "is not sure": no side, so no colour */
+.closing__main .t95 sub,
+.mrows .t95 sub,
+.compare__switch .t95 sub { font-size: 0.62em; }
+.closing__other { margin-top: 0.45rem; font-size: 1.2rem; }
+.closing__other kbd {
+  padding: 0.08em 0.45em 0.12em;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.82em;
 }
-@media (max-width: 1250px) {
-  .compare__body { grid-template-columns: 1fr; }
-  .compare__stage { height: 45vh; flex: none; }
+.closing__note {
+  position: relative;
+  margin-top: 0.3rem;
+  max-width: 105ch;
+  font-size: var(--fs-body);
+  color: var(--text-2);
 }
-@media (max-width: 900px) {
-  .compare__cards { grid-template-columns: 1fr; }
+.closing__star {
+  margin-right: 0.3em;
+  font-family: var(--font-mono);
+  font-size: 1.5em;
+  font-weight: 500;
+  line-height: 0;
+  vertical-align: -0.28em;
 }
+.closing__star--real { color: var(--teal); }
+.closing__star--fake { color: var(--warm); }

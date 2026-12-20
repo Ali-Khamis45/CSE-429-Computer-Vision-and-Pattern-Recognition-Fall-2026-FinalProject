@@ -1,62 +1,81 @@
-.results { display: flex; flex-direction: column; gap: var(--space-6); }
-.results__loading { color: var(--text-2); font-size: var(--fs-lead); }
-
-.results__nav {
-  position: sticky;
-  top: var(--header-h);
-  z-index: 5;
-  display: flex;
-  gap: var(--space-2);
-  margin: calc(var(--space-4) * -1) calc(var(--gutter) * -1) 0;
-  padding: var(--space-3) var(--gutter);
-  border-bottom: 1px solid var(--line);
-  background: rgb(10 11 13 / 0.92);
-  backdrop-filter: blur(8px);
+/* One section per table: a large italic key in the margin, the title, the table. */
+.rsec {
+  padding-top: clamp(2.5rem, 6vh, 4.25rem);
+  scroll-margin-top: 0.5rem;
 }
+.rsec + .rsec { margin-top: clamp(2rem, 5vh, 3.5rem); border-top: 1px solid var(--rule); }
 
-.results__section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  scroll-margin-top: calc(var(--header-h) + 4.5rem);
+.rsec__head {
+  display: grid;
+  grid-template-columns: clamp(5rem, 7.5vw, 8.5rem) minmax(0, 1fr);
+  align-items: baseline;
+  margin-bottom: 1.6rem;
 }
-
-.results__title { display: flex; align-items: baseline; gap: var(--space-4); }
-.results__title h2 { font-size: var(--fs-h2); font-stretch: 110%; max-width: 40ch; }
-.results__key {
-  flex-shrink: 0;
-  padding: 0.15em 0.5em;
-  border: 1px solid var(--line-strong);
-  border-radius: 3px;
-  font-size: var(--fs-lead);
-  font-weight: 800;
+.rsec__key {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(3.2rem, 4.4vw, 5.25rem);
+  line-height: 0.9;
+  color: var(--teal);
 }
-
-.results__details {
-  max-width: 100ch;
-  color: var(--text-2);
+.rsec__head h2 {
+  max-width: 30ch;
+  font-family: var(--font-serif);
+  font-size: clamp(2.2rem, 2.9vw, 3.5rem);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
 }
-.results__details summary {
+.rsec__details { grid-column: 2; margin-top: 0.9rem; }
+.rsec__details summary {
   width: fit-content;
-  color: var(--text);
-  font-weight: 650;
+  color: var(--teal);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  letter-spacing: 0.04em;
   cursor: pointer;
 }
-.results__details p { margin-top: var(--space-2); line-height: 1.6; }
+.rsec__details p {
+  max-width: 84ch;
+  margin-top: 0.8rem;
+  color: var(--text-2);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
 
-/* ---------- figures ---------- */
-.results__figs {
+/* The table and the figures start under the title, not under the key. */
+.rsec > .dtable,
+.rsec > .figs { margin-left: clamp(5rem, 7.5vw, 8.5rem); }
+
+/* ---------- figures, grouped by model ---------- */
+.figs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 26rem), 1fr));
-  gap: var(--space-5);
+  grid-template-columns: clamp(9rem, 12vw, 13rem) minmax(0, 1fr);
+  column-gap: 1.5rem;
+  padding: 1.6rem 0 2.2rem;
+}
+.figs + .figs { border-top: 1px solid var(--rule); }
+.figs__who { position: sticky; top: 1.25rem; align-self: start; }
+.figs__letter {
+  display: block;
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(3.4rem, 4.6vw, 5.5rem);
+  line-height: 0.9;
+}
+.figs__name { display: block; margin-top: 0.55rem; font-size: 1.1rem; font-weight: 600; }
+.figs__name:first-child { margin-top: 0; } /* a group without a model letter */
+.figs__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 1.9rem 1.6rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .fig {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: block;
   width: 100%;
   padding: 0;
   border: 0;
@@ -64,39 +83,47 @@
   text-align: left;
   cursor: zoom-in;
 }
-.fig__frame {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 4 / 3;
-  padding: var(--space-3);
-  border-radius: var(--radius);
-  background: #f4f1ea;
-  outline: 1px solid var(--line);
-  transition: outline-color 120ms var(--ease);
+/* The plots have a white background: they sit on the page as paper prints. */
+.fig__paper {
+  display: block;
+  padding: 0.45rem;
+  background: var(--text);
+  box-shadow: 0 4px 9px rgb(3 6 15 / 0.45);
+  transition: transform 180ms var(--ease-out);
 }
-.fig:hover .fig__frame { outline: 3px solid var(--text); }
-.fig__frame img { max-height: 100%; object-fit: contain; }
-.fig__cap { font-weight: 650; color: var(--text-2); }
-.fig:hover .fig__cap { color: var(--text); }
+.fig__paper img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; mix-blend-mode: multiply; }
+@media (hover: hover) and (pointer: fine) {
+  .fig:hover .fig__paper { transform: translateY(-4px); }
+}
+.fig__cap {
+  display: block;
+  margin-top: 0.75rem;
+  color: var(--text-2);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
+.fig__cap b { display: block; margin-bottom: 0.15rem; color: var(--text); font-weight: 500; }
 
+/* ---------- one figure, large ---------- */
 .lightbox {
-  max-width: min(94vw, 1600px);
-  max-height: 94vh;
-  padding: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
+  max-width: min(94vw, 110rem);
+  max-height: 94dvh;
+  padding: 0.9rem;
+  border: 0;
+  background: var(--text);
+  color: var(--ink);
 }
-.lightbox::backdrop { background: rgb(0 0 0 / 0.8); }
-.lightbox figure { display: flex; flex-direction: column; }
-.lightbox img { max-height: calc(94vh - 5rem); margin: 0 auto; background: #f4f1ea; }
+.lightbox::backdrop { background: rgb(11 19 43 / 0.86); }
+.lightbox img { max-width: 100%; max-height: calc(94dvh - 7.5rem); margin: 0 auto; }
 .lightbox figcaption {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  font-size: var(--fs-lead);
-  font-weight: 650;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 0.9rem 0.4rem 0.2rem;
+  font-size: var(--fs-body);
+}
+.lightbox .btn--line { flex: none; border-color: var(--ink); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) {
+  .lightbox .btn--line:hover { border-color: var(--ink); background: var(--ink); color: var(--text); }
 }

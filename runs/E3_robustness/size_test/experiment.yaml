@@ -1,0 +1,27 @@
+experiment: E3_size_test
+script: scripts/size_test.py
+arms:
+  R: real photos resized to the fake size
+  F: fakes resized to the real size (375 px)
+fake_sizes:
+  midjourney: 1024
+  sdv14: 512
+  sdv15: 512
+  adm: 256
+  glide: 256
+  wukong: 512
+  vqdm: 256
+  biggan: 128
+real_size: 375
+conditions:
+- clean
+- jpeg50
+per_class: 1000
+runs:
+  B: 20261210-2114_linearprobe_jpeg
+  C: 20261211-0714_cliplora_jpeg
+thresholds: t_95 from each run's clean real holdout logits
+order: resize (bicubic, shorter side) -> condition -> JPEG quality 95 -> model preprocess
+git_commit: 4b289b3-dirty
+finished: '2026-12-20T07:24:55'
+minutes: 25.0

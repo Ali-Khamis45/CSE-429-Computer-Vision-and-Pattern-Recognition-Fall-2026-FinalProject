@@ -1,0 +1,35 @@
+t_95: A -4.097, B -0.871, C -7.589
+images with longest side > 1600 px: 42 of 16000
+
+shorter side in px, median per generator (real / fake):
+  midjourney    375 /   1024
+  sdv14         375 /    512
+  sdv15         375 /    512
+  adm           375 /    256
+  glide         375 /    256
+  wukong        375 /    512
+  vqdm          375 /    256
+  biggan        375 /    128
+
+Model C, median logit per generator and class: clean / jpeg50 / down50 / blur2
+  midjourney real   -8.99 /  -8.90 /  -8.76 /  -8.08
+  midjourney fake   -3.10 /   0.96 /   5.50 /   1.54
+  sdv14      real   -8.98 /  -8.88 /  -8.75 /  -8.07
+  sdv14      fake    8.04 /   0.63 /  -4.18 /   7.66
+  sdv15      real   -9.00 /  -8.89 /  -8.76 /  -8.09
+  sdv15      fake    8.08 /   0.26 /  -4.42 /   7.66
+  adm        real   -8.98 /  -8.88 /  -8.73 /  -8.05
+  adm        fake   -8.42 /  -7.45 /  -7.77 /  -6.54
+  glide      real   -9.00 /  -8.91 /  -8.75 /  -8.04
+  glide      fake   -7.07 /  -6.05 /  -7.00 /  -5.73
+  wukong     real   -9.02 /  -8.93 /  -8.77 /  -8.12
+  wukong     fake    7.68 /  -2.25 /  -5.74 /   7.52
+  vqdm       real   -8.97 /  -8.87 /  -8.73 /  -8.05
+  vqdm       fake   -8.11 /  -6.30 /  -7.45 /  -6.12
+  biggan     real   -8.98 /  -8.88 /  -8.74 /  -8.06
+  biggan     fake   -7.28 /  -6.98 /  -7.54 /  -4.93
+
+Real photos by shorter side: share called fake by Model C at t_95, clean -> jpeg50 (%), median logit change
+  under 300     n=  372    4.3 ->  17.2   +0.26
+  300 to 374    n= 1814    3.6 ->   5.0   +0.09
+  375 and more  n= 5814    4.9 ->   4.4   +0.05

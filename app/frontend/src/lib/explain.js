@@ -12,7 +12,8 @@ const HARD = ['adm', 'vqdm', 'biggan']
 
 /**
  * results: [{model, verdict_at_05, verdict_at_t95}], truth: gallery item or null.
- * Returns {text, tone} with tone 'agree' | 'disagree'.
+ * Returns {text, tone} with tone 'agree' | 'disagree'. `plain: true` marks the two sentences
+ * that only count the verdicts and give no reason (the Compare page already says that itself).
  */
 export function explain(results, truth) {
   const by = Object.fromEntries(results.map((r) => [r.model, r]))
@@ -43,7 +44,7 @@ export function explain(results, truth) {
         tone: 'agree',
       }
     }
-    return { text: `All three models agree at both thresholds: ${VERDICT_LABEL[all[0]]}.`, tone: 'agree' }
+    return { text: `All three models agree at both thresholds: ${VERDICT_LABEL[all[0]]}.`, tone: 'agree', plain: true }
   }
 
   if (aReal && cFlips) {
@@ -75,5 +76,5 @@ export function explain(results, truth) {
       tone: 'disagree',
     }
   }
-  return { text: 'The models agree at t_95 but not at 0.5: the threshold decides the verdict here.', tone: 'disagree' }
+  return { text: 'The models agree at t_95 but not at 0.5: the threshold decides the verdict here.', tone: 'disagree', plain: true }
 }

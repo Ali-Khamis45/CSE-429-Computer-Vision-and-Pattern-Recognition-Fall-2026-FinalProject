@@ -1,0 +1,35 @@
+part,kind,tag,reviewed,with_tag,errors_with_tag,errors_reviewed,weighted_error_rate,n_eff,ci_low,ci_high
+"extra test (Model C, t_95), sample of 60",real,(all reviewed),60,60,23,23,0.1150,45.9913,0.0513,0.2381
+"extra test (Model C, t_95), sample of 60",real,black_and_white,60,5,5,23,1.0000,5.0000,0.5655,1.0000
+"extra test (Model C, t_95), sample of 60",real,filter_or_edit,60,12,11,23,0.6969,7.3522,0.3518,0.9069
+"extra test (Model C, t_95), sample of 60",real,studio_or_product,60,0,0,23,,0.0000,,
+"extra test (Model C, t_95), sample of 60",real,close_up_or_pattern,60,4,1,23,0.0651,3.3834,0.0034,0.5893
+"extra test (Model C, t_95), sample of 60",real,night_or_low_light,60,3,2,23,0.2948,1.8493,0.0339,0.8327
+"extra test (Model C, t_95), sample of 60",real,text_or_document,60,7,4,23,0.2180,4.6353,0.0399,0.6517
+"extra test (Model C, t_95), sample of 60",real,other,60,0,0,23,,0.0000,,
+"extra test (Model C, t_95), sample of 60",real,(no tag),60,36,7,23,0.0480,31.6664,0.0113,0.1826
+"extra test (Model C, t_95), sample of 60",fake,(all reviewed),0,0,0,0,,0.0000,,
+"extra test (Model C, t_95), sample of 60",fake,illustration_or_art,0,0,0,0,,0.0000,,
+"extra test (Model C, t_95), sample of 60",fake,smooth_or_low_detail,0,0,0,0,,0.0000,,
+"extra test (Model C, t_95), sample of 60",fake,visible_artifacts,0,0,0,0,,0.0000,,
+"extra test (Model C, t_95), sample of 60",fake,faces,0,0,0,0,,0.0000,,
+"extra test (Model C, t_95), sample of 60",fake,text_in_image,0,0,0,0,,0.0000,,
+"extra test (Model C, t_95), sample of 60",fake,other,0,0,0,0,,0.0000,,
+"extra test (Model C, t_95), sample of 60",fake,(no tag),0,0,0,0,,0.0000,,
+"GenImage (A, B and C all wrong, t_95)",real,(all reviewed),30,30,15,15,0.0034,15.1015,0.0000,0.2081
+"GenImage (A, B and C all wrong, t_95)",real,black_and_white,30,4,3,15,0.0101,1.0204,0.0000,0.7943
+"GenImage (A, B and C all wrong, t_95)",real,filter_or_edit,30,9,7,15,0.0117,2.0475,0.0001,0.6604
+"GenImage (A, B and C all wrong, t_95)",real,studio_or_product,30,3,2,15,0.0068,1.0137,0.0000,0.7940
+"GenImage (A, B and C all wrong, t_95)",real,close_up_or_pattern,30,11,7,15,0.0059,4.0474,0.0000,0.4930
+"GenImage (A, B and C all wrong, t_95)",real,night_or_low_light,30,2,0,15,0.0000,2.0000,0.0000,0.6576
+"GenImage (A, B and C all wrong, t_95)",real,text_or_document,30,1,0,15,0.0000,1.0000,0.0000,0.7935
+"GenImage (A, B and C all wrong, t_95)",real,other,30,1,0,15,0.0000,1.0000,0.0000,0.7935
+"GenImage (A, B and C all wrong, t_95)",real,(no tag),30,7,1,15,0.0006,6.0067,0.0000,0.3908
+"GenImage (A, B and C all wrong, t_95)",fake,(all reviewed),30,30,15,15,0.2202,20.0715,0.0931,0.4372
+"GenImage (A, B and C all wrong, t_95)",fake,illustration_or_art,30,0,0,15,,0.0000,,
+"GenImage (A, B and C all wrong, t_95)",fake,smooth_or_low_detail,30,15,9,15,0.2894,9.7076,0.1004,0.5979
+"GenImage (A, B and C all wrong, t_95)",fake,visible_artifacts,30,9,4,15,0.2213,6.7463,0.0527,0.5921
+"GenImage (A, B and C all wrong, t_95)",fake,faces,30,2,0,15,0.0000,1.9992,0.0000,0.6577
+"GenImage (A, B and C all wrong, t_95)",fake,text_in_image,30,6,2,15,0.1674,5.3368,0.0278,0.5854
+"GenImage (A, B and C all wrong, t_95)",fake,other,30,0,0,15,,0.0000,,
+"GenImage (A, B and C all wrong, t_95)",fake,(no tag),30,5,3,15,0.4513,3.8994,0.1241,0.8268
