@@ -1,0 +1,20 @@
+experiment: E3_robustness
+script: scripts/robustness.py
+conditions:
+  clean: no change
+  jpeg90: JPEG quality 90
+  jpeg75: JPEG quality 75
+  jpeg50: JPEG quality 50
+  down50: width and height halved (bicubic)
+  blur1: Gaussian blur, sigma 1 px
+  blur2: Gaussian blur, sigma 2 px
+  whatsapp: longest side to 1600 px if longer, then JPEG quality 75
+runs:
+  A: 20261211-0616_resnet50_jpeg
+  B: 20261210-2114_linearprobe_jpeg
+  C: 20261211-0714_cliplora_jpeg
+thresholds: t_95 from each run's clean real holdout logits, the same for every condition
+order: change -> JPEG quality 95 (jpeg protocol) -> model preprocess
+git_commit: 130e10b (filled in after the run; git was not on the PATH of the shell that ran it, so the script wrote 'unknown'. src/ and scripts/ had no uncommitted changes at 130e10b)
+finished: '2026-12-20T02:44:42'
+minutes: 72.7

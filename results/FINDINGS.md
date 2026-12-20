@@ -25,7 +25,7 @@ This file is written by hand and updated after every new experiment. The numbers
 | F7 | Which generators are easy and which are hard | Partly confirmed |
 | F8 | LoRA on CLIP (Model C) raises average precision on unseen generators but lowers accuracy at the fixed threshold | Partly confirmed |
 | F9 | Only occlusion maps pass the deletion test; Grad-CAM and attention rollout show no advantage over a random map, and rollout is the same for two different detectors | Partly confirmed |
-| F10 | Robustness to JPEG, blur and resizing at test time | Not tested yet |
+| F10 | Under JPEG 50 and blur, Model B loses 8 to 15 points and blur makes a third of real photos look fake; Model A hardly moves; Model C even gains, but its scores follow image size, so the gain is not robustness | Partly confirmed |
 | F11 | A threshold set from real holdout images only lifts Model C from 66.6% to 81.2% on the unseen generators; it does not help the ResNet-50 | Partly confirmed |
 | F12 | On COCO photos the real-only threshold `t_95` calls 8% to 14% fake, not 5%; the CLIP models separate our ChatGPT and Gemini images from COCO and ImageNet photos well, but the style of the fakes is not controlled | Partly confirmed |
 | F13 | Most misses on the hard generators are shared by A, B and C (73% of C's); false alarms are mostly model-specific (27 shared of 8,000 real photos) | No claim found in the papers (our own result); tags pending |
@@ -216,7 +216,7 @@ Without the JPEG step (`orig`, closer to the paper's setup) Model B is higher st
 - For Model B every generator other than GLIDE moves by 2 points or less.
 - Runs: `20261210-2242_linearprobe-aug_jpeg`, `20261210-2245_causalclip-aug_jpeg`; without augmentation `20261210-2114_linearprobe_jpeg`, `20261210-2225_causalclip_jpeg`.
 
-**4. Verdict.** Partly confirmed. The general gain ("usually improves") does not appear in our setup. What does appear is the kind of exception the paper describes: one generator on which augmentation costs a lot. The robustness claim was not tested (see F10).
+**4. Verdict.** Partly confirmed. The general gain ("usually improves") does not appear in our setup. What does appear is the kind of exception the paper describes: one generator on which augmentation costs a lot. The robustness claim was not tested for the augmented models; F10 tests robustness only for models A, B and C, which were trained without augmentation.
 
 **5. Explanation.** Hypothesis, not tested: blur teaches the model to ignore fine high-frequency detail, and that detail may be the trace GLIDE leaves. This is the reason Wang et al. give for their SAN exception. A test would be to train with JPEG only and with blur only. A second point: in our setup the augmentation acts on a frozen CLIP that already reduces every image to 224 px, so it has less to change than in a CNN trained on pixels.
 
@@ -354,11 +354,39 @@ Main test (blur fill, detected fakes). Advantage over the best control, in logit
 - Kuturin et al. use another detector, another dataset (review photos) and a normalised score. Only the direction of the results can be compared.
 - One run per model, one seed, one sample of 800 images.
 
-## F10. Robustness to JPEG, blur and resizing at test time: not tested yet
+## F10. Robustness to JPEG, blur and resizing at test time
 
-- **What the papers say.** Wang et al. 2020, Section 4.2: models trained with augmentation are more robust to the post-processing they were trained with. Zhu et al. 2023, Section 3.3 and Table 5: detectors lose accuracy on low-resolution, JPEG-compressed and blurred test images. Keita et al. 2025, Abstract: DeeCLIP is built to be robust to compression and blurring.
-- **Our evidence.** None. All our test images go through the same JPEG quality 95 step and nothing else. F1 only compares four fixed preprocessing variants that are applied to training and test images alike.
-- **Verdict.** Not tested yet.
+**1. Finding.** With the clean-holdout threshold `t_95` kept fixed, Model B loses 7.8 points of unseen-7 accuracy under JPEG 50 and 11.9 to 14.7 under blur, and blur makes a third of the real photos look fake to it. Model A changes by at most 3.1 points, but it was already near chance on four of the seven unseen generators. Model C gains, up to 10.7 points under JPEG 50, but its scores move with image size, so we do not read this as robustness.
+
+**2. What the papers say.**
+- DeeCLIP (Keita et al. 2025), Table 3 on p. 10 and Figure 5 on p. 11: under Gaussian blur "performance decreases as severity increases", and under JPEG compression "both methods degrade with lower quality" (DeeCLIP and C2P-CLIP). DeeCLIP's mean accuracy is 86.38% at blur sigma 1 and 69.82% at sigma 3; 68.33% at JPEG 80 and 61.52% at JPEG 60. Abstract: built for "robustness against degradations such as compression and blurring".
+- CausalCLIP, "Robustness" on p. 7 and Figure 4: under JPEG and Gaussian blur, "Conventional approaches degrade significantly as perturbations increase" (UnivFD is one of them).
+- Kuturin et al., p. 11: a study of preprocessing finds "per-generator conclusions moving by up to 0.38 AUROC when the resize policy changes". p. 13: a JPEG applied to both classes could create a new shortcut ("aligned double JPEG = fake").
+- Wang et al. 2020, Section 4.2 (from the HTML text, see the header): models trained with augmentation are more robust to the post-processing they were trained with. Not tested here (see Caveats).
+
+**3. Our evidence.** Table `T9_robustness`, figure `E3_robustness.png`, run `runs/E3_robustness/` (8 conditions × 16,000 test images × models A, B, C; write-up `docs/experiments/E_robustness.md`). Mean over the 7 unseen generators, accuracy at `t_95` / FPR at `t_95` / AP, in %:
+
+| | clean | JPEG 50 | down50 | blur 1 | blur 2 |
+|---|---:|---:|---:|---:|---:|
+| A | 66.8 / 4.5 / 69.7 | 65.5 / 1.5 / 66.9 | 66.7 / 3.9 / 70.7 | 63.9 / 13.2 / 66.1 | 63.7 / 11.3 / 66.0 |
+| B | 77.3 / 6.9 / 86.8 | 69.5 / 1.4 / 87.1 | 73.5 / 5.2 / 86.0 | 65.4 / 34.0 / 72.1 | 62.6 / 35.0 / 68.6 |
+| C | 81.2 / 4.6 / 90.9 | 91.9 / 5.2 / 97.1 | 83.8 / 5.4 / 93.8 | 85.6 / 16.4 / 88.1 | 82.7 / 32.5 / 86.8 |
+
+- JPEG 90 and 75 change A and B by at most 2.2 points; C gains 1.6 (JPEG 90) and 4.7 (JPEG 75). The WhatsApp-like condition equals JPEG 75 within 0.1 points, because only 42 of 16,000 images are larger than 1600 px.
+- Model C under JPEG 50 gains on its three weakest generators: ADM 54.2 to 75.5, VQDM 62.4 to 93.0, GLIDE 81.7 to 94.6.
+- Model C's real-photo logits hardly move under any change (median −9.0 clean, −8.9 JPEG 50). Its fake logits follow size: halving 1024 px Midjourney fakes to 512 px (the size of the training fakes) moves their median from −3.1 to 5.5; halving 512 px SD v1.4 fakes to 256 px moves it from 8.0 to −4.2. Under JPEG 50, C's false-alarm rate rises only on small real photos (shorter side under 300 px: 4.3% to 17.2%; 375 px and more: 4.9% to 4.4%).
+- The clean condition reproduces the saved logits of the main runs (largest difference 0.016; every decision at 0.5 the same).
+
+**4. Verdict.** Partly confirmed. For Model B the papers' claim holds: strong JPEG and blur cost accuracy, blur the most. For Model C it does not: its accuracy rises under JPEG and resizing. The reason appears to be the size gap between the 375 px real photos and the fakes of each GenImage generator, so this is not the kind of robustness the papers mean.
+
+**5. Explanation.** Hypothesis, not tested: Model C has learned, partly, how a 512 px SD v1.4 image looks after CLIP's resize to 224 px, including how compression artefacts look at that scale. Changes that make the 256 px fakes of ADM, GLIDE and VQDM look more processed push them towards "fake"; changes that move a fake away from 512 px push it towards "real". For Model B, blur seems to remove what separates real from fake: the classes overlap more (AP −18.2) and real photos cross `t_95`. This fits F6, where blur augmentation cost B 11 points on GLIDE.
+
+**6. Caveats.**
+- Only A, B and C. The augmented models (B + aug, D v2 + aug) were not tested, so Wang et al.'s claim about augmentation and robustness is still open.
+- One strength per change and no combinations.
+- The size explanation rests on logits grouped by generator and by real-photo size. A direct test (resizing the real photos to the size of each generator's fakes) was not run.
+- Every changed image is compressed again at JPEG 95 (our protocol), so "JPEG 50" is two compressions.
+- With 2,000 images per generator, differences under about 2 points are noise.
 
 ## F11. A decision threshold set from real images only
 

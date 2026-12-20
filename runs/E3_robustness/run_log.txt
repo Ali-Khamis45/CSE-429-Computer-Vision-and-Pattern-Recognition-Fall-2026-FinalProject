@@ -1,0 +1,93 @@
+2026-12-20 01:31 start, device NVIDIA GeForce RTX 3050 Ti Laptop GPU, batch 8, workers 4
+64 parts of 250 images to compute
+saved midjourney_00.csv (total 1.8 min)
+saved midjourney_01.csv (total 2.9 min)
+saved midjourney_02.csv (total 4.0 min)
+saved midjourney_03.csv (total 5.1 min)
+saved midjourney_04.csv (total 6.3 min)
+saved midjourney_05.csv (total 7.4 min)
+saved midjourney_06.csv (total 8.5 min)
+saved midjourney_07.csv (total 9.6 min)
+saved sdv14_00.csv (total 10.7 min)
+saved sdv14_01.csv (total 11.8 min)
+saved sdv14_02.csv (total 13.0 min)
+saved sdv14_03.csv (total 14.1 min)
+saved sdv14_04.csv (total 15.2 min)
+saved sdv14_05.csv (total 16.4 min)
+saved sdv14_06.csv (total 17.5 min)
+saved sdv14_07.csv (total 18.6 min)
+saved sdv15_00.csv (total 19.7 min)
+saved sdv15_01.csv (total 20.8 min)
+saved sdv15_02.csv (total 22.0 min)
+saved sdv15_03.csv (total 23.1 min)
+saved sdv15_04.csv (total 24.2 min)
+saved sdv15_05.csv (total 25.4 min)
+saved sdv15_06.csv (total 26.5 min)
+saved sdv15_07.csv (total 27.6 min)
+saved adm_00.csv (total 28.8 min)
+saved adm_01.csv (total 29.9 min)
+saved adm_02.csv (total 31.0 min)
+saved adm_03.csv (total 32.1 min)
+saved adm_04.csv (total 33.3 min)
+saved adm_05.csv (total 34.4 min)
+saved adm_06.csv (total 35.5 min)
+saved adm_07.csv (total 36.6 min)
+saved glide_00.csv (total 37.8 min)
+saved glide_01.csv (total 38.9 min)
+saved glide_02.csv (total 40.0 min)
+saved glide_03.csv (total 41.1 min)
+saved glide_04.csv (total 42.3 min)
+saved glide_05.csv (total 43.4 min)
+saved glide_06.csv (total 44.5 min)
+saved glide_07.csv (total 45.6 min)
+saved wukong_00.csv (total 46.8 min)
+saved wukong_01.csv (total 47.9 min)
+saved wukong_02.csv (total 49.0 min)
+saved wukong_03.csv (total 50.1 min)
+saved wukong_04.csv (total 51.3 min)
+saved wukong_05.csv (total 52.4 min)
+saved wukong_06.csv (total 53.5 min)
+saved wukong_07.csv (total 54.7 min)
+saved vqdm_00.csv (total 55.8 min)
+saved vqdm_01.csv (total 56.9 min)
+saved vqdm_02.csv (total 58.0 min)
+saved vqdm_03.csv (total 59.2 min)
+saved vqdm_04.csv (total 60.3 min)
+saved vqdm_05.csv (total 61.4 min)
+saved vqdm_06.csv (total 62.6 min)
+saved vqdm_07.csv (total 63.7 min)
+saved biggan_00.csv (total 64.8 min)
+saved biggan_01.csv (total 65.9 min)
+saved biggan_02.csv (total 67.1 min)
+saved biggan_03.csv (total 68.2 min)
+saved biggan_04.csv (total 69.3 min)
+saved biggan_05.csv (total 70.4 min)
+saved biggan_06.csv (total 71.6 min)
+saved biggan_07.csv (total 72.7 min)
+
+mean over the 7 unseen generators, in % (accuracy t_95 / accuracy 0.5 / TPR at 5% FPR / AP):
+  A clean      66.8  65.8  38.4  69.7
+  A jpeg90     66.2  65.8  37.4  66.9
+  A jpeg75     66.3  65.1  37.1  66.7
+  A jpeg50     65.5  63.3  36.6  66.9
+  A down50     66.7  64.8  38.7  70.7
+  A blur1      63.9  65.1  35.1  66.1
+  A blur2      63.7  63.9  33.5  66.0
+  A whatsapp   66.3  65.1  37.1  66.7
+  B clean      77.3  75.1  55.9  86.8
+  B jpeg90     75.1  73.0  56.6  86.4
+  B jpeg75     76.3  73.9  59.9  89.3
+  B jpeg50     69.5  67.4  55.9  87.1
+  B down50     73.5  70.6  50.9  86.0
+  B blur1      65.4  66.4  36.9  72.1
+  B blur2      62.6  63.7  34.1  68.6
+  B whatsapp   76.3  73.9  59.8  89.3
+  C clean      81.2  66.6  68.2  90.9
+  C jpeg90     82.8  68.1  76.1  94.2
+  C jpeg75     85.9  64.9  76.2  94.5
+  C jpeg50     91.9  60.1  87.7  97.1
+  C down50     83.8  58.0  71.2  93.8
+  C blur1      85.6  67.3  53.5  88.1
+  C blur2      82.7  68.1  49.7  86.8
+  C whatsapp   85.9  64.9  76.8  94.6
+check clean vs saved logits: largest difference per model {'A': 0.016, 'B': 0.003, 'C': 0.0}

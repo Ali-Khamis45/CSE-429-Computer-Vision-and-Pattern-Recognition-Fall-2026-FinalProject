@@ -233,9 +233,10 @@ def figure(table, out_path):
     ax.text(x[0], 50.8, "random guess", fontsize=8.5, color=TEXT_SOFT, va="bottom")
     ax.set_xticks(x)
     ax.set_xticklabels(CONDITIONS)
-    ax.set_ylim(40, 100)
-    ax.set_yticks([40, 50, 60, 70, 80, 90, 100])
-    ax.set_yticklabels([f"{v}%" for v in (40, 50, 60, 70, 80, 90, 100)])
+    ax.set_ylim(30, 100)                      # room for the legend below the random-guess line
+    ticks = [30, 40, 50, 60, 70, 80, 90, 100]
+    ax.set_yticks(ticks)
+    ax.set_yticklabels([f"{v}%" for v in ticks])
     ax.set_xlabel("Change made to every test image before the jpeg protocol")
     ax.set_ylabel("Mean accuracy, 7 unseen generators")
     ax.set_title("Robustness: accuracy at the clean holdout threshold t_95", loc="left", fontsize=11,
@@ -278,7 +279,8 @@ def main():
         print(f"timing: {len(picked)} images x {len(CONDITIONS)} conditions x 3 models in {seconds:.1f} s "
               f"= {per_image:.3f} s per image (all conditions)")
         print(f"estimate for {len(test)} images: {per_image * len(test) / 60:.0f} minutes "
-              f"(plus about 1 minute to start the worker processes per part)")
+              f"(the worker processes start once; this test includes that start, so it overestimates "
+              f"a little; run it with two sizes to separate the two)")
         print(f"GPU memory at most: {torch.cuda.max_memory_allocated() / 2**30:.2f} GB")
         return
 
