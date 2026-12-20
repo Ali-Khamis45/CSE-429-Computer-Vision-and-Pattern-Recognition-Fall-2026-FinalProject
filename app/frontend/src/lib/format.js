@@ -26,7 +26,7 @@ export function scrollToId(id) {
   document.getElementById(id)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' })
 }
 
-export const VERDICT_LABEL = { real: 'Real', fake: 'AI-generated' }
+export const VERDICT_LABEL = { real: 'Real', fake: 'AI-generated', unsure: 'Not sure' }
 
 /** "C · CLIP + LoRA" -> { letter: 'C', name: 'CLIP + LoRA' } (short_name of /api/about). */
 export function splitShortName(short, fallbackLetter = '') {

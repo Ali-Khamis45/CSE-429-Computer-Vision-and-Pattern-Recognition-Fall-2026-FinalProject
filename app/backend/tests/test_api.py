@@ -260,6 +260,16 @@ def test_about(client):
     assert isinstance(heat["gradcam_passes"], bool) and isinstance(heat["rollout_passes"], bool)
     assert all(set(g) == {"id", "acc_t95"} for g in body["limits"]["hard_generators"])
 
+    # the size test (table T9, finding F10) and the edited photos (table T8 and the tag sheet, finding F13)
+    size = body["limits"]["size_test"]
+    assert size["model"] == "C"
+    assert size["real_to_train_size"] == {"px": 512, "fpr_own": 4.3, "fpr_resized": 44.2}
+    assert size["real_to_smallest"] == {"px": 128, "fpr_own": 4.7, "fpr_resized": 20.8}
+    assert size["fakes"] == {"px": 375, "tpr_own": 67.0, "tpr_resized": 31.4}
+    edited = body["limits"]["edited_photos"]
+    assert (edited["photos"], edited["false_alarms"], edited["tagged_false_alarms"]) == (200, 23, 23)
+    assert (edited["edited_false_alarms"], edited["tagged_other"], edited["edited_other"]) == (15, 37, 1)
+
 
 # ---- the built frontend at "/" ---------------------------------------------------------------
 

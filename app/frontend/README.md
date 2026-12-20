@@ -145,6 +145,8 @@ Percentages are in % (81.2, not 0.812).
 | | `limits.seeds` | int | Training runs per model |
 | | `limits.noise_points` | number | Accuracy difference per generator that is noise |
 | | `limits.robustness_tested` | bool | Whether test-time JPEG/blur/resize was tested |
+| | `limits.size_test` | object | Size test of the demo model (table T9, finding F10). `real_to_train_size` and `real_to_smallest`: `{px, fpr_own, fpr_resized}`, % of real photos called AI-generated at their own size and after a resize to `px`. `fakes`: `{px, tpr_own, tpr_resized}`, % of fakes caught |
+| | `limits.edited_photos` | object | Edited photos among the demo model's false alarms on COCO (table T8 and the tag sheet, finding F13): `photos`, `false_alarms`, `tagged_false_alarms`, `edited_false_alarms`, `tagged_other`, `edited_other` |
 
 Example (the real answer of the backend, as in `docs/API.md` on the backend branch; the mock returns exactly this):
 
@@ -220,10 +222,32 @@ Example (the real answer of the backend, as in `docs/API.md` on the backend bran
     "real_photos_source": "ImageNet",
     "seeds": 1,
     "noise_points": 2.0,
-    "robustness_tested": false
+    "robustness_tested": true,
+    "size_test": {
+      "model": "C",
+      "real_to_train_size": {"px": 512, "fpr_own": 4.3, "fpr_resized": 44.2},
+      "real_to_smallest": {"px": 128, "fpr_own": 4.7, "fpr_resized": 20.8},
+      "fakes": {"px": 375, "tpr_own": 67.0, "tpr_resized": 31.4}
+    },
+    "edited_photos": {
+      "model": "C", "photos_source": "COCO", "photos": 200, "false_alarms": 23,
+      "tagged_false_alarms": 23, "edited_false_alarms": 15, "tagged_other": 37, "edited_other": 1
+    }
   }
 }
 ```
+
+### Honest about uncertain cases
+
+Three things the screen adds on top of the API answer (constants in `src/lib/verdict.js`):
+
+- **"Not sure".** If the logit is within 1 logit of the threshold in use (`UNSURE_BAND`), Detect and each
+  Compare row read "Not sure" in the quiet text colour, and the sentence says so. On Compare the band is
+  the short bar around the threshold tick. The band is a display choice, not a tuned value.
+- **Small-image note.** An upload with a shorter side under 300 px (`SMALL_SIDE_PX`) gets one line under
+  the verdict, linked to the size test on "How it works" (`#/about?at=size-test`).
+- **Limits.** "How it works" step 7 shows the size test and the edited-photo false alarms from
+  `limits.size_test` and `limits.edited_photos`.
 
 Model D is CausalCLIP v2 (the faithful version, table T2 row "D v2"). `seconds_per_image` is
 measured on the server (mean of the last heatmaps of Model C). Until `/api/about` answers, the

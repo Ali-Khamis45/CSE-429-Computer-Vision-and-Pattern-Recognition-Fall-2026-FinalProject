@@ -231,6 +231,22 @@ export const ABOUT = {
     real_photos_source: 'ImageNet',
     seeds: 1,
     noise_points: 2.0,
-    robustness_tested: false,
+    robustness_tested: true,
+    size_test: {
+      model: 'C',
+      real_to_train_size: { px: 512, fpr_own: 4.3, fpr_resized: 44.2 },
+      real_to_smallest: { px: 128, fpr_own: 4.7, fpr_resized: 20.8 },
+      fakes: { px: 375, tpr_own: 67.0, tpr_resized: 31.4 },
+    },
+    edited_photos: {
+      model: 'C',
+      photos_source: 'COCO',
+      photos: 200,
+      false_alarms: 23,
+      tagged_false_alarms: 23,
+      edited_false_alarms: 15,
+      tagged_other: 37,
+      edited_other: 1,
+    },
   },
 }

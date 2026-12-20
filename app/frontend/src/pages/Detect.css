@@ -87,6 +87,22 @@
   gap: var(--space-6);
 }
 .detect__new { flex: none; margin-top: 0.9rem; }
+.detect__verdict { min-width: 0; }
+/* One line under the verdict of a small upload. */
+.detect__small {
+  margin-top: 0.7em;
+  font-size: 1.05rem;
+  color: var(--text-2);
+}
+.detect__small a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--text-2);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  transition: text-decoration-color 160ms ease;
+}
+.detect__small a:hover { text-decoration-color: var(--text); }
 
 /* The space between headline and strip. Measured in JS: the frames are sized to fit it. */
 .plates {
