@@ -186,7 +186,7 @@ Setup: Models A, B and C at their own `t_95`. 2a: the extra test (ChatGPT, Gemin
   1. The hard generators are hard for every model, not for one: the failure is in where the fakes lie, not in one model's threshold (agrees with F7, F11). Finding: F13.
   2. False alarms depend on the model. Combining models might lower them; not tested, and such a rule would have to be chosen on the holdout. Finding: F13.
   3. Error rates per tag are open until the tags are filled in. By eye, edited (black-and-white, filtered) and studio photos stand out among the false alarms; do not state this as a result before the count. Finding: F13, caveats.
-- Limits to keep: one rater; only 60 rows per part are tagged (seed-42 samples, re-weighted); most tags were chosen after looking at the errors, so their rates are exploratory; 2a has no misses; phone photos still to come (re-run part a). Finding: F13, caveats.
+- Limits to keep: one rater; only 60 rows per part are tagged (seed-42 samples, re-weighted), shuffled so that the tagging is blind to the group (error or comparison); most tags were chosen after looking at the errors, so their rates are exploratory; 2a has no misses; phone photos still to come (re-run part a). Finding: F13, caveats.
 
 ### K12. Robustness: blur breaks Model B and the threshold; Model C gains for the wrong reason
 Setup: Models A, B and C on all 16,000 GenImage test images under 8 conditions (clean, JPEG 90/75/50, halved size, blur sigma 1 and 2, WhatsApp-like), the change made before the `jpeg` protocol, `t_95` from the clean holdout kept fixed. Numbers are means over the 7 unseen generators. Table: T9. Figure: `E3_robustness.png`. Finding: F10. Write-up: `docs/experiments/E_robustness.md`.

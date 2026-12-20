@@ -513,7 +513,7 @@ Main test (blur fill, detected fakes). Advantage over the best control, in logit
 **6. Caveats.**
 - Tags are not filled in; the impressions above are by eye.
 - Tagging is by the authors, one rater, with the logits visible in the sheet.
-- The 2b tag sheet is a sample (20 errors and 20 other images per generator and class), re-weighted to the group sizes. For tagging by hand both sheets were cut again to 60 rows each, seed 42 (`tags_sample.csv`: 2a all 23 of C's COCO false alarms and 37 other COCO photos; 2b 15 per stratum), re-weighted in the count.
+- The 2b tag sheet is a sample (20 errors and 20 other images per generator and class), re-weighted to the group sizes. For tagging by hand both sheets were cut again to 60 rows each, seed 42 (`tags_sample.csv`: 2a all 23 of C's COCO false alarms and 37 other COCO photos; 2b 15 per stratum), re-weighted in the count. The tagging is blind to the group: the 60 rows are shuffled (seed 42), and the sheet and CSV handed to the tagger show only a row number, real or fake and the tag columns; the group, path, generator, logits and weights are in `tags_sample_key.csv`, which `count` joins back in.
 - The tag list was changed to a short fixed list after the export (`docs/experiments/E_error_analysis.md`, Section 4). Only `night_or_low_light` and `text_or_document` were named before; the rates of the other tags are exploratory.
 - One threshold (`t_95`); 2a has no misses, and COCO photos are not the planned phone photos. When the phone photos arrive, part a is re-run (`error_analysis.py export --part extra`).
 

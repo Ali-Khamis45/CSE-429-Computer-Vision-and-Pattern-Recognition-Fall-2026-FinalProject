@@ -32,10 +32,12 @@ export runs again. Fill a tag column with 1 (or x) when the tag applies, set
 reviewed = 1 when a row has been looked at.
 
 Tagging by hand: the "sample" step cuts every tag sheet with more than 60 rows to a
-seed-42 sample of 60 (tags_sample.csv, with a weight per row); fill that one. "count"
-uses tags_sample.csv where it exists and re-weights it. The "sheets" step draws one
-numbered contact sheet per sample (tags_sample_sheet.jpg; number = row in the CSV); the
-extra one shows real photos and goes to extra_test/Real_private/.
+seed-42 sample of 60, shuffled and numbered (tags_sample.csv); fill that one. What would
+reveal the group of a row (error or comparison, logits, weights) is kept in
+tags_sample_key.csv, so the tagging is blind to it; "count" joins the key back in and
+re-weights. The "sheets" step draws one numbered contact sheet per sample
+(tags_sample_sheet.jpg; number = the "row" column); the extra one shows real photos and
+goes to extra_test/Real_private/.
 
 Run:  .venv\\Scripts\\python scripts\\error_analysis.py export                 (parts a and b)
       .venv\\Scripts\\python scripts\\error_analysis.py export --part extra    (part a only)
@@ -75,6 +77,10 @@ TAG_COLUMNS = ["reviewed"] + [f"real_{t}" for t in REAL_TAGS] + [f"fake_{t}" for
 SAMPLE_PER_GROUP = 20          # part b: errors (and as many comparison images) per generator and class
 HEATMAPS_PER_TYPE = 10         # part a: occlusion maps for up to this many errors of each type
 HAND_SAMPLE = 60               # "sample" step: a tag sheet longer than this is cut to this many rows (seed 42)
+# tags_sample.csv shows only these and the tag columns. Not even the path: in 2b it names the
+# generator folder, and most shared misses come from ADM, VQDM and BigGAN.
+SHOWN_COLUMNS = ["row", "kind"]
+KEY_FILE = "tags_sample_key.csv"               # the group of each sampled row, hidden from the tagger
 
 
 # ---- helpers ---------------------------------------------------------------------------
@@ -413,6 +419,10 @@ def hand_sample():
               C's false alarms, the rest of the 60 from C's other COCO photos.
     genimage: 15 rows from each of: false alarms, misses, real comparison, fake comparison.
               The weight of a row is its weight in tags.csv times stratum size / rows taken.
+
+    The sample is shuffled (seed 42) and numbered (column "row"), and tags_sample.csv shows only
+    row, real/fake and the tag columns. The path, the generator, the group (error_C, sample), the
+    logits and the weights go to tags_sample_key.csv, so the tagging is blind to the group.
     """
     rng = np.random.default_rng(config.SEED)
     tag_like = set(TAG_COLUMNS) | {c for c in pd.read_csv(OUT / "extra" / "tags.csv", nrows=0).columns
@@ -436,36 +446,67 @@ def hand_sample():
             sample = stratified(base, ["sample", "kind"], HAND_SAMPLE // 4, rng)
             sample["sample_weight"] = sample.weight * sample.stratum_weight
         sample = sample.drop(columns="stratum_weight")
-        write_tags(sample, OUT / part / "tags_sample.csv")
         print(f"{part}: {len(base)} rows -> tags_sample.csv with {len(sample)} rows (seed {config.SEED})")
         print(sample.groupby([c for c in ("set", "sample", "kind", "error_C") if c in sample.columns]).size()
               .to_string())
+        # Blind tagging: shuffle the rows (own seed-42 generator, so the rows drawn above stay the
+        # same) and keep everything that reveals the group (error or comparison, logits, weights)
+        # in a separate key file; "count" joins it back in by row.
+        sample = sample.iloc[np.random.default_rng(config.SEED).permutation(len(sample))].reset_index(drop=True)
+        sample.insert(0, "row", np.arange(1, len(sample) + 1))
+        write_blind(sample, part)
+        print(f"  shuffled; tags_sample.csv shows {', '.join(SHOWN_COLUMNS)} and the tags; moved to {KEY_FILE}: "
+              f"{', '.join(c for c in sample.columns if c not in SHOWN_COLUMNS)}")
+
+
+def write_blind(sample, part):
+    """tags_sample.csv (row, kind, tags) and tags_sample_key.csv (row and every other column).
+    Tags already filled in are kept, matched by path through the old key."""
+    target, key_file = OUT / part / "tags_sample.csv", OUT / part / KEY_FILE
+    sheet = sample[["path"] + SHOWN_COLUMNS].copy()
+    for column in TAG_COLUMNS:
+        sheet[column] = ""
+    if target.exists():
+        old = pd.read_csv(target, dtype=str).fillna("")
+        if "path" not in old.columns:                                   # blind sheet: path is in the key
+            old = old.merge(pd.read_csv(key_file, dtype=str)[["row", "path"]], on="row")
+        old = old.set_index("path")
+        known = sheet.path.isin(old.index)
+        for column in TAG_COLUMNS:
+            if column in old.columns:
+                sheet.loc[known, column] = old.loc[sheet.path[known], column].to_numpy()
+        filled = old[(old[[c for c in TAG_COLUMNS if c in old.columns]] != "").any(axis=1)]
+        dropped = filled[~filled.index.isin(sheet.path)]
+        if len(dropped):
+            dropped.reset_index().to_csv(OUT / part / "tags_sample_dropped.csv", index=False)
+            print(f"note: {len(dropped)} tagged rows are no longer in the sample; saved to tags_sample_dropped.csv")
+    sheet.drop(columns="path").to_csv(target, index=False)
+    sample[["row"] + [c for c in sample.columns if c not in SHOWN_COLUMNS]].to_csv(key_file, index=False)
 
 
 def numbered_sheets(columns=10):
-    """One numbered contact sheet per tags_sample.csv, for tagging by hand. The number under each
-    image is its row in the CSV, counted from 1 below the header (in a spreadsheet: line number + 1).
-    Only the number and real/fake (which tag columns apply) are shown, not whether the image is an
-    error, so the sheet does not steer the tagging. The extra sheet shows real photos: it goes to
+    """One numbered contact sheet per tags_sample.csv, for tagging by hand. The number above each
+    image is the "row" column of the CSV (the rows are shuffled, so the order says nothing about
+    the group). Only the number and real/fake (which tag columns apply) are shown: not the
+    generator, not whether the image is an error. The extra sheet shows real photos: it goes to
     extra_test/Real_private/ (not in git); the GenImage sheet goes next to its CSV."""
     written = []
     for part, folder in (("extra", PRIVATE / "extra"), ("genimage", OUT / "genimage")):
         path = OUT / part / "tags_sample.csv"
         if not path.exists():
             continue
-        sheet = pd.read_csv(path)
+        sheet = sample_with_key(part).assign(row=lambda d: d.row.astype(int)).sort_values("row")
         n_rows = int(np.ceil(len(sheet) / columns))
         fig, axes = plt.subplots(n_rows, columns, figsize=(2.3 * columns, 2.55 * n_rows + 0.5), dpi=120,
                                  squeeze=False)
         for ax in axes.flat:
             ax.axis("off")
-        for number, (ax, row) in enumerate(zip(axes.flat, sheet.itertuples()), start=1):
+        for ax, row in zip(axes.flat, sheet.itertuples()):
             ax.imshow(thumbnail(row.path, size=300))
-            what = row.kind if part == "extra" else f"{row.kind} · {row.generator}"
-            ax.set_title(f"#{number}", fontsize=13, fontweight="bold", color=TEXT, loc="left", pad=3)
-            ax.set_title(what, fontsize=8, color=TEXT_SOFT, loc="right", pad=4)
-        fig.suptitle(f"{part}/tags_sample.csv: {len(sheet)} images, number = row in the CSV (1 = first row "
-                     f"below the header)", x=0.01, ha="left", fontsize=12, fontweight="bold", color=TEXT)
+            ax.set_title(f"#{row.row}", fontsize=13, fontweight="bold", color=TEXT, loc="left", pad=3)
+            ax.set_title(row.kind, fontsize=9, color=TEXT_SOFT, loc="right", pad=4)
+        fig.suptitle(f"{part}/tags_sample.csv: {len(sheet)} images, number = the \"row\" column of the CSV",
+                     x=0.01, ha="left", fontsize=12, fontweight="bold", color=TEXT)
         fig.tight_layout(rect=(0, 0, 1, 0.985))
         out = folder / "tags_sample_sheet.jpg"
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -476,12 +517,22 @@ def numbered_sheets(columns=10):
     return written
 
 
+def sample_with_key(part):
+    """tags_sample.csv of one part with its key (path, group, logits, weights) joined back in by row.
+    Do not change the "row" column while tagging; sorting or reordering the rows is fine."""
+    sheet = pd.read_csv(OUT / part / "tags_sample.csv", dtype=str).fillna("")
+    key = pd.read_csv(OUT / part / KEY_FILE, dtype=str).fillna("")
+    if sorted(sheet.row) != sorted(key.row) or sheet.row.duplicated().any():
+        raise SystemExit(f"{part}: the 'row' column of tags_sample.csv does not match {KEY_FILE}")
+    return sheet.merge(key.drop(columns="kind", errors="ignore"), on="row", how="left", validate="one_to_one")
+
+
 def count():
-    """Counts tags_sample.csv where it exists (weighted), else tags.csv."""
+    """Counts tags_sample.csv where it exists (weighted, with its key joined in), else tags.csv."""
     tables = []
     extra = OUT / "extra" / "tags_sample.csv"
     if extra.exists():
-        tables.append(count_part(pd.read_csv(extra, dtype=str).fillna(""), "extra test (Model C, t_95), sample of 60",
+        tables.append(count_part(sample_with_key("extra"), "extra test (Model C, t_95), sample of 60",
                                  "error_C", "sample_weight"))
     elif (OUT / "extra" / "tags.csv").exists():
         tables.append(count_part(pd.read_csv(OUT / "extra" / "tags.csv", dtype=str).fillna(""),
@@ -491,7 +542,7 @@ def count():
     if not genimage.exists():
         genimage, weight = OUT / "genimage" / "tags.csv", "weight"
     if genimage.exists():
-        sheet = pd.read_csv(genimage, dtype=str).fillna("")
+        sheet = sample_with_key("genimage") if weight == "sample_weight" else pd.read_csv(genimage, dtype=str).fillna("")
         sheet["is_error"] = (sheet["sample"] == "error").astype(int).astype(str)
         tables.append(count_part(sheet, "GenImage (A, B and C all wrong, t_95)", "is_error", weight))
     table = pd.concat(tables, ignore_index=True)
