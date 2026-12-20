@@ -1,6 +1,8 @@
 // Detect: one image, Model C, one verdict.
 //   empty  -> headline, collage of two gallery photos, "Choose an image"
 //   result -> verdict headline, Original and Occlusion map side by side, the three numbers
+// A score within 1 logit of the threshold reads "Not sure" (lib/verdict.js). A small upload gets
+// one line under the verdict that points to the size test on "How it works".
 // The occlusion map starts by itself as soon as there is a verdict.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, MESSAGES } from '../api/client.js'
@@ -13,7 +15,7 @@ import { IconArrow, IconUpload } from '../components/icons.jsx'
 import { Sticker } from '../components/Sticker.jsx'
 import { ACCEPTED_EXTENSIONS, MAX_UPLOAD_MB } from '../config.js'
 import { fmtInt, fmtLogit, splitShortName } from '../lib/format.js'
-import { explainDecision, explainTruth } from '../lib/verdict.js'
+import { SIZE_TEST_ID, SMALL_SIDE_PX, explainDecision, explainTruth, shownVerdict } from '../lib/verdict.js'
 import { useAbout, useHeatmapExpectedMs, useShortNames } from '../state/about.js'
 import { useHealth, useOnReconnect } from '../state/health.jsx'
 import { useHeatmap, usePrediction, useSelection } from '../state/selection.jsx'
@@ -144,26 +146,41 @@ function Empty({ banner, browse, pick }) {
 
 function Result({ selection, data, result, failed, banner, heatmap, hmError, onRetryMap, browse }) {
   const names = useShortNames()
-  const verdict = result?.verdict_at_t95
+  const verdict = result ? shownVerdict(result) : null // 'fake' | 'real' | 'unsure'
   const why = result ? explainDecision(result) : null
   const truth = result ? explainTruth(selection, verdict) : null // null for uploads
+  // The size test is about the size of the file itself, so the note is for uploads only.
+  const small = Boolean(result) && selection.kind === 'file' && Math.min(data.width, data.height) < SMALL_SIDE_PX
 
   return (
     <>
       <header className="detect__head detect__head--result">
-        {result ? (
-          <Headline
-            key={data.image_id}
-            lead="Likely"
-            accent={verdict === 'fake' ? 'AI-generated.' : 'real.'}
-            tone={verdict === 'fake' ? 'warm' : 'teal'}
-            underline
-          />
-        ) : failed ? (
-          <Headline lead="No" accent="verdict." tone="quiet" />
-        ) : (
-          <Headline lead="Checking the" accent="image…" tone="quiet" />
-        )}
+        <div className="detect__verdict">
+          {!result ? (
+            failed ? (
+              <Headline lead="No" accent="verdict." tone="quiet" />
+            ) : (
+              <Headline lead="Checking the" accent="image…" tone="quiet" />
+            )
+          ) : verdict === 'unsure' ? (
+            // no colour and no marker stroke: the model did not decide
+            <Headline key={data.image_id} lead="Not" accent="sure." tone="quiet" muted />
+          ) : (
+            <Headline
+              key={data.image_id}
+              lead="Likely"
+              accent={verdict === 'fake' ? 'AI-generated.' : 'real.'}
+              tone={verdict === 'fake' ? 'warm' : 'teal'}
+              underline
+            />
+          )}
+          {small && (
+            <p className="detect__small">
+              Small image: our <a href={`#/about?at=${SIZE_TEST_ID}`}>size test</a> found the models react to image
+              size, so treat this result with care.
+            </p>
+          )}
+        </div>
         <button type="button" className="btn btn--line detect__new" onClick={browse}>
           <IconUpload />
           New image
@@ -211,7 +228,7 @@ function Result({ selection, data, result, failed, banner, heatmap, hmError, onR
               <span className="strip__main">
                 {why.where} {why.at05}
               </span>{' '}
-              {truth && <span className={truth.right ? '' : 'strip__wrong'}>{truth.text}</span>}
+              {truth && <span className={truth.right === false ? 'strip__wrong' : ''}>{truth.text}</span>}
             </>
           ) : failed ? (
             'The numbers appear once the model has answered.'

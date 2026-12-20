@@ -410,6 +410,7 @@
   color: var(--text-2);
   line-height: 1.55;
 }
+.limits li[id] { scroll-margin-top: 1.5rem; } /* a part other pages link to (#/about?at=size-test) */
 .limits b { display: block; margin-bottom: 0.2rem; color: var(--text); font-size: 1.12rem; font-weight: 600; }
 .story__next { display: flex; gap: 1rem; margin-top: 2.5rem !important; max-width: none !important; }
 

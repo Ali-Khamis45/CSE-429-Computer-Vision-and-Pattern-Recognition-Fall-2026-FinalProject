@@ -10,6 +10,8 @@
 .headline--l { font-size: clamp(3.4rem, min(7.2vw, 13.6vh), 9.6rem); }
 .headline--m { font-size: clamp(3rem, min(5.5vw, 10.4vh), 7.3rem); }
 .headline--stack .headline__accent { display: block; width: fit-content; }
+/* "Not sure.": no part of the headline takes a side, so all of it is in the quiet text colour. */
+.headline--muted { color: var(--text-2); }
 
 .headline__accent {
   position: relative;

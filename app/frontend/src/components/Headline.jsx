@@ -6,11 +6,11 @@ import './Headline.css'
 /**
  * lead: the upright words. accent: the italic word(s).
  * tone: 'teal' | 'warm' | 'quiet'. size: 'xl' (empty Detect page), 'l' or 'm'.
- * stack: the italic words start a second line.
+ * stack: the italic words start a second line. muted: the upright words are quiet too ("Not sure.").
  */
-export function Headline({ lead, accent, tone = 'teal', size = 'l', underline = false, stack = false }) {
+export function Headline({ lead, accent, tone = 'teal', size = 'l', underline = false, stack = false, muted = false }) {
   return (
-    <h1 className={`headline headline--${size} ${stack ? 'headline--stack' : ''}`}>
+    <h1 className={`headline headline--${size} ${stack ? 'headline--stack' : ''} ${muted ? 'headline--muted' : ''}`}>
       {lead}{' '}
       <em className={`headline__accent headline__accent--${tone}`}>
         <Serif text={accent} />

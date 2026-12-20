@@ -181,6 +181,14 @@
   height: 1.25rem;
   background: var(--text);
 }
+/* 1 logit on each side of the threshold: a logit that lands here reads "Not sure" */
+.axis__tick u {
+  position: absolute;
+  top: calc(0.9rem - 2px);
+  height: 5px;
+  background: var(--rule);
+  text-decoration: none;
+}
 .axis__tick b {
   position: absolute;
   left: 0;
@@ -222,6 +230,7 @@
   letter-spacing: -0.01em;
 }
 .closing__main em { color: var(--teal); }
+.closing__main em.is-quiet { color: var(--text-2); } /* "is not sure": no side, so no colour */
 .closing__main .t95 sub,
 .mrows .t95 sub,
 .compare__switch .t95 sub { font-size: 0.62em; }

@@ -1,15 +1,17 @@
 // "How it works": the project in seven steps. The sentences are written here; every number
 // comes from GET /api/about, and the chart in step 5 from table T5 of GET /api/results.
 // A sentence or a drawing whose numbers are missing is left out.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ErrorBanner } from '../components/ErrorBanner.jsx'
 import { Headline } from '../components/Headline.jsx'
 import { Serif } from '../components/Serif.jsx'
 import { T95 } from '../components/Sticker.jsx'
 import { fmtInt, fmtLogit, fmtPct, generatorName, numberWord, scrollToId } from '../lib/format.js'
+import { SIZE_TEST_ID, SMALL_SIDE_PX, UNSURE_BAND_TEXT } from '../lib/verdict.js'
 import { cachedAbout, loadAbout } from '../state/about.js'
 import { useOnReconnect } from '../state/health.jsx'
 import { useResults } from '../state/results.js'
+import { hashQuery } from '../state/useImageInput.js'
 import './About.css'
 
 const has = (...vals) => vals.every((v) => v !== undefined && v !== null && v !== '' && !(typeof v === 'number' && !Number.isFinite(v)))
@@ -61,9 +63,29 @@ export function About() {
     if (error?.kind === 'offline') retry()
   })
 
+  // A link such as #/about?at=size-test opens the page at that part. The chart of step 5 and the
+  // fonts arrive a moment later and move everything below them, so for a short time the page
+  // follows the part, unless the reader starts to scroll.
+  const page = useRef(null)
+  useEffect(() => {
+    const target = about ? document.getElementById(hashQuery().at ?? '') : null
+    if (!target) return undefined
+    const follow = new ResizeObserver(() => target.scrollIntoView({ block: 'start' }))
+    follow.observe(page.current)
+    const stop = () => follow.disconnect()
+    const timer = setTimeout(stop, 3000)
+    const events = ['wheel', 'touchstart', 'keydown', 'pointerdown']
+    events.forEach((name) => window.addEventListener(name, stop, { passive: true }))
+    return () => {
+      stop()
+      clearTimeout(timer)
+      events.forEach((name) => window.removeEventListener(name, stop))
+    }
+  }, [about])
+
   const nTest = about?.task?.n_test_generators
   return (
-    <div className="doc about">
+    <div className="doc about" ref={page}>
       <header className="doc__top">
         <div>
           {has(nTest) ? (
@@ -136,6 +158,12 @@ function Story({ a }) {
   const realSource = has(data.real_source) ? String(data.real_source).replace(/\s+photos?$/i, '') : null
   const passes = Array.isArray(hm.passes_deletion_test) ? hm.passes_deletion_test : []
   const hard = Array.isArray(lim.hard_generators) ? lim.hard_generators : []
+  // the size test (finding F10) and the edited photos (finding F13)
+  const size = lim.size_test ?? {}
+  const toTrain = size.real_to_train_size ?? {}
+  const toSmall = size.real_to_smallest ?? {}
+  const shrunk = size.fakes ?? {}
+  const edits = lim.edited_photos ?? {}
 
   return (
     <div className="story">
@@ -304,6 +332,10 @@ function Story({ a }) {
           </S>
           <S need={[th.tpr_at_5fpr_unseen]}>At 5% false alarms it catches {fmtPct(th.tpr_at_5fpr_unseen)} of the unseen fakes.</S>
         </p>
+        <p>
+          A score right next to the threshold could fall on either side, so the demo shows “Not sure” when the score is
+          within {UNSURE_BAND_TEXT} of it. That band is a display choice. We did not tune it on any data.
+        </p>
       </Step>
 
       {/* ---------------------------------------------------------------- 6 */}
@@ -394,6 +426,33 @@ function Story({ a }) {
           {lim.robustness_tested === false && (
             <li>
               <b>Not tested.</b> Blur, resizing or heavier JPEG compression at test time.
+            </li>
+          )}
+          {has(toTrain.px, toTrain.fpr_own, toTrain.fpr_resized) && (
+            <li id={SIZE_TEST_ID}>
+              <b>Image size changes the score.</b> In our size test, real photos resized to {toTrain.px} px, the size of
+              the training fakes, were called AI-generated {fmtPct(toTrain.fpr_resized)} of the time, against{' '}
+              {fmtPct(toTrain.fpr_own)} at their own size.{' '}
+              <S need={[toSmall.px, toSmall.fpr_own, toSmall.fpr_resized]}>
+                Shrunk to {toSmall.px} px: {fmtPct(toSmall.fpr_resized)}, against {fmtPct(toSmall.fpr_own)}.
+              </S>
+              <S need={[shrunk.px, shrunk.tpr_own, shrunk.tpr_resized]}>
+                Fakes resized to {shrunk.px} px were caught {fmtPct(shrunk.tpr_resized)} of the time, down from{' '}
+                {fmtPct(shrunk.tpr_own)}.
+              </S>
+              So Detect adds a note to uploads with a shorter side under {SMALL_SIDE_PX} px.
+            </li>
+          )}
+          {has(edits.photos, edits.false_alarms, edits.edited_false_alarms, edits.tagged_false_alarms) && (
+            <li>
+              <b>Edited and black-and-white photos set off false alarms.</b> Model {edits.model ?? th.model} called{' '}
+              {edits.false_alarms} of {fmtInt(edits.photos)} everyday {edits.photos_source} photos AI-generated.{' '}
+              {edits.edited_false_alarms} of those {edits.tagged_false_alarms} are black-and-white or visibly edited or
+              filtered
+              {has(edits.tagged_other, edits.edited_other) &&
+                `, against ${edits.edited_other} of the ${edits.tagged_other} other photos we tagged`}
+              . Studio and professionally retouched photos looked like a third group at first, but none was in the
+              tagged sample, so that part is not confirmed.
             </li>
           )}
         </ul>

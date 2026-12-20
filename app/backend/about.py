@@ -7,6 +7,8 @@ never typed in here:
 
     results/split_sdv14.csv, results/index.csv   how many images
     results/tables/T1, T3, T5, T6                accuracies, thresholds, the deletion test
+    results/tables/T8, T9                        the false alarms on COCO photos, the size test
+    results/error_analysis/extra/tags_sample*    the tags of those COCO photos
     runs/<run>/logits/holdout.csv                the threshold and the median of the real photos
     results/FINDINGS.md                          the noise note and the state of finding F10
     the dataset folder                           the image size of each generator
@@ -42,6 +44,13 @@ T5_FPR_T95 = "FPR that t_95 gives"
 T5_TPR_5FPR = "Comparison only: TPR at 5% FPR"
 T6_MAIN = "Detected fakes, deleted cells replaced by a blurred copy"       # the main deletion test
 T6_AGREEMENT = "Agreement between two maps"
+# the size test in table T9 (finding F10): cells look like "4.3 -> 44.2" (own size -> resized)
+T9_REAL_FPR = "Size test, arm R (real photos resized to the fake size): FPR at t_95"
+T9_FAKE_TPR = "Size test, arm F (fakes resized to"
+# the false alarms on the extra test in table T8 (finding F13) and the tags of the same photos
+T8_EXTRA = "Part a, extra test"
+COCO_SET = "RealCOCO"                                        # the 200 random COCO photos
+EDIT_TAGS = ["real_black_and_white", "real_filter_or_edit"]  # columns of tags_sample.csv
 
 
 def part(table, start):
@@ -90,6 +99,60 @@ def findings_notes():
     f10 = re.search(r"^\| F10 \|[^|]*\|([^|]*)\|", text, flags=re.M)        # the row of F10 in the overview table
     return (float(noise.group(1)) if noise else None,
             (f10.group(1).strip().lower() != "not tested yet") if f10 else None)
+
+
+def own_and_resized(cell):
+    """A size-test cell "4.3 -> 44.2" as two numbers: (at the image's own size, after the resize)."""
+    own, resized = str(cell).split("->")
+    return number(own), number(resized)
+
+
+def size_test(letter):
+    """What the size test of finding F10 found for one model, from table T9 (None without the table).
+
+    real_to_train_size: the real test photos of the training generator, resized to the size of its fakes.
+    real_to_smallest:   the real photos that were made smallest (the smallest fake size of the test).
+    fakes:              the fakes resized to the size of the real photos, mean over the unseen generators.
+    """
+    try:
+        _, t9 = read_table("T9")
+        clean = t9[(t9["Model"] == letter) & (t9["Condition"] == "clean")]
+        real = part(clean, T9_REAL_FPR).iloc[0]
+        fake = part(clean, T9_FAKE_TPR).iloc[0]
+        # the columns of arm R are named "<generator> (to <pixels>)"
+        sizes = {m.group(1): (column, int(m.group(2)))
+                 for column in t9.columns if (m := re.fullmatch(r"(\w+) \(to (\d+)\)", column))}
+        train_column, train_px = sizes[config.TRAIN_GENERATOR]
+        small_column, small_px = min(sizes.values(), key=lambda size: size[1])
+        train_own, train_resized = own_and_resized(real[train_column])
+        small_own, small_resized = own_and_resized(real[small_column])
+        fake_own, fake_resized = own_and_resized(fake["mean unseen (7)"])
+        fake_px = int(re.search(r"resized to (\d+) px", fake["Part"]).group(1))
+    except (StopIteration, IndexError, KeyError, ValueError, AttributeError):
+        return None
+    return {"model": letter,
+            "real_to_train_size": {"px": train_px, "fpr_own": train_own, "fpr_resized": train_resized},
+            "real_to_smallest": {"px": small_px, "fpr_own": small_own, "fpr_resized": small_resized},
+            "fakes": {"px": fake_px, "tpr_own": fake_own, "tpr_resized": fake_resized}}
+
+
+def edited_photos(letter):
+    """Finding F13: how many of the model's false alarms on the random COCO photos are black-and-white or
+    edited photos, counted from the tag sheet (None when the table or the sheet is missing)."""
+    folder = config.RESULTS_DIR / "error_analysis" / "extra"
+    try:
+        _, t8 = read_table("T8")
+        row = t8[t8["Part"].str.startswith(T8_EXTRA) & (t8["Set"] == COCO_SET)].iloc[0]
+        tags = pd.read_csv(folder / "tags_sample.csv").merge(pd.read_csv(folder / "tags_sample_key.csv"), on="row")
+        tags = tags[(tags["set"] == COCO_SET) & (tags["reviewed"] == 1)]
+        edited = tags[EDIT_TAGS].fillna(0).sum(axis=1) > 0           # black-and-white, edited, or both
+        alarm = tags[f"error_{letter}"] == 1
+    except (StopIteration, IndexError, KeyError, ValueError, FileNotFoundError):
+        return None
+    return {"model": letter, "photos_source": "COCO",
+            "photos": int(row["Images"]), "false_alarms": int(row[f"Errors of {letter}"]),
+            "tagged_false_alarms": int(alarm.sum()), "edited_false_alarms": int((alarm & edited).sum()),
+            "tagged_other": int((~alarm).sum()), "edited_other": int((~alarm & edited).sum())}
 
 
 def about_json(models_loaded, heatmap_seconds):
@@ -196,5 +259,7 @@ def about_json(models_loaded, heatmap_seconds):
             "seeds": 1,                       # one frozen run per model (src/config.py FROZEN_RUNS), each with seed 42
             "noise_points": noise_points,
             "robustness_tested": robustness_tested,
+            "size_test": size_test(DEMO_MODEL),
+            "edited_photos": edited_photos(DEMO_MODEL),
         }),
     }

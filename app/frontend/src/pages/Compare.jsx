@@ -1,6 +1,8 @@
 // Compare: the same image, read by Models A, B and C.
 // One row per model: letter, name, logit, where the logit sits against the threshold, verdict.
 // The switch changes the threshold for all three rows: 0.5 (logit 0) or each model's own t95.
+// A logit within 1 logit of the threshold in use reads "Not sure"; the short bar on the axis
+// around the threshold tick is that band.
 // Every sentence under the rows is built from the numbers of POST /api/predict (lib/verdict.js).
 import { useState } from 'react'
 import { ApiError, MESSAGES } from '../api/client.js'
@@ -14,7 +16,7 @@ import { Sticker, T95, WithT95 } from '../components/Sticker.jsx'
 import { DEMO_MODELS } from '../config.js'
 import { explain } from '../lib/explain.js'
 import { MODEL_INFO, VERDICT_LABEL, fmtLogit, splitShortName } from '../lib/format.js'
-import { compareMain, compareOther, compareTruth } from '../lib/verdict.js'
+import { UNSURE_BAND, UNSURE_BAND_TEXT, compareMain, compareOther, compareTruth, shownVerdict } from '../lib/verdict.js'
 import { useShortNames } from '../state/about.js'
 import { useGallery } from '../state/gallery.js'
 import { useHealth, useOnReconnect } from '../state/health.jsx'
@@ -36,6 +38,8 @@ const STARTERS = ['midjourney_fake_1', 'sdv14_fake_1', 'adm_fake_2', 'biggan_rea
 const AXIS_MIN = -16
 const AXIS_MAX = 16
 const place = (v) => ((Math.min(AXIS_MAX, Math.max(AXIS_MIN, v)) - AXIS_MIN) / (AXIS_MAX - AXIS_MIN)) * 100
+// The "Not sure" band, 1 logit on each side of the threshold, as a share of the axis width.
+const BAND_WIDTH = ((2 * UNSURE_BAND) / (AXIS_MAX - AXIS_MIN)) * 100
 
 export function Compare() {
   const { selection } = useSelection()
@@ -58,14 +62,14 @@ export function Compare() {
     if (prediction.status === 'error' && prediction.error?.kind === 'offline') prediction.retry()
   })
 
-  // One entry per model, in the order A, B, C, with the verdict at both thresholds.
+  // One entry per model, in the order A, B, C. The verdict at each threshold is 'fake', 'real' or 'unsure'.
   const models = DEMO_MODELS.map((id) => {
     const r = data?.results.find((x) => x.model === id)
     return { id, name: splitShortName(names[id], id).name, result: r }
   })
   const answered = models.filter((m) => m.result)
   const rowsAt = (which) =>
-    answered.map((m) => ({ name: m.name, verdict: which === 't95' ? m.result.verdict_at_t95 : m.result.verdict_at_05 }))
+    answered.map((m) => ({ name: m.name, verdict: shownVerdict(m.result, which) }))
   const other = mode === 't95' ? '05' : 't95'
 
   return (
@@ -131,7 +135,7 @@ export function Compare() {
 
 function Row({ model, mode, answered, loading }) {
   const r = model.result
-  const verdict = r ? (mode === 't95' ? r.verdict_at_t95 : r.verdict_at_05) : null
+  const verdict = r ? shownVerdict(r, mode) : null
   const threshold = r ? (mode === 't95' ? r.t_95 : 0) : null
   const outside = r && (r.logit < AXIS_MIN || r.logit > AXIS_MAX)
 
@@ -163,6 +167,7 @@ function Row({ model, mode, answered, loading }) {
             {r && (
               <>
                 <span className="axis__tick" style={{ transform: `translateX(${place(threshold)}%)` }}>
+                  <u style={{ left: `${-BAND_WIDTH / 2}%`, width: `${BAND_WIDTH}%` }} />
                   <i />
                   <b>{mode === 't95' ? <><T95 /> {fmtLogit(threshold)}</> : '0.5'}</b>
                 </span>
@@ -211,14 +216,18 @@ function Closing({ selection, data, loading, shown, others, mode, other }) {
   const main = compareMain(shown, mode)
   const contrast = compareOther(others, other, shown)
   const truth = compareTruth(selection, shown, mode)
-  const why = explain(data.results, selection.kind === 'gallery' ? selection.item : null)
+  // The reasons in lib/explain.js are written for clear verdicts, so they are left out when a
+  // model is not sure at either threshold.
+  const anyUnsure = [...shown, ...others].some((r) => r.verdict === 'unsure')
+  const shownUnsure = shown.some((r) => r.verdict === 'unsure')
+  const why = anyUnsure ? { plain: true } : explain(data.results, selection.kind === 'gallery' ? selection.item : null)
 
   return (
     <footer className="closing" aria-live="polite">
       <p className="closing__main">
         {main.map((piece, i) =>
           piece.mark ? (
-            <em key={i}>
+            <em key={i} className={piece.mark === 'quiet' ? 'is-quiet' : undefined}>
               <Serif text={piece.text} />
             </em>
           ) : (
@@ -231,7 +240,7 @@ function Closing({ selection, data, loading, shown, others, mode, other }) {
           <WithT95 text={contrast} />
         </p>
       )}
-      {(truth || !why.plain) && (
+      {(truth || !why.plain || shownUnsure) && (
         <p className="closing__note">
           {truth && (
             <>
@@ -241,6 +250,7 @@ function Closing({ selection, data, loading, shown, others, mode, other }) {
               <WithT95 text={truth} />{' '}
             </>
           )}
+          {shownUnsure && <>“Not sure” means the score is within {UNSURE_BAND_TEXT} of the threshold. </>}
           {!why.plain && shown.length === 3 && <WithT95 text={why.text} />}
         </p>
       )}
