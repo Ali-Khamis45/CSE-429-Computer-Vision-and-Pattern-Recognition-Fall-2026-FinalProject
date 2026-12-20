@@ -1,6 +1,6 @@
 # Report notes: key messages for the final report
 
-Written by hand and updated after every experiment, like `FINDINGS.md`. Last update: 2026-12-20, after Experiment 4 (training data size: T10, F14, K9) and Experiment 1 (extra test with COCO photos: T7, F12, K10), the export of Experiment 2 (error analysis: T8, F13, K11; tags not filled in yet) and Experiment 3 (robustness: T9, F10, K12). Each later experiment has a write-up in `docs/experiments/`.
+Written by hand and updated after every experiment, like `FINDINGS.md`. Last update: 2026-12-20, after Experiment 4 (training data size: T10, F14, K9) and Experiment 1 (extra test with COCO photos: T7, F12, K10), the export of Experiment 2 (error analysis: T8, F13, K11; tags not filled in yet) and Experiment 3 (robustness: T9, F10, K12; with the size test, which also adds a note to F11 and K7). Each later experiment has a write-up in `docs/experiments/`.
 
 How to read this file:
 - Every point names its sources: a table in [`tables/`](tables/), a figure in [`figures_report/`](figures_report/) and a finding in [`FINDINGS.md`](FINDINGS.md) (F-number). "Figure: none yet" means the figure still has to be made (list in section 5).
@@ -16,7 +16,7 @@ How to read this file:
 
 **Approach.** We train on Stable Diffusion v1.4 only and test on 8 generators, after passing every image, real and fake, through the same JPEG step. We compare a fine-tuned ResNet-50 (A), a linear probe on frozen CLIP ViT-L/14 (B), CLIP with LoRA (C) and two versions of the CausalCLIP feature mask (D v1, D v2). Every choice is made on a holdout of SD v1.4 images, never on the test generators. (Sources: section 3; T2.)
 
-**Main result.** CLIP with LoRA ranks fake images best (AP 92.0% over 8 generators, T3) but at the usual threshold of 0.5 it is at 66.6% accuracy on the unseen generators (T5). A threshold set from real holdout images only, with 5% of them called fake, lifts it to 81.2%, the best of our models (T5, F11). At a fixed 5% false-alarm rate it catches 68.2% of the fakes of unseen generators, against 55.9% for the linear probe (T5, F11). The CausalCLIP gains were not reproduced under our protocol (T2, F5). Heatmaps: only occlusion maps pass a deletion test against a random map and a center map; Grad-CAM and attention rollout do not (T6, F9). Limits to state in the abstract: the threshold result holds for ImageNet photos as real images; on 200 COCO photos it calls 8% to 14% fake instead of 5% (T7, F12). Under blur it fails for every model, and Model C's scores follow image size (T9, F10).
+**Main result.** CLIP with LoRA ranks fake images best (AP 92.0% over 8 generators, T3) but at the usual threshold of 0.5 it is at 66.6% accuracy on the unseen generators (T5). A threshold set from real holdout images only, with 5% of them called fake, lifts it to 81.2%, the best of our models (T5, F11). At a fixed 5% false-alarm rate it catches 68.2% of the fakes of unseen generators, against 55.9% for the linear probe (T5, F11). The CausalCLIP gains were not reproduced under our protocol (T2, F5). Heatmaps: only occlusion maps pass a deletion test against a random map and a center map; Grad-CAM and attention rollout do not (T6, F9). Limits to state in the abstract: the threshold result holds for ImageNet photos as real images; on 200 COCO photos it calls 8% to 14% fake instead of 5% (T7, F12). Under blur it fails for every model, and Model C's scores follow image size, which also accounts for about a fifth of its threshold gain on the four hardest generators (T9, F10, F11).
 
 ---
 
@@ -134,7 +134,8 @@ e) **6 GB of GPU memory.** Without gradient checkpointing only batch size 8 fits
 - Three points to state explicitly:
   1. The ResNet-50 does not recover with the same kind of threshold (65.8% -> 66.8%). This agrees with Ojha et al.: the failure of a trained CNN is not only a threshold problem. Table: T5. Finding: F11 (quote and page there), F2.
   2. The papers we read that discuss thresholds (Ojha et al., Wang et al.) calibrate with fake test images. A real-only threshold was **not found in the papers we read**. Do not write "novel". Finding: F11, point 2.
-  3. Main limit: it works because all real images (holdout and test) are ImageNet photos through the same JPEG step. With real photos from another source the 5% false-alarm rate may not hold. First check on 200 COCO photos: it does not hold (8% to 14% called fake at `t_95`; K10). Phone photos not tested yet. Under blur of the test images, 	_95 calls 11% to 35% of the real photos fake (K12). Finding: F11, caveats; F12; F10.
+  3. Main limit: it works because all real images (holdout and test) are ImageNet photos through the same JPEG step. With real photos from another source the 5% false-alarm rate may not hold. First check on 200 COCO photos: it does not hold (8% to 14% called fake at `t_95`; K10). Phone photos not tested yet. Under blur of the test images, `t_95` calls 11% to 35% of the real photos fake (K12). Finding: F11, caveats; F12; F10.
+- Size note (size test, K12): part of the gain rests on the GenImage size gap (real photos about 375 px, ADM, GLIDE and VQDM fakes 256 px, BigGAN 128 px). With the real photos resized to the fakes' size, Model C on these four falls from 69.8% to 65.5% at `t_95`, with 13% of real photos called fake instead of 5%. That is about a fifth of the gain over 0.5 (4.3 of 19.6 points); most of it stays (GLIDE 78.8%). State this next to the headline. Table: T9 (size-test parts). Finding: F11, point 4; F10.
 - Other limits to keep: `t_95` costs about 2 points where Model C was already right (SD v1.4, SD v1.5, Wukong); at `t_99` the gain is much smaller (72.9%); one run, one seed. Table: T5. Finding: F11, caveats.
 
 ### K8. Heatmaps: only occlusion passes the deletion test, and even it explains little
@@ -193,10 +194,16 @@ Setup: Models A, B and C on all 16,000 GenImage test images under 8 conditions (
 - Model A hardly moves (at most 3.1 points), but it was at chance on ADM, GLIDE, VQDM and BigGAN to begin with. Table: T9. Finding: F10.
 - Model C gains: JPEG 50 81.2% -> 91.9% (ADM 54.2% -> 75.5%, VQDM 62.4% -> 93.0%), with FPR still 5.2% and AP 90.9 -> 97.1. Under blur its gain at `t_95` comes with 16% to 33% false alarms. Table: T9. Finding: F10.
 - Points to state explicitly:
-  1. Model C's gain is not robustness. Its scores follow image size: halving the 1024 px Midjourney fakes to the 512 px of the training fakes turns most of them to "fake", halving the 512 px SD fakes turns most of them to "real" at 0.5, and JPEG 50 raises its false alarms only on small real photos (4.3% -> 17.2% for a shorter side under 300 px). The 256 px fakes of ADM, GLIDE and VQDM against 375 px real photos are a size gap in GenImage that JPEG 50 lets C use. Hypothesis, not tested directly. Finding: F10, points 3 and 5.
-  2. Blur makes real photos look fake to all three models (FPR at `t_95` 11% to 35%). A threshold set on clean images does not carry over to blurred ones, which adds to the COCO result of K10. Finding: F10.
-  3. The papers (DeeCLIP p. 10 to 11, CausalCLIP p. 7) report that detectors lose accuracy under JPEG and blur. That holds for B, not for C. Finding: F10, point 2.
-- Limits to keep: only A, B and C (the augmented models were not tested); one strength per change; every changed image is compressed again at JPEG 95; the size explanation rests on logits by generator and by size, not on a run with size-matched real photos. Finding: F10, caveats.
+  1. Model C's gain is not robustness. Its scores follow image size: halving the 1024 px Midjourney fakes to the 512 px of the training fakes turns most of them to "fake", halving the 512 px SD fakes turns most of them to "real" at 0.5, and JPEG 50 raises its false alarms only on small real photos (4.3% -> 17.2% for a shorter side under 300 px). The 256 px fakes of ADM, GLIDE and VQDM against 375 px real photos are a size gap in GenImage that JPEG 50 lets C use. Finding: F10, points 3 and 5.
+  2. A direct size test confirms it (Models B and C; arm R: real photos resized to each generator's fake size; arm F: fakes resized to 375 px; hypotheses logged before the run):
+     - Real photos at 512 px, the size of C's training fakes, are called fake 44% of the time (5% at their own size). SD v1.4 fakes reduced to 375 px are caught 57% of the time (100% at their own size). Unseen mean at `t_95`: arm R 81.2% -> 71.4%, arm F 81.2% -> 63.4%.
+     - With the ADM, GLIDE and VQDM fakes at 375 px, the JPEG 50 gain is gone (TPR change −5.0 points instead of +43.5).
+     - Model B reacts too, about a third as much (mean FPR change 6.7 against 22.1 points; 20% false alarms at 512 px).
+     - Table: T9 (size-test parts). Finding: F10, point 3.
+  3. The size test also touches K7: about a fifth of Model C's `t_95` gain on ADM, GLIDE, VQDM and BigGAN rests on size (see the size note in K7). Finding: F11, point 4.
+  4. Blur makes real photos look fake to all three models (FPR at `t_95` 11% to 35%). A threshold set on clean images does not carry over to blurred ones, which adds to the COCO result of K10. Finding: F10.
+  5. The papers (DeeCLIP p. 10 to 11, CausalCLIP p. 7) report that detectors lose accuracy under JPEG and blur. That holds for B, not for C. Finding: F10, point 2.
+- Limits to keep: only A, B and C (the augmented models were not tested); one strength per change; every changed image is compressed again at JPEG 95; the size test cannot fully separate size from the traces of the resize itself (one method, bicubic). Finding: F10, caveats.
 
 ### Placeholders (not tested yet)
 - **Phone photos** as the real images of the extra test (`extra_test/Real`). Not ready yet; when they arrive, re-run Experiment 1 and Experiment 2a only (the scripts score only the new photos; filled tags are kept). Findings F12 and F13 will be updated.
@@ -230,9 +237,9 @@ List of figures for the report. Only the heatmap figures exist so far:
 - Because of this result the demo shows occlusion maps and not Grad-CAM (section 3.6; K8, point 4).
 - A heatmap evaluation must report its fill: with gray Grad-CAM passes for Models A and C, with blur it does not (K8, point 5).
 - Even then two generators stay hard: with `t_95`, Model C is at 54.2% on ADM and 62.4% on VQDM (T5, F11).
-- Under everyday image changes, the linear probe loses the most and blur breaks the real-only threshold for every model. Model C even gains under strong JPEG, but its scores follow image size, which we read as a dataset cue, not robustness (K12).
+- Under everyday image changes, the linear probe loses the most and blur breaks the real-only threshold for every model. Model C even gains under strong JPEG, but its scores follow image size, which we read as a dataset cue, not robustness. A direct size test confirms it, and shows that about a fifth of Model C's threshold gain on ADM, GLIDE, VQDM and BigGAN rests on the same cue (K12, K7).
 - Future work:
-  - test Model C with real photos resized to the size of each generator's fakes, to check the size explanation of K12 (F10, caveats);
+  - build a test set where real photos and fakes have the same size distribution, and train with random resizing, to remove the size cue that the size test found (K12, F10);
   - test the augmented models (B + aug, D v2 + aug) under the same changes (F10, caveats);
   - test the real-only threshold on our own phone photos (on COCO photos it already fails, K10), and repeat the extra test with real photos of the same subjects as the fakes (K10, point 2);
   - repeat the deletion test with other fills and patch sizes, and with a Grad-CAM variant made for vision transformers (F9, caveats);

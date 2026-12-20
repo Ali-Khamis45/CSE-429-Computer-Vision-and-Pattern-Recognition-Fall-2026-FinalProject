@@ -25,8 +25,8 @@ This file is written by hand and updated after every new experiment. The numbers
 | F7 | Which generators are easy and which are hard | Partly confirmed |
 | F8 | LoRA on CLIP (Model C) raises average precision on unseen generators but lowers accuracy at the fixed threshold | Partly confirmed |
 | F9 | Only occlusion maps pass the deletion test; Grad-CAM and attention rollout show no advantage over a random map, and rollout is the same for two different detectors | Partly confirmed |
-| F10 | Under JPEG 50 and blur, Model B loses 8 to 15 points and blur makes a third of real photos look fake; Model A hardly moves; Model C even gains, but its scores follow image size, so the gain is not robustness | Partly confirmed |
-| F11 | A threshold set from real holdout images only lifts Model C from 66.6% to 81.2% on the unseen generators; it does not help the ResNet-50 | Partly confirmed |
+| F10 | Under JPEG 50 and blur, Model B loses 8 to 15 points and blur makes a third of real photos look fake; Model A hardly moves; Model C even gains, but its scores follow image size (confirmed by a size test), so the gain is not robustness | Partly confirmed |
+| F11 | A threshold set from real holdout images only lifts Model C from 66.6% to 81.2% on the unseen generators; it does not help the ResNet-50; about a fifth of the gain on ADM, GLIDE, VQDM and BigGAN rests on image size | Partly confirmed |
 | F12 | On COCO photos the real-only threshold `t_95` calls 8% to 14% fake, not 5%; the CLIP models separate our ChatGPT and Gemini images from COCO and ImageNet photos well, but the style of the fakes is not controlled | Partly confirmed |
 | F13 | Most misses on the hard generators are shared by A, B and C (73% of C's); false alarms are mostly model-specific (27 shared of 8,000 real photos) | No claim found in the papers (our own result); tags pending |
 | F14 | Model B learns SD v1.4 from 1,000 images per class; more SD v1.4 data still helps the unseen generators, but accuracy at 0.5 hides it | No claim found in the papers (our own result) |
@@ -356,7 +356,7 @@ Main test (blur fill, detected fakes). Advantage over the best control, in logit
 
 ## F10. Robustness to JPEG, blur and resizing at test time
 
-**1. Finding.** With the clean-holdout threshold `t_95` kept fixed, Model B loses 7.8 points of unseen-7 accuracy under JPEG 50 and 11.9 to 14.7 under blur, and blur makes a third of the real photos look fake to it. Model A changes by at most 3.1 points, but it was already near chance on four of the seven unseen generators. Model C gains, up to 10.7 points under JPEG 50, but its scores move with image size, so we do not read this as robustness.
+**1. Finding.** With the clean-holdout threshold `t_95` kept fixed, Model B loses 7.8 points of unseen-7 accuracy under JPEG 50 and 11.9 to 14.7 under blur, and blur makes a third of the real photos look fake to it. Model A changes by at most 3.1 points, but it was already near chance on four of the seven unseen generators. Model C gains, up to 10.7 points under JPEG 50, but its scores move with image size, so we do not read this as robustness. A direct size test confirms it: real photos resized to 512 px, the size of C's training fakes, are called fake 44% of the time, and the JPEG 50 gain disappears when the small fakes are enlarged to the size of the real photos.
 
 **2. What the papers say.**
 - DeeCLIP (Keita et al. 2025), Table 3 on p. 10 and Figure 5 on p. 11: under Gaussian blur "performance decreases as severity increases", and under JPEG compression "both methods degrade with lower quality" (DeeCLIP and C2P-CLIP). DeeCLIP's mean accuracy is 86.38% at blur sigma 1 and 69.82% at sigma 3; 68.33% at JPEG 80 and 61.52% at JPEG 60. Abstract: built for "robustness against degradations such as compression and blurring".
@@ -376,15 +376,19 @@ Main test (blur fill, detected fakes). Advantage over the best control, in logit
 - Model C under JPEG 50 gains on its three weakest generators: ADM 54.2 to 75.5, VQDM 62.4 to 93.0, GLIDE 81.7 to 94.6.
 - Model C's real-photo logits hardly move under any change (median −9.0 clean, −8.9 JPEG 50). Its fake logits follow size: halving 1024 px Midjourney fakes to 512 px (the size of the training fakes) moves their median from −3.1 to 5.5; halving 512 px SD v1.4 fakes to 256 px moves it from 8.0 to −4.2. Under JPEG 50, C's false-alarm rate rises only on small real photos (shorter side under 300 px: 4.3% to 17.2%; 375 px and more: 4.9% to 4.4%).
 - The clean condition reproduces the saved logits of the main runs (largest difference 0.016; every decision at 0.5 the same).
+- **Size test** (`runs/E3_robustness/size_test/`, last four parts of T9, Models B and C; hypotheses S1 to S7 logged before the run). Arm R: the real photos of each generator resized to the size of its fakes; arm F: the fakes resized to 375 px. Model C, mean over the 7 unseen generators, own size → resized: arm R clean accuracy at `t_95` 81.2 → 71.4 (FPR 4.6 → 24.1); arm F clean 81.2 → 63.4 (TPR 67.0 → 31.4); arm F JPEG 50 91.9 → 57.0 (AP 97.1 → 68.9).
+  - Strongest at 512 px: real photos enlarged to 512 px are called fake 44% of the time; SD v1.4 fakes reduced to 375 px are caught 56.6% of the time (from 100.0).
+  - JPEG 50 with the ADM, GLIDE and VQDM fakes at 375 px changes C's TPR by −5.0 points (at their own size +43.5). With the real photos at 256 px instead, JPEG 50 still raises accuracy, but calls 24% of the real photos fake.
+  - Model B reacts less: its FPR changes by 6.7 points on average in arm R, C's by 22.1; but B also calls 20% of the real photos fake at 512 px.
 
-**4. Verdict.** Partly confirmed. For Model B the papers' claim holds: strong JPEG and blur cost accuracy, blur the most. For Model C it does not: its accuracy rises under JPEG and resizing. The reason appears to be the size gap between the 375 px real photos and the fakes of each GenImage generator, so this is not the kind of robustness the papers mean.
+**4. Verdict.** Partly confirmed. For Model B the papers' claim holds: strong JPEG and blur cost accuracy, blur the most. For Model C it does not: its accuracy rises under JPEG and resizing. The size test shows why: C's decision depends strongly on image size, and the GenImage size gap between the 375 px real photos and the fakes of each generator lets JPEG 50 help it. This is not the kind of robustness the papers mean.
 
-**5. Explanation.** Hypothesis, not tested: Model C has learned, partly, how a 512 px SD v1.4 image looks after CLIP's resize to 224 px, including how compression artefacts look at that scale. Changes that make the 256 px fakes of ADM, GLIDE and VQDM look more processed push them towards "fake"; changes that move a fake away from 512 px push it towards "real". For Model B, blur seems to remove what separates real from fake: the classes overlap more (AP −18.2) and real photos cross `t_95`. This fits F6, where blur augmentation cost B 11 points on GLIDE.
+**5. Explanation.** Model C has learned, in large part, how an image of the size of its training fakes (512 px) looks after CLIP's resize to 224 px. The size test supports this: moving a real photo to 512 px makes it look fake, and moving an SD v1.4 fake away from 512 px makes it look real. Why JPEG 50 makes small images look fake to C is not tested; one guess is that compression artefacts look different after the resize to 224 px when the image is small. For Model B, blur seems to remove what separates real from fake: the classes overlap more (AP −18.2) and real photos cross `t_95`. This fits F6, where blur augmentation cost B 11 points on GLIDE.
 
 **6. Caveats.**
 - Only A, B and C. The augmented models (B + aug, D v2 + aug) were not tested, so Wang et al.'s claim about augmentation and robustness is still open.
 - One strength per change and no combinations.
-- The size explanation rests on logits grouped by generator and by real-photo size. A direct test (resizing the real photos to the size of each generator's fakes) was not run.
+- The size test cannot fully separate image size from the traces a resize leaves. Two results point to size: resizing moves real photos towards "fake" but SD fakes towards "real", and an enlargement to 1024 px raises false alarms less than one to 512 px. One resize method (bicubic), Models B and C only.
 - Every changed image is compressed again at JPEG 95 (our protocol), so "JPEG 50" is two compressions.
 - With 2,000 images per generator, differences under about 2 points are noise.
 
@@ -421,10 +425,11 @@ Main test (blur fill, detected fakes). Advantage over the best control, in logit
 - Where the thresholds are: for Model C, t_95 is logit -7.59 (score 0.0005); for Model B, logit -0.87 (score 0.30); for Model A, logit -4.10 (score 0.016).
 - **"TPR at 5% FPR" is the fair comparison across models.** `t_95` does not carry over equally: it gives the frozen-feature models more false alarms than Models A and C (previous point), and more false alarms mean more caught fakes. "TPR at 5% FPR" sets the threshold on each generator's own real test images, so every model has exactly 5% false alarms on every test set. It is not a result of our rule (it uses real test images), only the yardstick. Mean over the unseen generators: C 68.2, D v2 + aug 61.4, D v2 57.9, B 55.9, D v1 54.8, B + aug 52.9, A 38.4. Model C leads here too, by 12.3 points over Model B.
 
-**Three points to state with this result.**
+**Four points to state with this result.**
 1. The ResNet-50 does not recover with the same kind of threshold (65.8% -> 66.8%). This agrees with Ojha et al.: the failure of a trained CNN is not only a threshold problem. For Model C, most of it was.
 2. The papers we read that discuss thresholds (Ojha et al., Wang et al.) calibrate with fake test images. A threshold set from real images only was not found in the papers we read. We do not claim it is new.
 3. Main limit: the rule works because all real images, in the holdout and in every test set, are ImageNet photos that went through the same JPEG step. With real photos from another source the 5% false-alarm rate may not hold. First check (F12): on 200 COCO photos `t_95` calls 8% to 14% fake, so it does not hold even for other web photos. Phone photos are not tested yet.
+4. Part of the gain rests on image size (size test, F10). In GenImage the real photos are about 375 px and the fakes of ADM, GLIDE and VQDM 256 px, BigGAN 128 px. With the real photos resized to the fakes' size, Model C's accuracy at `t_95` on these four falls from 69.8% to 65.5%, and 13% of the real photos are called fake instead of 5%. At 0.5 these four were at 50.2%, so about a fifth of the gain (4.3 of 19.6 points) goes away. Most of it stays (GLIDE 78.8%). Midjourney is lower too with real photos enlarged to 1024 px (93.8% to 82.2%).
 
 **4. Verdict.** Partly confirmed. For Model C the threshold was most of the problem: of the five generators where it was at 50% to 66%, three are at 81% to 94% with t_95 (Midjourney, GLIDE, BigGAN). ADM (54.2%) and VQDM (62.4%) are not recovered. For Model A a better threshold does not help, which agrees with the statement of Ojha et al. about a trained CNN.
 

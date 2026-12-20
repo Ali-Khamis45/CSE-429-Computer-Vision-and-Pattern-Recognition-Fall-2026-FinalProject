@@ -300,7 +300,51 @@ def robustness_parts():
                 for c in CONDITION_ORDER]
         parts.append((f"Model {letter}: accuracy at t_95 per generator", ["Condition"] + config.GENERATORS
                       + ["mean unseen (7)"], rows, 1))
+    return parts + size_test_parts()
+
+
+SIZE_TEST_CAPTION = (
+    " Size test (runs/E3_robustness/size_test/, Models B and C): arm R = the 1,000 real test photos of each "
+    "generator resized (bicubic, shape kept) so that their shorter side equals the median shorter side of that "
+    "generator's fakes (sizes in px in the column headers), scored against the fakes at their own size; arm F = the "
+    "1,000 fakes of each generator resized to a shorter side of 375 px (median of the real photos), scored "
+    "against the real photos at their own size. Order: resize, then the condition (clean or jpeg50), then the "
+    "`jpeg` protocol and the model's preprocess. Cells: own size -> resized; the own-size numbers are those of "
+    "the robustness run on the same images. Same t_95 as above.")
+
+
+def size_test_parts():
+    file = E3_DIR / "size_test" / "metrics.csv"
+    if not file.exists():
+        return []
+    raw = pd.read_csv(file)
+    m = raw.set_index(["model", "arm", "condition", "generator", "version"]).sort_index()
+    resized = raw[raw.version == "resized"]
+    fake_size = dict(zip(resized[resized.arm == "R"].generator, resized[resized.arm == "R"]["size"]))
+    real_size = int(resized[resized.arm == "F"]["size"].iloc[0])
+    titles = {"R": lambda g: f"{g} (to {int(fake_size[g])})", "F": lambda g: f"{g} ({int(fake_size[g])} to {real_size})"}
+    parts = []
+    for arm, column, what in (("R", "fpr_t_95", "FPR at t_95 on the real photos"),
+                              ("F", "tpr_t_95", "TPR at t_95 on the fakes"),
+                              ("R", "accuracy_t_95", "accuracy at t_95"),
+                              ("F", "accuracy_t_95", "accuracy at t_95")):
+        header = ["Model", "Condition"] + [titles[arm](g) for g in config.GENERATORS] + ["mean unseen (7)"]
+        rows = []
+        for letter in ("B", "C"):
+            for condition in ("clean", "jpeg50"):
+                own = [m.loc[(letter, arm, condition, g, "own size"), column] for g in config.GENERATORS]
+                new = [m.loc[(letter, arm, condition, g, "resized"), column] for g in config.GENERATORS]
+                mean_own = sum(o for o, g in zip(own, config.GENERATORS) if g in UNSEEN) / len(UNSEEN)
+                mean_new = sum(n for n, g in zip(new, config.GENERATORS) if g in UNSEEN) / len(UNSEEN)
+                rows.append([letter, condition] + [f"{pct(o)} -> {pct(n)}" for o, n in zip(own, new)]
+                            + [f"{pct(mean_own)} -> {pct(mean_new)}"])
+        name = "real photos resized to the fake size" if arm == "R" else "fakes resized to 375 px"
+        parts.append((f"Size test, arm {arm} ({name}): {what}, own size -> resized", header, rows, 2))
     return parts
+
+
+def robustness_caption():
+    return ROBUSTNESS_CAPTION + (SIZE_TEST_CAPTION if (E3_DIR / "size_test" / "metrics.csv").exists() else "")
 
 
 # ---- registry -------------------------------------------------------------------------------
@@ -311,7 +355,7 @@ def tables():
     registry = (
         ("T7_extra_test", lambda: extra_test_caption(), extra_test_parts),
         ("T8_error_analysis", lambda: ERROR_CAPTION, error_parts),
-        ("T9_robustness", lambda: ROBUSTNESS_CAPTION, robustness_parts),
+        ("T9_robustness", robustness_caption, robustness_parts),
         ("T10_data_size", lambda: DATA_SIZE_CAPTION, data_size_parts),
     )
     for name, caption, parts_fn in registry:
