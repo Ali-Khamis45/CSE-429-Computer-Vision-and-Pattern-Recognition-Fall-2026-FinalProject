@@ -6,10 +6,12 @@ Real images: a list of folders, by default
     extra_test/RealImageNet   content control: 200 real ImageNet photos of the GenImage test
                               folders (scripts/sample_imagenet.py); same source as the holdout
                               that sets t_95, so a comparison only
-    extra_test/Real           our own phone photos (used when the folder has images)
+    extra_test/RealCOCO_object  up to 200 object-centred COCO val2017 photos of the subjects of our
+                              fakes (scripts/sample_coco_object.py); they replace the phone photos,
+                              which there was no time to collect
 Folders that do not exist or hold no image are skipped with a note, so the script
-can be run again when the phone photos arrive: images that are already scored are
-read from the saved logits and only the new ones are computed.
+can be run again when a set is added: images that are already scored are read from
+the saved logits and only the new ones are computed.
 
 Every image goes through the steps of the web app and of the experiments:
     open -> turned upright (EXIF orientation, PIL.ImageOps.exif_transpose) -> RGB
@@ -33,7 +35,7 @@ Output: runs/E1_extra_test/
 Then scripts/make_report.py writes table T7 from these files.
 
 Run:  .venv\\Scripts\\python scripts\\extra_test.py
-      .venv\\Scripts\\python scripts\\extra_test.py --real-folders extra_test/RealCOCO extra_test/Real
+      .venv\\Scripts\\python scripts\\extra_test.py --real-folders extra_test/RealCOCO extra_test/RealCOCO_object
 """
 import argparse
 import hashlib
@@ -64,7 +66,7 @@ from src.report import load_finished_runs, main_run
 
 OUT_DIR = config.RUNS_DIR / "E1_extra_test"
 FAKE_FOLDERS = ["extra_test/fakeChatgpt", "extra_test/fakeGemini"]
-REAL_FOLDERS = ["extra_test/RealCOCO", "extra_test/RealImageNet", "extra_test/Real"]
+REAL_FOLDERS = ["extra_test/RealCOCO", "extra_test/RealCOCO_object", "extra_test/RealImageNet"]
 CONTROL_SETS = {"RealImageNet"}      # comparison only (labelled as control in the figure and in T7)
 CONDITIONS = {"as_is": "images as they are",
               "size_matched": "shorter side reduced to 1024 px first (never enlarged)"}
@@ -270,8 +272,11 @@ def figure(rates, out_path):
     part = rates[(rates.condition == "as_is") & (rates.threshold == "t_95")]
     models = list(config.MODEL_LABELS)
     groups = list(dict.fromkeys(part.set))
-    colours = dict(zip(groups, [ORANGE, AQUA, BLUE, TEXT_SOFT]))
-    markers = dict(zip(groups, ["s", "D", "o", "^"]))
+    # fixed per set (each panel has its own legend); a set not named here gets the next free style
+    colours = {"chatgpt": ORANGE, "gemini": AQUA, "RealCOCO": BLUE, "RealCOCO_object": ORANGE, "RealImageNet": TEXT_SOFT}
+    markers = {"chatgpt": "s", "gemini": "D", "RealCOCO": "o", "RealCOCO_object": "v", "RealImageNet": "^"}
+    for i, g in enumerate(g for g in groups if g not in colours):
+        colours[g], markers[g] = [BLUE, ORANGE, AQUA, TEXT_SOFT][i % 4], ["P", "X", "*", "h"][i % 4]
     fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.6), dpi=150, sharey=True)
     for ax, kind, title in ((axes[0], "real", "Real photos called fake (false alarms)"),
                             (axes[1], "fake", "Fake images caught")):
@@ -285,7 +290,7 @@ def figure(rates, out_path):
                         label=f"{group}{' (control)' if group in CONTROL_SETS else ''} (n = {int(rows.n.iloc[0])})")
         if kind == "real":
             ax.axvline(5, color=TEXT_SOFT, linewidth=1, linestyle="--")
-            ax.text(5.5, len(models) - 0.45, "5% target", fontsize=8.5, color=TEXT_SOFT)
+            ax.text(5.8, -0.5, "5% target", fontsize=8.5, color=TEXT_SOFT, va="bottom")   # above the first row
         ax.set_xlim(-2, 102)                       # room for markers at 0% and 100%
         ax.set_xticks([0, 25, 50, 75, 100])
         ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"])

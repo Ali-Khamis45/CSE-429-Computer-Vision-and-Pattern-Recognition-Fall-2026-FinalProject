@@ -5,6 +5,7 @@ Part a, extra test: errors at t_95 (Model C; and how many of the same images A a
 | Set | Class | Images | Errors of C | Errors of C (%) | Errors of A | Errors of B | Wrong for A, B and C |
 |---|---|---:|---:|---:|---:|---:|---:|
 | RealCOCO | real | 200 | 23 | 11.5 | 16 | 22 | 3 |
+| RealCOCO_object | real | 200 | 15 | 7.5 | 13 | 10 | 0 |
 | chatgpt | fake | 50 | 0 | 0.0 | 11 | 0 | 0 |
 | gemini | fake | 50 | 0 | 0.0 | 12 | 2 | 0 |
 

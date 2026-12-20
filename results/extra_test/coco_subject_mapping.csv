@@ -1,0 +1,51 @@
+number,chatgpt_subject,gemini_subject,coco_category,note
+1,tabby cat,tabby cat,cat,
+2,Egyptian Mau cat,Egyptian cat,cat,
+3,golden retriever,German shepherd,dog,
+4,German shepherd,golden retriever,dog,
+5,goldfish,goldfish,unmatched,COCO has no fish category
+6,hen,hen,bird,COCO's bird category covers all birds
+7,goose,goose,bird,COCO's bird category covers all birds
+8,horse-drawn hay cart,horse-drawn cart,horse,the horse is the COCO object; the cart is not a category
+9,latte in a cup,coffee mug,cup,
+10,teapot,espresso cup,unmatched,"ChatGPT: teapot, no COCO category; Gemini: espresso cup (cup)"
+11,espresso in a glass cup,teapot,cup,"ChatGPT: espresso cup (cup); Gemini: teapot, no COCO category"
+12,water bottle,water bottle,bottle,
+13,banana,banana,banana,
+14,orange,orange,orange,
+15,lemon,lemon,unmatched,COCO has no lemon category
+16,pomegranates,pomegranate,unmatched,
+17,strawberry,strawberry,unmatched,
+18,pineapple,pineapple,unmatched,
+19,red bell pepper,red bell pepper,unmatched,
+20,cucumber,cucumber,unmatched,
+21,cabbage,cabbage,unmatched,COCO's broccoli is another vegetable
+22,cauliflower,cauliflower,unmatched,COCO's broccoli is another vegetable
+23,pepperoni pizza,pizza,pizza,
+24,cheeseburger,cheeseburger,sandwich,closest COCO category (COCO has no burger category)
+25,baguette,baguette,unmatched,COCO has no bread category
+26,frying pan,frying pan on a stove,unmatched,COCO's oven is not the pan
+27,toaster,toaster,toaster,
+28,microwave,microwave,microwave,
+29,refrigerator,refrigerator,refrigerator,
+30,washing machine,washing machine,unmatched,
+31,laptop,laptop,laptop,
+32,keyboard,keyboard,keyboard,
+33,computer mouse,computer mouse,mouse,
+34,smartphone,mobile phone,cell phone,
+35,TV remote,TV remote,remote,
+36,wall clock,wall clock,clock,
+37,sunglasses,sunglasses,unmatched,
+38,backpack,backpack,backpack,
+39,running shoe,running shoe,unmatched,
+40,umbrella,umbrella,umbrella,
+41,table lamp,table lamp,unmatched,
+42,rocking chair,rocking chair,chair,
+43,mountain bike,mountain bike,bicycle,
+44,motor scooter,motor scooter,motorcycle,COCO's motorcycle category includes scooters
+45,taxi,taxi,car,
+46,minibus,minibus,bus,
+47,traffic light,traffic light,traffic light,
+48,park bench,park bench,bench,
+49,mosque,mosque,unmatched,
+50,fountain,fountain,unmatched,

@@ -12,8 +12,9 @@ Part a, extra test: Model C at its holdout threshold t_95, on the images of
   false alarm = real photo with a logit above t_95; miss = fake image at or below t_95.
   Also listed: the decisions of Models A and B at their own t_95. Occlusion maps of
   Model C for up to 10 errors of each type (the farthest from t_95 first).
-  When phone photos are added to extra_test/Real: re-run extra_test.py, then
-  "export --part extra" (filled tags are kept).
+  Real sets: random COCO photos (RealCOCO) and object-centred COCO photos of our prompt
+  subjects (RealCOCO_object, which replaced the planned phone photos). After a change to
+  the extra test: re-run extra_test.py, then "export --part extra" (filled tags are kept).
 
 Part b, GenImage test: the test images that ALL THREE of Models A, B and C get
   wrong at their own t_95 (saved logits in runs/<run>/logits/), per generator. These
@@ -69,7 +70,8 @@ CONTROL_SETS = {"RealImageNet"}   # content control of Experiment 1 (ImageNet ph
 # Short fixed tag lists (2026-12-20). night_or_low_light and text_or_document are kept from the
 # first list because a hypothesis written before the export names them; the other real tags come
 # from what the contact sheets show by eye, so their rates are exploratory. portrait_blur and
-# screenshot (first list) go back in when the phone photos are added. A row can have several tags.
+# screenshot (first list) were meant for phone photos, which were replaced by object-centred COCO
+# photos, so they stay out. A row can have several tags.
 REAL_TAGS = ["black_and_white", "filter_or_edit", "studio_or_product", "close_up_or_pattern", "night_or_low_light",
              "text_or_document", "other"]
 FAKE_TAGS = ["illustration_or_art", "smooth_or_low_detail", "visible_artifacts", "faces", "text_in_image", "other"]
@@ -557,7 +559,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("step", choices=["export", "sample", "sheets", "count"])
     parser.add_argument("--part", choices=["extra", "genimage", "both"], default="both",
-                        help="extra = part a (re-run it when phone photos are added), genimage = part b")
+                        help="extra = part a (re-run it when the extra test changes), genimage = part b")
     parser.add_argument("--no-heatmaps", action="store_true", help="without the occlusion maps (no GPU)")
     args = parser.parse_args()
     if args.step == "count":

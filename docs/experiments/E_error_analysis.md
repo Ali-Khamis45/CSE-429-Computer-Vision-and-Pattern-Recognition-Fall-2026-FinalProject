@@ -4,7 +4,7 @@ Table: [`results/tables/T8_error_analysis.md`](../../results/tables/T8_error_ana
 
 **Status (2026-12-20):** the export is done; the tag sheets are not filled in yet. Both tag sheets have more than 60 rows (2a: 300, 2b: 447), so for tagging by hand each was cut to a sample of 60 rows drawn with seed 42 (`tags_sample.csv`, see Section 4). The error rate per tag (the last part of T8) appears after the samples are filled in and `error_analysis.py count` is run. Section 6 reports what the export already shows and, marked as such, first impressions by eye.
 
-**Phone photos:** not ready yet. When they arrive in `extra_test/Real`, re-run Experiment 1 (`extra_test.py`) and part a of this experiment (`error_analysis.py export --part extra`); filled tags are kept. Part b does not use the extra test and needs no re-run.
+**Phone photos replaced (2026-12-20):** there was no time to take the planned phone photos. Experiment 1 now uses, as a third real set, 200 object-centred COCO photos of the same subjects as the fakes (`extra_test/RealCOCO_object`, see `E_extra_test.md`). Part a of this experiment was re-run with it (`error_analysis.py export --part extra`); results in Section 6. The tagging sample (`tags_sample.csv`) was not changed: it still holds only the random COCO photos, because it was drawn before the new set existed and no tag depends on it. Part b does not use the extra test and was not re-run.
 
 ## 1. Purpose
 
@@ -23,7 +23,7 @@ Copied from `results/EXPERIMENTS_LOG.md`, entry "2026-12-20: Error analysis (Exp
 
 ## 3. Data
 
-- **2a:** the extra-test images of Experiment 1 and their saved logits (`runs/E1_extra_test/logits_as_is.csv`): 50 ChatGPT and 50 Gemini images, 200 COCO photos. The ImageNet photos of the content control are not part of the extra test and are left out.
+- **2a:** the extra-test images of Experiment 1 and their saved logits (`runs/E1_extra_test/logits_as_is.csv`): 50 ChatGPT and 50 Gemini images, 200 random COCO photos, and (since 2026-12-20, in place of the phone photos) 200 object-centred COCO photos. The ImageNet photos of the content control are not part of the extra test and are left out.
 - **2b:** the 8 GenImage test sets (1,000 real + 1,000 fake each) and the saved logits of Models A, B and C (`runs/<run>/logits/<generator>.csv`, from `scripts/threshold_analysis.py`).
 - All images went through the `jpeg` protocol before the models saw them. No image is scored again except for the occlusion maps (their logits are checked against the saved ones).
 
@@ -33,12 +33,12 @@ Copied from `results/EXPERIMENTS_LOG.md`, entry "2026-12-20: Error analysis (Exp
 - **2a:** every error of Model C, with the logits and decisions of A, B and C (`extra/errors.csv`); a tag sheet with all 300 images (`extra/tags.csv`), so that an error rate per tag can be counted, not only the tags of the errors; contact sheets of the errors per set and type; occlusion maps of Model C for up to 10 errors of each type, the ones farthest from `t_95` first.
 - **2b:** every image that all three models get wrong (`genimage/errors.csv`). There are 1,716, too many to tag, so the tag sheet (`genimage/tags.csv`) holds, for each generator and class, a random sample (seed 42) of 20 of these errors and 20 of the other images of the same group as the comparison, with a weight (group size / sample size) to scale the sample back. Groups with fewer than 20 errors are taken whole. Contact sheets per generator, class and sample; occlusion maps of Model C for at most one error per generator and type (the one farthest from C's `t_95`).
 - **Occlusion maps:** the method that passed the deletion test (T6, F9): a gray 28 x 28 patch at 225 positions, Model C, same preprocessing as in testing. The batch of masked copies is lowered automatically if the GPU is full (speed only).
-- **Tags (by hand), changed on 2026-12-20 after the export to a short fixed list:** real photos: `black_and_white`, `filter_or_edit`, `studio_or_product`, `close_up_or_pattern`, `night_or_low_light`, `text_or_document`, `other`; fakes: `illustration_or_art`, `smooth_or_low_detail`, `visible_artifacts`, `faces`, `text_in_image`, `other`. `night_or_low_light` and `text_or_document` come from the first list and are kept because the 2a hypothesis names them. The other real tags were chosen after looking at the contact sheets (Section 6, first impressions), so their error rates are exploratory, not a test. `portrait_blur` and `screenshot` (first list, for phone photos; the hypothesis also names `screenshot`) go back in when the phone photos are added; `zoom`, `filter`, `watermark` and `photo_style_or_illustration` were dropped or merged (`filter` into `filter_or_edit`, `photo_style_or_illustration` into `illustration_or_art`). No tag had been filled in when the list changed.
+- **Tags (by hand), changed on 2026-12-20 after the export to a short fixed list:** real photos: `black_and_white`, `filter_or_edit`, `studio_or_product`, `close_up_or_pattern`, `night_or_low_light`, `text_or_document`, `other`; fakes: `illustration_or_art`, `smooth_or_low_detail`, `visible_artifacts`, `faces`, `text_in_image`, `other`. `night_or_low_light` and `text_or_document` come from the first list and are kept because the 2a hypothesis names them. The other real tags were chosen after looking at the contact sheets (Section 6, first impressions), so their error rates are exploratory, not a test. `portrait_blur` and `screenshot` (first list, for phone photos; the hypothesis also names `screenshot`) were left out; since the phone photos were replaced by COCO photos (see the status note), they will not come back; `zoom`, `filter`, `watermark` and `photo_style_or_illustration` were dropped or merged (`filter` into `filter_or_edit`, `photo_style_or_illustration` into `illustration_or_art`). No tag had been filled in when the list changed.
 - **Sample of 60 for tagging (`error_analysis.py sample`, seed 42):** 2a: only the COCO photos, because Model C has no miss on the fakes: all 23 of C's false alarms and 37 of its 177 other COCO photos (weight 177/37). 2b: 15 rows from each of shared false alarms, shared misses, real comparison and fake comparison, each row weighted by its `tags.csv` weight times stratum size / 15. Written to `extra/tags_sample.csv` and `genimage/tags_sample.csv`; `tags.csv` keeps every row. In `tags_sample.csv`, set `reviewed` to 1 for every row looked at and put 1 in each tag column that applies (`notes` is free text).
 - **Blind tagging (changed on 2026-12-20, before any tag was filled in):** the first version of `tags_sample.csv` was ordered by stratum and showed the group, the logits and the weights, so the row order alone gave away which images were errors. The same 60 rows per part (checked: same paths, same weights) are now shuffled with seed 42 and numbered in a column `row`. `tags_sample.csv` shows only `row`, `kind` (real or fake, which tells which tag columns apply) and the tag columns. Everything that reveals the group goes to a key file next to it, `tags_sample_key.csv`. That includes the path, which in 2b names the generator folder (most shared misses come from ADM, VQDM and BigGAN). It also holds the generator, `error_C` / `sample`, the logits, the stratum sizes and the weights. `error_analysis.py count` joins the key back in by `row`, so the tagger must not change that column; sorting or reordering rows is fine. Re-running `sample` keeps filled tags, matched by path through the key. The tagging is therefore blind to the group: neither the sheet nor the CSV handed to the tagger shows whether an image is an error or a comparison image.
 - **Numbered contact sheets for tagging (`error_analysis.py sheets`):** one picture per sample with all 60 images in the shuffled order; the number above each image is its `row` in `tags_sample.csv`. Each image is labelled only with its number and with real or fake, not with the generator or the group. The 2a sheet shows real photos and is saved in `extra_test/Real_private/error_analysis/extra/tags_sample_sheet.jpg` (not in git); the 2b sheet is `results/error_analysis/genimage/tags_sample_sheet.jpg`. Nadeen tags 2a; Ali tags 2b.
 - **Count:** `error_analysis.py count` gives, for each tag, the share of reviewed images with that tag that are errors, re-weighted with `sample_weight` (it uses `tags_sample.csv` where it exists; without a sample it would use `tags.csv`, with a 95% Wilson interval for 2a).
-- **Privacy:** pictures that show real photos of the extra test (COCO now, phone photos later) are written to `extra_test/Real_private/` only. The tag sheet lists their file names. GenImage pictures are treated like the heatmap figures of the report.
+- **Privacy:** pictures that show real photos of the extra test (both COCO sets) are written to `extra_test/Real_private/` only. The tag sheet lists their file names. GenImage pictures are treated like the heatmap figures of the report.
 
 ## 5. How to reproduce
 
@@ -54,7 +54,7 @@ Copied from `results/EXPERIMENTS_LOG.md`, entry "2026-12-20: Error analysis (Exp
 
 `--part extra` or `--part genimage` runs one part; `--no-heatmaps` skips the maps (no GPU needed). Running `export` again never overwrites a filled tag: tags are matched by path, and tagged rows that are no longer in the list are kept at the end. Contact sheets are JPEG (quality 85) to keep the repository small. Time on an RTX 3050 Ti Laptop GPU: 2 minutes 13 seconds with the maps.
 
-Files: `extra/errors.csv`, `extra/tags.csv`, `extra/tags_sample.csv`, `extra/tags_sample_key.csv`, `extra/summary.csv`; `genimage/errors.csv`, `genimage/tags.csv`, `genimage/tags_sample.csv`, `genimage/tags_sample_key.csv`, `genimage/tags_sample_sheet.jpg`, `genimage/summary.csv`, `genimage/thresholds.csv`, `genimage/sheets/*.jpg` (28 sheets), `genimage/heatmaps_misses.png`, `genimage/heatmaps_false_alarms.png` with their `occlusion_*.npy` and `.csv`. In `extra_test/Real_private/error_analysis/extra/`: the contact sheet of the 23 COCO false alarms and their occlusion maps, and the numbered sheet of the 2a sample (`tags_sample_sheet.jpg`).
+Files: `extra/errors.csv`, `extra/tags.csv`, `extra/tags_sample.csv`, `extra/tags_sample_key.csv`, `extra/summary.csv`; `genimage/errors.csv`, `genimage/tags.csv`, `genimage/tags_sample.csv`, `genimage/tags_sample_key.csv`, `genimage/tags_sample_sheet.jpg`, `genimage/summary.csv`, `genimage/thresholds.csv`, `genimage/sheets/*.jpg` (28 sheets), `genimage/heatmaps_misses.png`, `genimage/heatmaps_false_alarms.png` with their `occlusion_*.npy` and `.csv`. In `extra_test/Real_private/error_analysis/extra/`: the contact sheets of the 23 random COCO and the 15 object-centred COCO false alarms (`contact_RealCOCO_object_false_alarms.jpg`), the occlusion maps of the 10 farthest from `t_95`, and the numbered sheet of the 2a sample (`tags_sample_sheet.jpg`).
 
 ## 6. Results
 
@@ -69,6 +69,14 @@ Export run on 2026-12-20, `.venv` (Python 3.12.10, torch 2.5.1+cu121), RTX 3050 
 | Gemini (misses) | 50 | 0 | | | 0 |
 
 On the whole sets: A calls 16 COCO photos fake and misses 11 ChatGPT and 12 Gemini images; B calls 22 COCO photos fake and misses 2 Gemini images (T8, part a). Model C has no miss, so there are no occlusion maps of misses; the maps of its 10 clearest false alarms are in the private folder.
+
+**2a, object-centred COCO photos (added 2026-12-20, replacing the phone photos).** Re-run of part a with the third real set of Experiment 1 (200 COCO val2017 photos where one object of a subject of our prompts fills at least 25% of the image).
+
+| Set | Images | Errors of C | Also wrong for A | Also wrong for B | Wrong for A, B and C |
+|---|---:|---:|---:|---:|---:|
+| Object-centred COCO (false alarms) | 200 | 15 | 2 | 2 | 0 |
+
+On the whole set: A calls 13 photos fake and B 10. C's 15 false alarms are spread over 11 of the 25 categories (at most 3 in one, bench). The occlusion maps of the 10 false alarms farthest from `t_95` now come from both COCO sets: 7 random COCO, 3 object-centred (same private folder). The earlier maps of random COCO photos that dropped out of the 10 were overwritten.
 
 **2b, GenImage (wrong for all three at their own `t_95`).**
 
@@ -87,7 +95,7 @@ On the whole sets: A calls 16 COCO photos fake and misses 11 ChatGPT and 12 Gemi
 (out of 1,000 fakes and 1,000 real photos per generator)
 
 **Hypotheses, checked.**
-- 2a, fewer than half of C's false alarms shared with both A and B: **holds** (3 of 23). A shares 7 of them, B 10.
+- 2a, fewer than half of C's false alarms shared with both A and B: **holds** (3 of 23). A shares 7 of them, B 10. On the object-centred COCO photos (added later, not part of the hypothesis): 0 of 15.
 - 2a, false-alarm rate per tag: **open** until the tags are filled in.
 - 2b, at least 80% of the shared misses from ADM, VQDM and BigGAN: **holds** (1,513 of 1,689, 90%).
 - 2b, shared false alarms under 1% of the 8,000 real test photos: **holds** (27, 0.34%).
@@ -109,7 +117,7 @@ On the whole sets: A calls 16 COCO photos fake and misses 11 ChatGPT and 12 Gemi
 - **Tags not filled in yet:** no error rate per tag exists so far; section 6's impressions are by eye on contact sheets, not counts.
 - **Tagging is subjective** and done by the authors (Nadeen 2a, Ali 2b). One person per image, no second rater.
 - **Blind only as far as the files allow:** the sheet and `tags_sample.csv` hide the group, but other files in the repository still show it (`tags_sample_key.csv`, `tags.csv`, `errors.csv`, and the contact sheets of the export, whose names say error or comparison). The taggers do not open them while tagging. Images seen before in those contact sheets may still be recognised; for 2a, Nadeen may have seen the sheet of the 23 COCO false alarms from the export.
-- **2a has only one kind of error** (23 false alarms on COCO, no misses) and COCO photos are not the planned phone photos.
+- **2a has only one kind of error** (false alarms on COCO, no misses). The planned phone photos were replaced by object-centred COCO photos, so all real photos in 2a are web photos from one source, not photos taken by us.
 - **The tagged rows are samples:** 2b's sheet is already a sample (20 errors and 20 other images per generator and class, 447 rows), and only 60 rows of each sheet are tagged by hand (15 per stratum in 2b; 23 false alarms and 37 other COCO photos in 2a). Rates per tag are re-weighted but rest on small numbers; the GenImage rates mix generators.
 - **One threshold (`t_95`)** for every model; at 0.5 the errors of Model C would be very different (F8).
 - The occlusion maps show where hiding a patch changes Model C's logit; for the missed fakes (logits far below `t_95`) they show little (F9 caveats).
@@ -117,5 +125,5 @@ On the whole sets: A calls 16 COCO photos fake and misses 11 ChatGPT and 12 Gemi
 ## 9. Surprises
 
 - Black-and-white and edited photos stand out among the false alarms, both on COCO and in GenImage, although nothing in training was black-and-white on purpose. Not counted yet.
-- Only 3 of Model C's 23 COCO false alarms are shared by all three models, so even on the same new kind of photo the models fail on different photos.
+- Only 3 of Model C's 23 COCO false alarms are shared by all three models, and none of its 15 on the object-centred COCO photos, so even on the same new kind of photo the models fail on different photos.
 - Model A misses 11 ChatGPT and 12 Gemini images that Model C catches; on GenImage, A misses almost all fakes of ADM, GLIDE, VQDM and BigGAN (926 to 995 of 1,000) at `t_95`.

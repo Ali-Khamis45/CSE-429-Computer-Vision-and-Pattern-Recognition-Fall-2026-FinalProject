@@ -99,17 +99,22 @@ def extra_test_caption():
         "guide `results/EXTRA_TEST_GUIDE.md` asks for \"a photo of a <ImageNet class>\" and the first image; the "
         "file names show that not every image follows its prompt list). All 100 show one centred animal or "
         "object, the same 50 subjects for both tools; most ChatGPT images look like studio shots on a plain "
-        "background, the Gemini images like casual photos. COCO photos are everyday scenes with several objects, "
-        "so content and style differ between the fake and the real images, not only how they were made. "
-        "Real: RealCOCO = "
-        "200 photos drawn at random (seed 42) from COCO val2017; Real = our own phone photos (when present). "
+        "background, the Gemini images like casual photos. "
+        "Real: RealCOCO = 200 photos drawn at random (seed 42) from COCO val2017, mostly everyday scenes with "
+        "several objects, so content and style differ from the fakes; RealCOCO_object = 200 object-centred COCO "
+        "val2017 photos of the subjects of our fakes (scripts/sample_coco_object.py: the largest annotated object "
+        "is of one of the 28 COCO categories our subjects map to and covers at least 25% of the photo; equal "
+        "quota per category, seed 42; no overlap with RealCOCO). 32 of each tool's 50 images show a subject with "
+        "a COCO category (results/extra_test/coco_subject_mapping.csv). RealCOCO_object replaces the phone photos "
+        "of the plan, which there was no time to collect. Both COCO sets have the same source and the same size "
+        "(median 640 x 480), so they differ mainly in content. "
         f"Images read: {counts}. Every image is turned upright first (EXIF orientation, "
         f"`PIL.ImageOps.exif_transpose`; real photos with a rotation note: {rotated_text}), then re-encoded to JPEG "
         "quality 95 (the `jpeg` protocol) and given to the seven main-table models (saved checkpoints, no "
         "training). Thresholds: 0.5 (logit 0), t_95 and t_99, all set on the 2,000 real ImageNet holdout images "
         "before this test; nothing is chosen on these images. Rates in %, with the 95% Wilson interval in "
         "brackets. COCO photos are web photos, like the ImageNet photos the thresholds were set on, so they are a "
-        "milder test of the false-alarm rate than phone photos." + skipped_text)
+        "milder test of the false-alarm rate than phone photos would have been." + skipped_text)
 
 
 def extra_test_parts():

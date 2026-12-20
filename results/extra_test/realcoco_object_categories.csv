@@ -1,0 +1,29 @@
+coco_category,candidates,drawn,subjects
+bicycle,6,6,43 mountain bike
+car,19,14,45 taxi
+motorcycle,34,13,44 motor scooter
+bus,67,13,46 minibus
+traffic light,1,1,47 traffic light
+bench,15,13,48 park bench
+bird,2,2,06 hen; 07 goose
+cat,42,13,01 tabby cat; 02 Egyptian Mau cat
+dog,25,13,03 golden retriever; 04 German shepherd
+horse,5,5,08 horse-drawn hay cart
+backpack,0,0,38 backpack
+umbrella,8,8,40 umbrella
+bottle,0,0,12 water bottle
+cup,2,2,09 latte in a cup; 11 espresso in a glass cup
+banana,7,7,13 banana
+sandwich,12,12,24 cheeseburger
+orange,4,4,14 orange
+pizza,40,13,23 pepperoni pizza
+chair,13,13,42 rocking chair
+laptop,22,13,31 laptop
+mouse,0,0,33 computer mouse
+remote,1,1,35 TV remote
+keyboard,3,3,32 keyboard
+cell phone,7,7,34 smartphone
+microwave,5,5,28 microwave
+toaster,1,1,27 toaster
+refrigerator,20,13,29 refrigerator
+clock,5,5,36 wall clock
