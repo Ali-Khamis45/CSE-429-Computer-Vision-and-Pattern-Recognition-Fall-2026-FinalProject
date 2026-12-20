@@ -1,0 +1,37 @@
+.collage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.collage__paper { fill: var(--text); }
+.collage__blank { fill: var(--panel); }
+/* The photo fades in once it has been treated. */
+.collage__photo { animation: collage-in 420ms ease both; }
+@keyframes collage-in {
+  from { opacity: 0; }
+}
+
+.collage__piece { transform-box: fill-box; transform-origin: center; transition: transform 240ms var(--ease-out); }
+.collage__piece.is-live { cursor: pointer; }
+.collage__piece:focus { outline: none; }
+.collage__piece:focus-visible .collage__paper { stroke: var(--teal); stroke-width: 5; }
+@media (hover: hover) and (pointer: fine) {
+  .collage__piece.is-live:hover { transform: translateY(-5px); }
+}
+.collage__piece.is-live:active { transform: translateY(-1px); transition-duration: 100ms; }
+
+.collage__tape { fill: var(--text-2); opacity: 0.62; pointer-events: none; }
+/* Paper white, so the pen line shows on the warm photo and on the teal one. */
+.collage__loop {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 3;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+.collage__sticker { pointer-events: none; }
+/* On the seam, so the warm sticker belongs to neither photo. */
+.collage__sticker circle { fill: var(--warm); }
+.collage__sticker path { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }

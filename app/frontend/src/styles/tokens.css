@@ -1,37 +1,23 @@
-/* "Lab instrument": dark panel, hairlines, mono readouts.
-   Colour carries meaning: blue = real, orange = AI-generated. Controls stay neutral. */
+/* Seven colours, three typefaces. Nothing else: no gradients, no glow.
+   Colour carries meaning: teal = real (and the things you click), warm = AI-generated. */
 :root {
-  --bg: #0a0b0d;
-  --surface: #14161a;
-  --raised: #1c1f24;
-  --line: #2a2e35;
-  --line-strong: #3a3f48;
+  --ink: #0b132b;       /* page background; also the text on teal */
+  --panel: #1c2541;     /* panels, photo frames */
+  --rule: #3a506b;      /* hairlines and borders (2.2:1 on --ink: never used for text) */
+  --teal: #5bc0be;      /* sidebar slab, accent words, primary buttons, the "Real" verdict */
+  --warm: #ff8a5b;      /* the "AI-generated" verdict, the sticker, the heatmap */
+  --text: #e6ecf3;      /* 15.4:1 on --ink */
+  --text-2: #a3b3c7;    /* 8.5:1 on --ink, 7.0:1 on --panel */
 
-  --text: #f4f1ea;
-  --text-2: #a9b0ba;   /* 8.9:1 on --bg */
-  --text-3: #7d8590;   /* 5.3:1 on --bg, ticks and hints only */
+  --font-serif: 'Instrument Serif', 'Times New Roman', serif;
+  --font-sans: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', Consolas, monospace;
 
-  --real: #5ab0ff;
-  --fake: #ff8a3d;
-  --real-wash: rgb(90 176 255 / 0.14);
-  --fake-wash: rgb(255 138 61 / 0.14);
-
-  --ok: #3ddc97;
-  --warn: #f2c94c;
-  --bad: #ff5a5f;
-
-  --font-sans: 'Archivo Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono Variable', Consolas, ui-monospace, monospace;
-
-  /* Root size scales with the window: ~18.5px at 1920 wide, ~15.5px at 1366. */
-  --fs-micro: 0.75rem;
-  --fs-small: 0.875rem;
+  /* Sizes follow the root size, which follows the window (16px at 1920, 14px at 1366). */
+  --fs-micro: 0.78rem;
+  --fs-small: 0.9rem;
   --fs-body: 1rem;
-  --fs-lead: 1.25rem;
-  --fs-h3: 1.5rem;
-  --fs-h2: 2.25rem;
-  --fs-h1: clamp(2.5rem, 3.6vw, 4.25rem);
-  --fs-verdict: clamp(3.25rem, 7vw, 8.75rem);
+  --fs-lead: 1.2rem;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -42,10 +28,14 @@
   --space-7: 3rem;
   --space-8: 4.5rem;
 
-  --radius: 4px;
-  --header-h: 4.25rem;
-  --page-max: 1760px;
-  --gutter: clamp(1rem, 2.5vw, 3rem);
+  --side-w: clamp(13.5rem, 18vw, 21.75rem);   /* the teal slab */
+  --pad-x: clamp(2rem, 3vw, 3.6rem);          /* left and right margin of every page */
+  --topbar-h: 4.25rem;
 
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* Two shapes only: controls are pills, paper is square. */
+  --pill: 999px;
+  --radius: 10px;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-draw: cubic-bezier(0.65, 0, 0.35, 1);
 }

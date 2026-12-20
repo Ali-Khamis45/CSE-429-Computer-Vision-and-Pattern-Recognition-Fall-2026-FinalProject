@@ -30,7 +30,7 @@ export function loadAbout() {
 }
 
 /** The /api/about answer, or null until it arrives (or if it fails: callers fall back). */
-function useAbout() {
+export function useAbout() {
   const [about, setAbout] = useState(cached)
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {

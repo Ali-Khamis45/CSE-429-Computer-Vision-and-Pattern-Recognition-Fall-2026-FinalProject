@@ -5,25 +5,37 @@
 }
 
 html {
-  font-size: clamp(15px, calc(0.55vw + 8px), 19px);
+  font-size: clamp(14px, calc(0.36vw + 9.1px), 17px);
   color-scheme: dark;
   -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  min-height: 100vh;
-  background: var(--bg);
+  min-height: 100dvh;
+  background: var(--ink);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: var(--fs-body);
-  font-weight: 450;
+  font-weight: 400;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-h1, h2, h3, h4, p, figure { margin: 0; }
-h1, h2, h3 { font-weight: 800; line-height: 1.05; letter-spacing: -0.015em; }
+/* Fine paper grain over the page background, under everything else. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.11;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.9  0 0 0 0 0.93  0 0 0 0 0.95  0 0 0 0.9 -0.28'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+h1, h2, h3, h4, p, figure, dl, dd { margin: 0; }
+h1, h2, h3 { font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; }
 img { display: block; max-width: 100%; }
 button, input, select { font: inherit; color: inherit; }
 a { color: inherit; }
@@ -33,58 +45,219 @@ a { color: inherit; }
   outline-offset: 3px;
 }
 
-::selection { background: var(--text); color: var(--bg); }
+::selection { background: var(--teal); color: var(--ink); }
 
-/* ---------- shared pieces ---------- */
-.page {
-  width: 100%;
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: var(--space-6) var(--gutter) var(--space-8);
+/* ---------- the frame every page sits in: teal slab on the left, page on the right ---------- */
+.shell {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: var(--side-w) minmax(0, 1fr);
+  min-height: 100dvh;
+}
+.shell__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100dvh;
+}
+.shell__page {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.micro {
+.topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end; /* only the help button lives here */
+  height: var(--topbar-h);
+  padding: 0 var(--pad-x);
+}
+.help {
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+  text-decoration: none;
+  transition: border-color 160ms ease, color 160ms ease;
+}
+.help:hover { border-color: var(--teal); color: var(--text); }
+
+/* ---------- type ---------- */
+.serif { font-family: var(--font-serif); font-weight: 400; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.label {
+  font-family: var(--font-mono);
   font-size: var(--fs-micro);
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-2);
 }
+code { font-family: var(--font-mono); font-size: 0.92em; }
 
-.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-
-.page-title {
-  font-size: var(--fs-h1);
-  font-stretch: 112%;
-  margin-bottom: var(--space-3);
+/* ---------- the long pages (Results, How it works, Sample library): they scroll ---------- */
+.doc { padding: clamp(0.25rem, 1.6vh, 1.25rem) var(--pad-x) var(--space-8); }
+.doc__top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-7);
+  align-items: end;
+  padding-bottom: clamp(1.75rem, 4.5vh, 3.25rem);
+  border-bottom: 1px solid var(--rule);
 }
-.page-lead {
-  max-width: 52ch;
+.doc__lead {
+  margin-top: 1.5rem;
+  max-width: 58ch;
   font-size: var(--fs-lead);
   color: var(--text-2);
+  text-wrap: pretty;
+}
+.doc__lead b { color: var(--text); font-weight: 500; }
+.doc__msg { padding: var(--space-7) 0; color: var(--text-2); font-size: var(--fs-lead); }
+.doc > .error-banner { margin-top: var(--space-5); }
+
+/* The contents of a long page: a short list at the top right, one line per part. */
+.toc { min-width: 19rem; margin: 0; padding: 0; list-style: none; }
+.toc button {
+  display: grid;
+  grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
+  align-items: baseline;
+  width: 100%;
+  padding: 0.34rem 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  text-align: left;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+.toc__key,
+.toc__n {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+}
+.toc__key { color: var(--teal); }
+@media (hover: hover) and (pointer: fine) {
+  .toc button:hover { color: var(--text); }
+}
+@media (max-width: 900px) {
+  .doc__top { grid-template-columns: minmax(0, 1fr); row-gap: 1.5rem; }
 }
 
+/* ---------- buttons: pills, sentence case ---------- */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6em;
+  gap: 0.65em;
+  min-height: 3.5rem;
+  padding: 0 1.9rem;
+  border: 1px solid var(--teal);
+  border-radius: var(--pill);
+  background: var(--teal);
+  color: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out), background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.btn svg { flex: none; width: 1.3em; height: 1.3em; }
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover { background: var(--text); border-color: var(--text); }
+}
+
+.btn--big {
+  min-height: 4.5rem;
+  padding: 0 2.9rem 0 2.5rem;
+  font-size: 1.5rem;
+}
+
+.btn--line,
+.btn--ghost {
   min-height: 3rem;
   padding: 0 1.4rem;
-  border: 1px solid var(--text);
-  border-radius: var(--radius);
-  background: var(--text);
-  color: var(--bg);
-  font-weight: 750;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  transition: transform 120ms var(--ease), background 120ms var(--ease);
+  border-color: var(--rule);
+  background: transparent;
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 500;
 }
-.btn:hover { background: #fff; }
-.btn:active { transform: translateY(1px); }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn--ghost { background: transparent; color: var(--text); border-color: var(--line-strong); }
-.btn--ghost:hover { background: var(--raised); }
+@media (hover: hover) and (pointer: fine) {
+  .btn--line:hover,
+  .btn--ghost:hover { background: transparent; border-color: var(--teal); color: var(--teal); }
+}
+
+/* ---------- small things every page uses ---------- */
+/* the hyphen of the serif face, drawn at a normal length (components/Serif.jsx) */
+.hy { display: inline-block; margin: 0 -0.085em; transform: scaleX(0.52); }
+.t95 { white-space: nowrap; }
+.t95 sub { font-size: 0.7em; line-height: 0; }
+
+/* The round paper sticker with the asterisk (components/Sticker.jsx). */
+.sticker {
+  width: 4.6rem;
+  height: 4.6rem;
+  transform: rotate(11deg);
+  filter: drop-shadow(0 4px 6px rgb(3 6 15 / 0.5));
+  pointer-events: none;
+}
+.sticker circle { fill: var(--warm); }
+.sticker--teal circle { fill: var(--teal); }
+.sticker path { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
+
+/* A strip of tape: straight long sides, the short ends cut with pinking shears. */
+.tape {
+  position: absolute;
+  z-index: 2;
+  width: 7.5rem;
+  height: 1.9rem;
+  background: var(--text-2);
+  opacity: 0.62;
+  pointer-events: none;
+  clip-path: polygon(
+    0 0, 100% 0, 97% 12.5%, 100% 25%, 97% 37.5%, 100% 50%, 97% 62.5%, 100% 75%, 97% 87.5%, 100% 100%,
+    0 100%, 3% 87.5%, 0 75%, 3% 62.5%, 0 50%, 3% 37.5%, 0 25%, 3% 12.5%
+  );
+}
+
+/* A page that takes a dropped file (components/DropArea.jsx). */
+.droparea { position: relative; }
+.droparea.is-dragging::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(var(--pad-x) / 2) calc(var(--pad-x) / 3);
+  border: 2px dashed var(--teal);
+  pointer-events: none;
+}
+.droparea__hint {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  padding: 0.5rem 1.1rem;
+  background: var(--teal);
+  color: var(--ink);
+  font-weight: 600;
+  pointer-events: none;
+}
 
 .visually-hidden {
   position: absolute !important;
@@ -97,6 +270,7 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;

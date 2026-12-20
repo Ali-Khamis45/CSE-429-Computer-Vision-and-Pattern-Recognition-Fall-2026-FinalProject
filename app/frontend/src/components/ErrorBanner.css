@@ -1,31 +1,24 @@
+/* A plain note with a warm bar on the left. One message, one action. */
 .error-banner {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--bad);
-  border-left-width: 4px;
-  border-radius: var(--radius);
-  background: rgb(255 90 95 / 0.08);
+  padding: 0.8rem 1.1rem 0.8rem 1rem;
+  border-left: 3px solid var(--warm);
+  background: var(--panel);
 }
 .error-banner__icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 1.8rem;
-  height: 1.8rem;
-  border-radius: 50%;
-  background: var(--bad);
-  color: var(--bg);
-  font-weight: 900;
+  flex: none;
+  color: var(--warm);
+  font-family: var(--font-serif);
+  font-size: 1.9rem;
+  font-style: italic;
+  line-height: 1;
 }
-.error-banner__text {
-  flex: 1;
-  font-size: var(--fs-lead);
-  font-weight: 600;
-}
-.error-banner__btn { min-height: 2.5rem; }
+.error-banner__text { flex: 1; font-size: 1.1rem; }
+.error-banner__btn { flex: none; min-height: 2.5rem; }
 .error-banner__close {
+  flex: none;
   border: 0;
   background: none;
   color: var(--text-2);

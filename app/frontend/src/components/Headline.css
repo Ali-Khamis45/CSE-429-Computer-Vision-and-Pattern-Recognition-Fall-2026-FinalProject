@@ -1,0 +1,44 @@
+.headline {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+/* Sized by the window, and by its height too, so the page still fits at 1366 x 768. */
+.headline--xl { font-size: clamp(4rem, min(9.3vw, 17.5vh), 12.5rem); }
+.headline--l { font-size: clamp(3.4rem, min(7.2vw, 13.6vh), 9.6rem); }
+.headline--m { font-size: clamp(3rem, min(5.5vw, 10.4vh), 7.3rem); }
+.headline--stack .headline__accent { display: block; width: fit-content; }
+
+.headline__accent {
+  position: relative;
+  display: inline-block;
+  font-style: italic;
+  /* the italic leans out of its box on the right; keep room so nothing is cut */
+  padding-right: 0.06em;
+}
+.headline__accent--teal { color: var(--teal); }
+.headline__accent--warm { color: var(--warm); }
+.headline__accent--quiet { color: var(--text-2); }
+
+.headline__stroke {
+  position: absolute;
+  left: 9%;
+  bottom: -0.2em;
+  width: 92%;
+  height: 0.27em;
+  overflow: visible;
+  fill: currentColor;
+}
+/* Drawn once: the long pass from the left, then the short pass back from the right. */
+.headline__pass--1 { animation: stroke-ltr 620ms var(--ease-draw) 180ms both; }
+.headline__pass--2 { animation: stroke-rtl 380ms var(--ease-draw) 760ms both; }
+@keyframes stroke-ltr {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes stroke-rtl {
+  from { clip-path: inset(0 0 0 100%); }
+  to { clip-path: inset(0 0 0 0); }
+}

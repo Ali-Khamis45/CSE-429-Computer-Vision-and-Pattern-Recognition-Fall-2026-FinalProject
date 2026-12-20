@@ -1,132 +1,238 @@
+/* The page fills the window under the top bar: headline, picture, strip. No scrolling at
+   1920 x 1080 or 1366 x 768. */
 .detect {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: var(--space-5);
-  height: calc(100vh - var(--header-h));
-  min-height: 34rem;
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: var(--space-5) var(--gutter) var(--space-4);
-}
-
-.detect__main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-6);
-  min-height: 0;
-}
-.detect__stage {
+  position: relative;
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  min-height: 0;
+  height: calc(100dvh - var(--topbar-h));
+  min-height: 33rem;
+  padding: 0 var(--pad-x) clamp(1.1rem, 2.6vh, 2rem);
 }
-.detect__stage-box { flex: 1; min-height: 0; }
-.detect__panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-height: 0;
-  overflow-y: auto;
-  container-type: inline-size;
-}
-.detect__gallery {
-  min-width: 0;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
-}
+.detect > .error-banner { flex: none; margin-top: 1rem; }
+/* Empty state: the collage already leaves a gap above; the button needs one below. */
+.detect > .detect__collage + .error-banner { margin-top: 0; }
+.detect > .error-banner + .start { margin-top: 1.1rem; }
 
-/* ---------- readout ---------- */
-.readout {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.readout__kicker { color: var(--text-2); }
-
-.readout__verdict-box { min-height: calc(var(--verdict-size) * 1.02); display: flex; align-items: flex-end; }
-.readout { --verdict-size: clamp(3rem, 11.6cqi, 9rem); }
-
-.verdict {
-  font-size: var(--verdict-size);
-  font-weight: 900;
-  font-stretch: 125%;
-  line-height: 0.95;
-  letter-spacing: -0.035em;
-  white-space: nowrap;
-  animation: verdict-in 260ms var(--ease) both;
-}
-.readout--real .verdict { color: var(--real); }
-.readout--fake .verdict { color: var(--fake); }
-.verdict--placeholder {
-  color: var(--line-strong);
-  animation: none;
-}
-
-@keyframes verdict-in {
-  from { opacity: 0; transform: translateY(0.12em); }
-  to { opacity: 1; transform: none; }
-}
-
-.readout__alt {
-  font-size: var(--fs-lead);
+.detect__head { flex: none; }
+.detect__sub {
+  margin-top: 0.55em;
+  font-size: clamp(1.2rem, 1.5vw, 1.8rem);
   color: var(--text-2);
-  min-height: 1.5em;
 }
-.readout__alt b { color: var(--text); font-weight: 750; }
 
-.readout__gauge {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4) var(--space-5) var(--space-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+/* ---------- empty: the collage takes what is left, hanging to the right ---------- */
+.detect__collage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: clamp(0.5rem, 1.6vh, 1.25rem) 0 clamp(0.9rem, 2.4vh, 1.75rem);
 }
-.readout__gauge-head { display: flex; justify-content: space-between; }
-.readout__gauge .gauge-legend { margin-top: var(--space-2); }
+.detect__collage .collage { position: absolute; inset: 0; }
 
-.readout__facts {
+.start {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-6);
-  margin: 0;
+  align-items: center;
+  gap: clamp(1.25rem, 2vw, 2.25rem);
 }
-.readout__facts dt { margin-bottom: 0.15rem; }
-.readout__facts dd { margin: 0; font-size: var(--fs-lead); font-weight: 600; }
-.readout__check {
-  margin-left: 0.75em;
+.start__how { font-size: 1.25rem; line-height: 1.35; }
+.start__how kbd {
+  padding: 0.08em 0.45em 0.12em;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+}
+.start__formats {
+  display: flex;
+  gap: 1.5em;
+  margin-top: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.start__slash { color: var(--rule); }
+/* The footnote the sticker points to. */
+.start__note {
+  position: relative;
+  max-width: 19.5rem;
+  margin-left: auto;
+  padding-left: 1.5rem;
+  font-family: var(--font-mono);
   font-size: var(--fs-small);
-  font-weight: 700;
+  line-height: 1.5;
   color: var(--text-2);
 }
-.readout__check.is-right::first-letter { color: var(--ok); }
-.readout__check.is-wrong::first-letter { color: var(--bad); }
+.start__note b,
+.notes__foot b {
+  position: absolute;
+  left: 0;
+  top: -0.12em;
+  color: var(--warm);
+  font-family: var(--font-mono);
+  font-size: 1.7em;
+  font-weight: 500;
+  line-height: 1;
+}
 
-.detect__heatmap {
+/* ---------- result ---------- */
+.detect__head--result {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-6);
+}
+.detect__new { flex: none; margin-top: 0.9rem; }
+
+/* The space between headline and strip. Measured in JS: the frames are sized to fit it. */
+.plates {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: clamp(1.4rem, 3.4vh, 2.4rem);
+}
+.plates__inner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  column-gap: 1.6rem;
+  align-content: start;
+  padding-top: 0.9rem;
+}
+
+.frame {
+  position: relative;
+  margin: 0;
+  padding: 0.4rem;
+  background: var(--panel);
+}
+.frame__img {
+  position: relative;
+  width: var(--iw, 4px);
+  height: var(--ih, 3px);
+  overflow: hidden;
+}
+.frame__img img { width: 100%; height: 100%; }
+/* Under the map the photo is grey, so warm is the only colour and means only one thing. */
+.frame--map .frame__img img { filter: grayscale(1) brightness(0.74) contrast(0.95); }
+.frame__broken {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: var(--space-5);
+  color: var(--text-2);
+  text-align: center;
+}
+
+/* A small paper label stuck on the top edge of each frame. */
+.tag {
+  position: absolute;
+  z-index: 2;
+  top: -0.85rem;
+  left: 1rem;
+  padding: 0.42rem 0.75rem 0.38rem;
+  background: var(--text);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: rotate(-1.3deg);
+  box-shadow: 0 3px 7px rgb(3 6 15 / 0.5);
+}
+.tag span { margin-right: 1em; }
+.frame--map .tag { transform: rotate(0.8deg); }
+
+/* The sticker on the corner of the map frame marks the footnote about the map. */
+.frame__sticker {
+  position: absolute;
+  z-index: 2;
+  top: -1.9rem;
+  right: -1.7rem;
+}
+
+/* Notes about the map: in the margin on the right, or in a row under the frames. */
+.notes {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  flex-shrink: 0;
+  gap: 1.3rem;
+  min-width: 0;
+  max-width: 23rem;
+  padding: 2.9rem 0 0 0.9rem;
+  font-size: var(--fs-body);
+  color: var(--text-2);
 }
+.notes__foot { position: relative; padding-left: 1.5rem; }
+.notes__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 0.9rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+.notes__facts dt {
+  font-size: var(--fs-micro);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  line-height: 1.75;
+}
+.notes__facts dd { color: var(--text); white-space: nowrap; }
 
-/* ---------- short screens (laptops) ---------- */
-@media (max-height: 900px) {
-  .detect { gap: var(--space-3); padding-top: var(--space-4); padding-bottom: var(--space-3); }
-  .detect__gallery { padding-top: var(--space-3); }
-  .detect__gallery .thumb { width: 6.25rem; }
-  .detect__gallery .gallery { gap: var(--space-2); }
-  .readout { gap: var(--space-3); }
-  .readout__gauge { padding: var(--space-3) var(--space-4) var(--space-4); gap: 0; }
-  .readout__gauge .gauge-legend { margin-top: 0; }
-  .readout__facts dd { font-size: var(--fs-body); }
+.plates__inner--below .notes {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 2.5rem;
+  max-width: none;
+  padding: 1rem 0 0;
 }
+.plates__inner--below .notes > * { flex: 1; min-width: 0; }
+.plates__inner--below .notes__facts { flex: none; padding-top: 0; border-top: 0; }
 
-/* ---------- narrow screens ---------- */
-@media (max-width: 1100px) {
-  .detect { height: auto; }
-  .detect__main { grid-template-columns: 1fr; }
-  .detect__stage-box { height: 60vh; flex: none; }
-  .detect__panel { overflow: visible; }
+/* ---------- the strip: three numbers, one action, one sentence ---------- */
+.strip {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-6);
+  row-gap: 0.75rem;
+  margin-top: clamp(1rem, 2.6vh, 1.75rem);
+  padding-top: clamp(0.9rem, 2vh, 1.35rem);
+  border-top: 1px solid var(--rule);
 }
+.strip__stats { display: flex; }
+.strip__stats > div {
+  padding: 0 clamp(1.5rem, 3.2vw, 4rem);
+  border-left: 1px solid var(--rule);
+}
+.strip__stats > div:first-child { padding-left: 0; border-left: 0; }
+.strip__stats dd {
+  margin-top: 0.15rem;
+  font-family: var(--font-serif);
+  font-size: clamp(2.5rem, min(3.5vw, 6.4vh), 4.4rem);
+  line-height: 1.08;
+  letter-spacing: -0.01em;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+.strip__t95 { text-transform: none; letter-spacing: 0; }
+.strip__t95 sub { font-size: 0.75em; }
+.strip__why {
+  grid-column: 1 / -1;
+  font-size: 1.2rem;
+  color: var(--text-2);
+}
+.strip__main,
+.strip__wrong { color: var(--text); }
+
