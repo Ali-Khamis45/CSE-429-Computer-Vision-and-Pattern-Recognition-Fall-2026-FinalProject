@@ -404,3 +404,12 @@ Scripts: `scripts/heatmaps.py`, `src/heatmaps.py`. Table: `results/tables/T6_fai
   5. Arm R, clean, C: real photos resized to 512 px (SD v1.4, SD v1.5, Wukong; the size of the training fakes) reach an FPR at `t_95` above 10%. Least sure of the five.
   6. Model B depends less on size: its mean change in FPR at `t_95` in arm R (clean, 8 generators, in absolute points) is less than half of Model C's.
   7. If 1 to 3 hold, Model C's gain from `t_95` on ADM, GLIDE, VQDM and BigGAN (F11, K7) partly rests on the size gap; a note goes into F11 and K7.
+
+## 2026-12-20: Error analysis, tag list and samples of 60 for tagging by hand
+- Nadeen asked for a short fixed tag list and, for a sheet with more than 60 rows, a sample of 60 drawn with seed 42. Both sheets are longer (2a `extra/tags.csv` 300 rows, 2b `genimage/tags.csv` 447 rows). No tag had been filled in.
+- New step `error_analysis.py sample` writes `tags_sample.csv` in each part; `count` uses it, re-weighted. 2a: only COCO photos (Model C has no miss on the fakes): all 23 false alarms + 37 of the 177 other COCO photos (weight 177/37). 2b: 15 rows from each of shared false alarms (of 27), shared misses (of 100 in the sheet), real comparison (of 160), fake comparison (of 160); weight = sheet weight x stratum size / 15. Weight sums: false alarms 27.0 (all 27 shared), real comparison 7,970 (true 7,973), misses 1,738 (true 1,689).
+- Tag list, changed after the export: real `black_and_white`, `filter_or_edit`, `studio_or_product`, `close_up_or_pattern`, `night_or_low_light`, `text_or_document`, `other`; fake `illustration_or_art`, `smooth_or_low_detail`, `visible_artifacts`, `faces`, `text_in_image`, `other`. `night_or_low_light` and `text_or_document` are kept because the 2a hypothesis names them; the other real tags come from the first look at the contact sheets, so their rates are exploratory. `portrait_blur` and `screenshot` go back in with the phone photos (the hypothesis also names `screenshot`).
+
+## 2026-12-20: Size test, timing (no result seen)
+- `size_test.py --timing 32` (512 images, 2 conditions, Models B and C, batch 16): 63.7 s with 4 workers = 0.124 s per image, so about 33 minutes for all 16,000 images; with 8 workers slower (0.191 s per image). At most 2.39 GB of GPU memory.
+- By the rule written in the plan, the run uses 500 images per generator and arm (seed 42). That is still about 17 minutes of scoring plus about 2 minutes for starting workers and the check, so over the 15-minute limit: asked Nadeen before running.

@@ -31,8 +31,13 @@ Tag sheets (tags.csv) are never overwritten: tags already filled in are kept whe
 export runs again. Fill a tag column with 1 (or x) when the tag applies, set
 reviewed = 1 when a row has been looked at.
 
+Tagging by hand: the "sample" step cuts every tag sheet with more than 60 rows to a
+seed-42 sample of 60 (tags_sample.csv, with a weight per row); fill that one. "count"
+uses tags_sample.csv where it exists and re-weights it.
+
 Run:  .venv\\Scripts\\python scripts\\error_analysis.py export                 (parts a and b)
       .venv\\Scripts\\python scripts\\error_analysis.py export --part extra    (part a only)
+      .venv\\Scripts\\python scripts\\error_analysis.py sample                 (60-row sheets to tag)
       .venv\\Scripts\\python scripts\\error_analysis.py count                  (after tagging)
 """
 import argparse
@@ -56,11 +61,17 @@ PRIVATE = config.ROOT / "extra_test" / "Real_private" / "error_analysis"     # g
 E1_DIR = config.RUNS_DIR / "E1_extra_test"
 MODELS = {"A": "resnet50", "B": "linearprobe", "C": "cliplora"}
 CONTROL_SETS = {"RealImageNet"}   # content control of Experiment 1 (ImageNet photos): not part of the extra test
-REAL_TAGS = ["night_or_low_light", "portrait_blur", "filter", "text_or_document", "zoom", "screenshot", "other"]
-FAKE_TAGS = ["photo_style_or_illustration", "watermark", "faces", "text_in_image", "other"]
+# Short fixed tag lists (2026-12-20). night_or_low_light and text_or_document are kept from the
+# first list because a hypothesis written before the export names them; the other real tags come
+# from what the contact sheets show by eye, so their rates are exploratory. portrait_blur and
+# screenshot (first list) go back in when the phone photos are added. A row can have several tags.
+REAL_TAGS = ["black_and_white", "filter_or_edit", "studio_or_product", "close_up_or_pattern", "night_or_low_light",
+             "text_or_document", "other"]
+FAKE_TAGS = ["illustration_or_art", "smooth_or_low_detail", "visible_artifacts", "faces", "text_in_image", "other"]
 TAG_COLUMNS = ["reviewed"] + [f"real_{t}" for t in REAL_TAGS] + [f"fake_{t}" for t in FAKE_TAGS] + ["notes"]
 SAMPLE_PER_GROUP = 20          # part b: errors (and as many comparison images) per generator and class
 HEATMAPS_PER_TYPE = 10         # part a: occlusion maps for up to this many errors of each type
+HAND_SAMPLE = 60               # "sample" step: a tag sheet longer than this is cut to this many rows (seed 42)
 
 
 # ---- helpers ---------------------------------------------------------------------------
@@ -380,16 +391,72 @@ def count_part(sheet, part_name, error_column, weight_column=None):
     return pd.DataFrame(rows)
 
 
+def stratified(sheet, strata, n_per_stratum, rng):
+    """n rows (or all, if fewer) from each stratum, at random; weight = stratum size / rows taken."""
+    picked = []
+    for key, part in sheet.groupby(strata, sort=False):
+        n = n_per_stratum[key] if isinstance(n_per_stratum, dict) else n_per_stratum
+        take = min(n, len(part))
+        chosen = part.iloc[np.sort(rng.choice(len(part), size=take, replace=False))]
+        picked.append(chosen.assign(stratum_size=len(part), stratum_weight=len(part) / take))
+    return pd.concat(picked, ignore_index=True)
+
+
+def hand_sample():
+    """Cut each tag sheet with more than HAND_SAMPLE rows to HAND_SAMPLE rows for tagging by hand
+    (tags_sample.csv), and bring tags.csv to the current tag columns. Seed 42.
+
+    extra:    Model C has no misses on the fakes, so only the COCO photos are sampled: all of
+              C's false alarms, the rest of the 60 from C's other COCO photos.
+    genimage: 15 rows from each of: false alarms, misses, real comparison, fake comparison.
+              The weight of a row is its weight in tags.csv times stratum size / rows taken.
+    """
+    rng = np.random.default_rng(config.SEED)
+    tag_like = set(TAG_COLUMNS) | {c for c in pd.read_csv(OUT / "extra" / "tags.csv", nrows=0).columns
+                                   if c.startswith(("real_", "fake_"))}
+    for part in ("extra", "genimage"):
+        path = OUT / part / "tags.csv"
+        if not path.exists():
+            continue
+        full = pd.read_csv(path)
+        base = full[[c for c in full.columns if c not in tag_like]]
+        write_tags(base, path)                                   # same rows, current tag columns
+        if len(base) <= HAND_SAMPLE:
+            print(f"{part}: {len(base)} rows, no sample needed")
+            continue
+        if part == "extra":
+            coco = base[base.set == "RealCOCO"]
+            n_errors = int(coco.error_C.sum())
+            sample = stratified(coco, "error_C", {1: n_errors, 0: HAND_SAMPLE - n_errors}, rng)
+            sample["sample_weight"] = sample.stratum_weight
+        else:
+            sample = stratified(base, ["sample", "kind"], HAND_SAMPLE // 4, rng)
+            sample["sample_weight"] = sample.weight * sample.stratum_weight
+        sample = sample.drop(columns="stratum_weight")
+        write_tags(sample, OUT / part / "tags_sample.csv")
+        print(f"{part}: {len(base)} rows -> tags_sample.csv with {len(sample)} rows (seed {config.SEED})")
+        print(sample.groupby([c for c in ("set", "sample", "kind", "error_C") if c in sample.columns]).size()
+              .to_string())
+
+
 def count():
+    """Counts tags_sample.csv where it exists (weighted), else tags.csv."""
     tables = []
-    extra = OUT / "extra" / "tags.csv"
+    extra = OUT / "extra" / "tags_sample.csv"
     if extra.exists():
-        tables.append(count_part(pd.read_csv(extra, dtype=str).fillna(""), "extra test (Model C, t_95)", "error_C"))
-    genimage = OUT / "genimage" / "tags.csv"
+        tables.append(count_part(pd.read_csv(extra, dtype=str).fillna(""), "extra test (Model C, t_95), sample of 60",
+                                 "error_C", "sample_weight"))
+    elif (OUT / "extra" / "tags.csv").exists():
+        tables.append(count_part(pd.read_csv(OUT / "extra" / "tags.csv", dtype=str).fillna(""),
+                                 "extra test (Model C, t_95)", "error_C"))
+    genimage = OUT / "genimage" / "tags_sample.csv"
+    weight = "sample_weight"
+    if not genimage.exists():
+        genimage, weight = OUT / "genimage" / "tags.csv", "weight"
     if genimage.exists():
         sheet = pd.read_csv(genimage, dtype=str).fillna("")
         sheet["is_error"] = (sheet["sample"] == "error").astype(int).astype(str)
-        tables.append(count_part(sheet, "GenImage (A, B and C all wrong, t_95)", "is_error", "weight"))
+        tables.append(count_part(sheet, "GenImage (A, B and C all wrong, t_95)", "is_error", weight))
     table = pd.concat(tables, ignore_index=True)
     table.to_csv(OUT / "tag_counts.csv", index=False, float_format="%.4f")
     reviewed = table.groupby("part").reviewed.max()
@@ -400,13 +467,16 @@ def count():
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("step", choices=["export", "count"])
+    parser.add_argument("step", choices=["export", "sample", "count"])
     parser.add_argument("--part", choices=["extra", "genimage", "both"], default="both",
                         help="extra = part a (re-run it when phone photos are added), genimage = part b")
     parser.add_argument("--no-heatmaps", action="store_true", help="without the occlusion maps (no GPU)")
     args = parser.parse_args()
     if args.step == "count":
         count()
+        return
+    if args.step == "sample":
+        hand_sample()
         return
     runs_by_letter = model_runs()
     model_c = None if args.no_heatmaps else ModelC(runs_by_letter["C"])
