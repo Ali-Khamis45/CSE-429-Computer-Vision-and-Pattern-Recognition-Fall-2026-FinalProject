@@ -1,0 +1,14 @@
+{
+  "name": "readme-assets",
+  "private": true,
+  "type": "module",
+  "description": "Builds the pictures and the demo video of the root README. See build_svgs.mjs and record_demo.mjs.",
+  "scripts": {
+    "svgs": "node build_svgs.mjs",
+    "demo": "node record_demo.mjs"
+  },
+  "devDependencies": {
+    "opentype.js": "^1.3.4",
+    "playwright": "^1.49.0"
+  }
+}
