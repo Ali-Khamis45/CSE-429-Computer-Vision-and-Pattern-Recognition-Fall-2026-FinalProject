@@ -1,0 +1,8 @@
+path,generator,kind,logit_C,logit_check
+dataset/imagenet_midjourney/val/nature/ILSVRC2012_val_00036748.JPEG,midjourney,real,1.8926,1.8927
+dataset/imagenet_ai_0419_sdv4/val/nature/ILSVRC2012_val_00015327.JPEG,sdv14,real,-7.2695,-7.2696
+dataset/imagenet_ai_0424_sdv5/val/nature/ILSVRC2012_val_00014240.JPEG,sdv15,real,3.8633,3.8640
+dataset/imagenet_ai_0508_adm/val/nature/ILSVRC2012_val_00042170.JPEG,adm,real,-3.6836,-3.6843
+dataset/imagenet_glide/val/nature/ILSVRC2012_val_00003408.JPEG,glide,real,-6.5898,-6.5890
+dataset/imagenet_ai_0419_vqdm/val/nature/ILSVRC2012_val_00038220.JPEG,vqdm,real,-4.6797,-4.6783
+dataset/imagenet_ai_0419_biggan/val/nature/ILSVRC2012_val_00028460.JPEG,biggan,real,-3.4629,-3.4635

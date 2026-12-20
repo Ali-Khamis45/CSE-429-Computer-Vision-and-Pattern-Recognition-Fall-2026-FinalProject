@@ -1,0 +1,17 @@
+experiment: E4_data_size
+question: How much SD v1.4 training data does Model B need?
+script: scripts/data_size.py
+sizes_per_class:
+- 1000
+- 2500
+- 5000
+- 10000
+- 18000
+seeds:
+- 42
+- 43
+- 44
+model_b_run: 20261210-2114_linearprobe_jpeg
+thresholds: t_95 and t_99 from each run's own 2,000 real holdout logits
+git_commit: cc7f7ea
+created: '2026-12-20T00:33:57'

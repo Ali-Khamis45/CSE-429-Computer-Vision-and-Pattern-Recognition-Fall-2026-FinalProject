@@ -1,0 +1,28 @@
+2026-12-20 06:59 start, device NVIDIA GeForce RTX 3050 Ti Laptop GPU, batch 16, workers 4, 1000 images per generator and arm
+check at own size against Experiment 3: largest difference {'B': 0.0044, 'C': 0.0078}
+saved R_midjourney.csv (total 2.3 min)
+saved R_sdv14.csv (total 3.8 min)
+saved R_sdv15.csv (total 5.3 min)
+saved R_adm.csv (total 6.8 min)
+saved R_glide.csv (total 8.3 min)
+saved R_wukong.csv (total 9.8 min)
+saved R_vqdm.csv (total 11.3 min)
+saved R_biggan.csv (total 12.8 min)
+saved F_midjourney.csv (total 14.4 min)
+saved F_sdv14.csv (total 15.9 min)
+saved F_sdv15.csv (total 17.4 min)
+saved F_adm.csv (total 18.9 min)
+saved F_glide.csv (total 20.4 min)
+saved F_wukong.csv (total 22.0 min)
+saved F_vqdm.csv (total 23.5 min)
+saved F_biggan.csv (total 25.0 min)
+
+per generator, accuracy at t_95 (own size -> resized), FPR (arm R) or TPR (arm F) at t_95:
+  B arm R clean: midjourney 87.2->82.8 (6.7->15.5); sdv14 96.5->89.8 (6.2->19.6); sdv15 96.4->90.1 (6.6->19.1); adm 62.2->62.6 (7.0->6.1); glide 83.6->83.9 (7.6->7.0); wukong 92.2->85.8 (7.5->20.2); vqdm 59.8->60.1 (6.5->6.0); biggan 59.8->57.8 (6.1->10.0)
+  B arm R jpeg50: midjourney 90.5->79.0 (1.3->24.1); sdv14 94.5->91.0 (1.1->8.1); sdv15 93.1->90.0 (1.5->7.8); adm 51.6->52.4 (1.7->0.1); glide 60.5->61.1 (1.4->0.2); wukong 85.9->82.2 (1.5->8.7); vqdm 54.1->54.9 (1.5->0.0); biggan 50.6->50.9 (1.0->0.5)
+  B arm F clean: midjourney 87.2->80.8 (81.1->68.2); sdv14 96.5->94.2 (99.2->94.7); sdv15 96.4->93.5 (99.3->93.6); adm 62.2->70.2 (31.3->47.5); glide 83.6->86.8 (74.8->81.2); wukong 92.2->86.0 (91.8->79.5); vqdm 59.8->69.9 (26.1->46.3); biggan 59.8->80.8 (25.6->67.6)
+  B arm F jpeg50: midjourney 90.5->59.6 (82.2->20.5); sdv14 94.5->70.9 (90.1->42.8); sdv15 93.1->71.2 (87.7->43.9); adm 51.6->51.8 (4.9->5.4); glide 60.5->57.2 (22.4->15.8); wukong 85.9->62.8 (73.2->27.1); vqdm 54.1->51.0 (9.7->3.6); biggan 50.6->50.0 (2.3->1.0)
+  C arm R clean: midjourney 93.8->82.2 (3.8->26.9); sdv14 97.9->77.9 (4.3->44.2); sdv15 97.9->78.1 (4.2->43.7); adm 54.2->50.8 (5.0->11.8); glide 81.7->78.8 (4.4->10.3); wukong 97.5->77.8 (5.1->44.4); vqdm 62.4->59.5 (4.9->10.7); biggan 81.0->72.9 (4.7->20.8)
+  C arm R jpeg50: midjourney 97.2->69.2 (4.7->60.6); sdv14 97.5->82.3 (4.9->35.2); sdv15 97.2->82.2 (5.2->35.4); adm 75.5->66.3 (5.9->24.3); glide 94.6->85.0 (5.0->24.2); wukong 96.9->82.0 (5.3->35.1); vqdm 93.0->83.0 (4.3->24.3); biggan 88.5->67.6 (5.9->47.7)
+  C arm F clean: midjourney 93.8->63.1 (91.3->30.1); sdv14 97.9->76.1 (100.0->56.6); sdv15 97.9->74.7 (100.0->53.5); adm 54.2->51.6 (13.4->8.2); glide 81.7->55.5 (67.8->15.5); wukong 97.5->67.8 (100.0->40.8); vqdm 62.4->52.1 (29.7->9.1); biggan 81.0->78.9 (66.6->62.5)
+  C arm F jpeg50: midjourney 97.2->62.0 (99.1->28.7); sdv14 97.5->70.2 (99.9->45.3); sdv15 97.2->68.5 (99.7->42.2); adm 75.5->48.5 (56.9->2.9); glide 94.6->52.3 (94.2->9.6); wukong 96.9->63.6 (99.1->32.5); vqdm 93.0->50.4 (90.4->5.2); biggan 88.5->53.8 (82.9->13.6)

@@ -1,0 +1,26 @@
+{
+  "run_name": "E4_data_size/n1000_seed44",
+  "config_hash": "46f019e175",
+  "n_per_class": 1000,
+  "seed": 44,
+  "train_seconds": 2.6,
+  "best_epoch": 69,
+  "epochs_trained": 79,
+  "holdout_accuracy": 0.95,
+  "holdout_average_precision": 0.9873304393954792,
+  "t_95": 0.3075301706790923,
+  "t_99": 1.359265120029449,
+  "mean_unseen": {
+    "accuracy_0.5": 0.7247857142857143,
+    "accuracy_t_95": 0.7165714285714285,
+    "fpr_t_95": 0.07085714285714287,
+    "tpr_t_95": 0.504,
+    "tpr_at_5pct_fpr": 0.4611428571428572,
+    "average_precision": 0.7973685728631116
+  },
+  "sdv14": {
+    "accuracy_0.5": 0.947,
+    "accuracy_t_95": 0.9455,
+    "average_precision": 0.9849557170476257
+  }
+}

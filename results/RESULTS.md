@@ -372,6 +372,305 @@ Sanity check (model randomisation, Adebayo et al. 2018): the linear head is repl
 | C | occlusion | 50 | 50 | -0.28 | -0.26 | -0.82 | 0.53 |
 | C | attention rollout | 50 | 50 | 1.00 | 1.00 | 1.00 | 1.00 |
 
+## Table T7
+
+Extra test on images from outside GenImage. Fake: ChatGPT and Gemini images made by us (the collection guide `results/EXTRA_TEST_GUIDE.md` asks for "a photo of a <ImageNet class>" and the first image; the file names show that not every image follows its prompt list). All 100 show one centred animal or object, the same 50 subjects for both tools; most ChatGPT images look like studio shots on a plain background, the Gemini images like casual photos. Real: RealCOCO = 200 photos drawn at random (seed 42) from COCO val2017, mostly everyday scenes with several objects, so content and style differ from the fakes; RealCOCO_object = 200 object-centred COCO val2017 photos of the subjects of our fakes (scripts/sample_coco_object.py: the largest annotated object is of one of the 28 COCO categories our subjects map to and covers at least 25% of the photo; equal quota per category, seed 42; no overlap with RealCOCO). 32 of each tool's 50 images show a subject with a COCO category (results/extra_test/coco_subject_mapping.csv). RealCOCO_object replaces the phone photos of the plan, which there was no time to collect. Both COCO sets have the same source and the same size (median 640 x 480), so they differ mainly in content. Images read: chatgpt 50, gemini 50, RealCOCO 200, RealCOCO_object 200, RealImageNet 200. Every image is turned upright first (EXIF orientation, `PIL.ImageOps.exif_transpose`; real photos with a rotation note: RealCOCO 0, RealCOCO_object 0, RealImageNet 0), then re-encoded to JPEG quality 95 (the `jpeg` protocol) and given to the seven main-table models (saved checkpoints, no training). Thresholds: 0.5 (logit 0), t_95 and t_99, all set on the 2,000 real ImageNet holdout images before this test; nothing is chosen on these images. Rates in %, with the 95% Wilson interval in brackets. COCO photos are web photos, like the ImageNet photos the thresholds were set on, so they are a milder test of the false-alarm rate than phone photos would have been.
+
+False-alarm rate: share of real photos called fake (targets: 5% at t_95, 1% at t_99):
+
+| Model | RealCOCO at 0.5 | RealCOCO at t_95 | RealCOCO at t_99 | RealCOCO_object at 0.5 | RealCOCO_object at t_95 | RealCOCO_object at t_99 |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 1 (0-4) | 8 (5-13) | 1 (0-4) | 3 (1-6) | 6 (4-11) | 2 (1-4) |
+| B | 8 (5-13) | 11 (7-16) | 4 (2-7) | 2 (1-6) | 5 (3-9) | 1 (0-4) |
+| C | 0 (0-3) | 12 (8-17) | 5 (3-9) | 0 (0-2) | 8 (5-12) | 3 (1-6) |
+| D v1 | 8 (5-12) | 11 (7-16) | 3 (1-6) | 3 (1-6) | 6 (3-10) | 2 (1-4) |
+| D v2 | 8 (5-12) | 14 (10-19) | 3 (1-6) | 2 (1-6) | 7 (4-11) | 0 (0-3) |
+| D v2 + aug | 4 (2-7) | 14 (9-19) | 2 (1-6) | 2 (1-4) | 4 (2-8) | 0 (0-3) |
+| B + aug | 6 (3-10) | 12 (8-17) | 2 (1-4) | 2 (1-5) | 5 (3-9) | 1 (0-4) |
+
+Share of fakes caught, per tool:
+
+| Model | chatgpt at 0.5 | chatgpt at t_95 | chatgpt at t_99 | gemini at 0.5 | gemini at t_95 | gemini at t_99 |
+|---|---:|---:|---:|---:|---:|---:|
+| A | 52 (39-65) | 78 (65-87) | 46 (33-60) | 46 (33-60) | 76 (63-86) | 38 (26-52) |
+| B | 98 (90-100) | 100 (93-100) | 92 (81-97) | 92 (81-97) | 96 (87-99) | 76 (63-86) |
+| C | 18 (10-31) | 100 (93-100) | 94 (84-98) | 20 (11-33) | 100 (93-100) | 94 (84-98) |
+| D v1 | 100 (93-100) | 100 (93-100) | 96 (87-99) | 88 (76-94) | 96 (87-99) | 72 (58-83) |
+| D v2 | 96 (87-99) | 96 (87-99) | 90 (79-96) | 86 (74-93) | 92 (81-97) | 72 (58-83) |
+| D v2 + aug | 94 (84-98) | 98 (90-100) | 90 (79-96) | 90 (79-96) | 96 (87-99) | 80 (67-89) |
+| B + aug | 96 (87-99) | 100 (93-100) | 94 (84-98) | 98 (90-100) | 100 (93-100) | 84 (71-92) |
+
+AP of each tool's fakes against each set of real photos (no threshold; a random ranking gives the share of fakes, 20 for 50 fakes against 200 real photos):
+
+| Model | chatgpt vs RealCOCO | chatgpt vs RealCOCO_object | gemini vs RealCOCO | gemini vs RealCOCO_object |
+|---|---:|---:|---:|---:|
+| A | 81.6 | 84.3 | 74.9 | 79.3 |
+| B | 96.1 | 97.9 | 90.0 | 94.6 |
+| C | 91.2 | 97.2 | 92.2 | 98.0 |
+| D v1 | 95.7 | 98.4 | 85.9 | 92.8 |
+| D v2 | 93.5 | 96.4 | 88.4 | 93.7 |
+| D v2 + aug | 96.0 | 97.7 | 92.5 | 96.1 |
+| B + aug | 96.3 | 97.7 | 94.0 | 96.8 |
+
+Comparison only: share of fakes caught at 5% false alarms on each real set (threshold set on that real set itself, so every model has the same false-alarm rate; uses the real extra-test photos, so it is not a result of our rule and chooses nothing):
+
+| Model | chatgpt vs RealCOCO | gemini vs RealCOCO | chatgpt vs RealCOCO_object | gemini vs RealCOCO_object |
+|---|---:|---:|---:|---:|
+| A | 64 (50-76) | 62 (48-74) | 62 (48-74) | 54 (40-67) |
+| B | 98 (90-100) | 86 (74-93) | 100 (93-100) | 98 (90-100) |
+| C | 94 (84-98) | 96 (87-99) | 98 (90-100) | 100 (93-100) |
+| D v1 | 98 (90-100) | 78 (65-87) | 100 (93-100) | 96 (87-99) |
+| D v2 | 96 (87-99) | 78 (65-87) | 96 (87-99) | 90 (79-96) |
+| D v2 + aug | 96 (87-99) | 92 (81-97) | 98 (90-100) | 96 (87-99) |
+| B + aug | 96 (87-99) | 94 (84-98) | 100 (93-100) | 100 (93-100) |
+
+Control, size-matched pass (shorter side reduced to 1024 px first): false-alarm rate at t_95:
+
+| Model | RealCOCO at t_95 | RealCOCO_object at t_95 |
+|---|---:|---:|
+| A | 8 (5-13) | 6 (4-11) |
+| B | 11 (7-16) | 5 (3-9) |
+| C | 12 (8-17) | 8 (5-12) |
+| D v1 | 11 (7-16) | 6 (3-10) |
+| D v2 | 14 (10-19) | 7 (4-11) |
+| D v2 + aug | 14 (9-19) | 4 (2-8) |
+| B + aug | 12 (8-17) | 5 (3-9) |
+
+Control, size-matched pass: share of fakes caught at t_95:
+
+| Model | chatgpt at t_95 | gemini at t_95 |
+|---|---:|---:|
+| A | 78 (65-87) | 74 (60-84) |
+| B | 100 (93-100) | 96 (87-99) |
+| C | 100 (93-100) | 100 (93-100) |
+| D v1 | 100 (93-100) | 96 (87-99) |
+| D v2 | 96 (87-99) | 92 (81-97) |
+| D v2 + aug | 98 (90-100) | 96 (87-99) |
+| B + aug | 100 (93-100) | 100 (93-100) |
+
+Content control (comparison only): 200 real ImageNet photos, 25 from each of the 8 GenImage test folders (seed 42). They are centred on one object, like the fakes, so content differs less than with COCO. They come from the same source as the holdout photos that set t_95, so their false-alarm rate is expected near 5% and is no test of the threshold; TPR at 5% FPR uses a threshold set on each real set itself:
+
+| Model | Real photos called fake at t_95: RealCOCO | Real photos called fake at t_95: RealCOCO_object | Real photos called fake at t_95: RealImageNet (control) | chatgpt caught at 5% FPR vs RealCOCO | chatgpt caught at 5% FPR vs RealCOCO_object | chatgpt caught at 5% FPR vs RealImageNet (control) | gemini caught at 5% FPR vs RealCOCO | gemini caught at 5% FPR vs RealCOCO_object | gemini caught at 5% FPR vs RealImageNet (control) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A | 8 (5-13) | 6 (4-11) | 6 (3-10) | 64 (50-76) | 62 (48-74) | 74 (60-84) | 62 (48-74) | 54 (40-67) | 70 (56-81) |
+| B | 11 (7-16) | 5 (3-9) | 8 (5-12) | 98 (90-100) | 100 (93-100) | 98 (90-100) | 86 (74-93) | 98 (90-100) | 90 (79-96) |
+| C | 12 (8-17) | 8 (5-12) | 3 (1-6) | 94 (84-98) | 98 (90-100) | 100 (93-100) | 96 (87-99) | 100 (93-100) | 100 (93-100) |
+| D v1 | 11 (7-16) | 6 (3-10) | 8 (5-13) | 98 (90-100) | 100 (93-100) | 100 (93-100) | 78 (65-87) | 96 (87-99) | 90 (79-96) |
+| D v2 | 14 (10-19) | 7 (4-11) | 7 (4-11) | 96 (87-99) | 96 (87-99) | 96 (87-99) | 78 (65-87) | 90 (79-96) | 90 (79-96) |
+| D v2 + aug | 14 (9-19) | 4 (2-8) | 8 (5-13) | 96 (87-99) | 98 (90-100) | 96 (87-99) | 92 (81-97) | 96 (87-99) | 92 (81-97) |
+| B + aug | 12 (8-17) | 5 (3-9) | 10 (6-14) | 96 (87-99) | 100 (93-100) | 96 (87-99) | 94 (84-98) | 100 (93-100) | 96 (87-99) |
+
+## Table T8
+
+Error analysis. Part a: Model C on the extra test at its holdout threshold t_95 (false alarm = real photo called fake, miss = fake called real), with the decisions of Models A and B at their own t_95. Part b: the GenImage test images that all three of Models A, B and C get wrong at their own t_95, per generator (1,000 real + 1,000 fake each). Lists of every error, the tag sheets and the contact sheets are in `results/error_analysis/`; pictures that show real photos of the extra test are kept out of git (`extra_test/Real_private/`). Parts c and d: error rate per tag on the 60-row tagging samples (`tags_sample.csv`). The tags were proposed by a vision-language model in a separate session that saw only the images and their row numbers, blind to the group (error or comparison); 10 rows per sample were checked by eye and none was corrected. Error rate = weighted share of the tagged images that are errors, re-weighted to the full sets (part c: Model C's false alarms among the 200 random COCO photos; part d: images wrong for all three models among the 8,000 real or 8,000 fake GenImage test images); in brackets a 95% Wilson interval on the effective sample size of the weighted rows. (all reviewed) = every tagged row of that class, (no tag) = rows with none of the tags. The samples are small: read only large differences.
+
+Part a, extra test: errors at t_95 (Model C; and how many of the same images A and B get wrong at their own t_95):
+
+| Set | Class | Images | Errors of C | Errors of C (%) | Errors of A | Errors of B | Wrong for A, B and C |
+|---|---|---:|---:|---:|---:|---:|---:|
+| RealCOCO | real | 200 | 23 | 11.5 | 16 | 22 | 3 |
+| RealCOCO_object | real | 200 | 15 | 7.5 | 13 | 10 | 0 |
+| chatgpt | fake | 50 | 0 | 0.0 | 11 | 0 | 0 |
+| gemini | fake | 50 | 0 | 0.0 | 12 | 2 | 0 |
+
+Part b, GenImage test: images wrong at t_95, out of 1,000 fakes and 1,000 reals per generator (A+B+C = wrong for all three):
+
+| Generator | fakes: wrong A | fakes: wrong B | fakes: wrong C | fakes: wrong A+B+C | reals: wrong A | reals: wrong B | reals: wrong C | reals: wrong A+B+C |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| midjourney | 437 | 189 | 87 | 39 | 44 | 67 | 38 | 3 |
+| sdv14 | 2 | 8 | 0 | 0 | 36 | 62 | 43 | 1 |
+| sdv15 | 2 | 7 | 0 | 0 | 47 | 66 | 42 | 4 |
+| adm | 979 | 687 | 866 | 631 | 47 | 70 | 50 | 10 |
+| glide | 926 | 252 | 322 | 137 | 50 | 76 | 44 | 3 |
+| wukong | 12 | 82 | 0 | 0 | 54 | 75 | 51 | 0 |
+| vqdm | 983 | 739 | 703 | 581 | 40 | 65 | 49 | 3 |
+| biggan | 995 | 744 | 334 | 301 | 34 | 61 | 47 | 3 |
+
+Part c, extra test: Model C's false-alarm rate at t_95 per tag (random COCO photos):
+
+| Class | Tag | Tagged rows | Errors among them | Error rate (%), 95% CI |
+|---|---|---:|---:|---:|
+| real | (all reviewed) | 60 | 23 | 11.5 (5.1-23.8) |
+| real | black_and_white | 5 | 5 | 100.0 (56.5-100.0) |
+| real | filter_or_edit | 12 | 11 | 69.7 (35.2-90.7) |
+| real | close_up_or_pattern | 4 | 1 | 6.5 (0.34-58.9) |
+| real | night_or_low_light | 3 | 2 | 29.5 (3.4-83.3) |
+| real | text_or_document | 7 | 4 | 21.8 (4.0-65.2) |
+| real | (no tag) | 36 | 7 | 4.8 (1.1-18.3) |
+
+Part d, GenImage test: rate of images wrong for all three models at t_95 per tag:
+
+| Class | Tag | Tagged rows | Errors among them | Error rate (%), 95% CI |
+|---|---|---:|---:|---:|
+| real | (all reviewed) | 30 | 15 | 0.34 (0.0-20.8) |
+| real | black_and_white | 4 | 3 | 1.0 (0.0-79.4) |
+| real | filter_or_edit | 9 | 7 | 1.2 (0.01-66.0) |
+| real | studio_or_product | 3 | 2 | 0.68 (0.0-79.4) |
+| real | close_up_or_pattern | 11 | 7 | 0.59 (0.0-49.3) |
+| real | night_or_low_light | 2 | 0 | 0.0 (0.0-65.8) |
+| real | text_or_document | 1 | 0 | 0.0 (0.0-79.3) |
+| real | other | 1 | 0 | 0.0 (0.0-79.3) |
+| real | (no tag) | 7 | 1 | 0.06 (0.0-39.1) |
+| fake | (all reviewed) | 30 | 15 | 22.0 (9.3-43.7) |
+| fake | smooth_or_low_detail | 15 | 9 | 28.9 (10.0-59.8) |
+| fake | visible_artifacts | 9 | 4 | 22.1 (5.3-59.2) |
+| fake | faces | 2 | 0 | 0.0 (0.0-65.8) |
+| fake | text_in_image | 6 | 2 | 16.7 (2.8-58.5) |
+| fake | (no tag) | 5 | 3 | 45.1 (12.4-82.7) |
+
+## Table T9
+
+Robustness to everyday image changes. Models A, B and C on the GenImage test images of all 8 generators (1,000 real + 1,000 fake each). The change is made to the original file, then the normal `jpeg` protocol (JPEG quality 95) and the model's own preprocess follow. clean = no change; jpeg90/75/50 = JPEG quality 90, 75, 50; down50 = width and height halved (bicubic); blur1/blur2 = Gaussian blur with sigma 1 and 2 pixels; whatsapp = longest side reduced to 1600 px if longer, then JPEG quality 75. t_95 is set once from the clean real holdout images and kept for every condition. TPR at 5% FPR is for comparison only (threshold set on each generator's own real test images under the same change). 7 unseen = mean over the 7 generators that are not SD v1.4. All numbers in %. Size test (runs/E3_robustness/size_test/, Models B and C): arm R = the 1,000 real test photos of each generator resized (bicubic, shape kept) so that their shorter side equals the median shorter side of that generator's fakes (sizes in px in the column headers), scored against the fakes at their own size; arm F = the 1,000 fakes of each generator resized to a shorter side of 375 px (median of the real photos), scored against the real photos at their own size. Order: resize, then the condition (clean or jpeg50), then the `jpeg` protocol and the model's preprocess. Cells: own size -> resized; the own-size numbers are those of the robustness run on the same images. Same t_95 as above.
+
+Accuracy at t_95, mean over the 7 unseen generators:
+
+| Model | clean | jpeg90 | jpeg75 | jpeg50 | down50 | blur1 | blur2 | whatsapp |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A | 66.8 | 66.2 | 66.3 | 65.5 | 66.7 | 63.9 | 63.7 | 66.3 |
+| B | 77.3 | 75.1 | 76.3 | 69.5 | 73.5 | 65.4 | 62.6 | 76.3 |
+| C | 81.2 | 82.8 | 85.9 | 91.9 | 83.8 | 85.6 | 82.7 | 85.9 |
+
+Accuracy at 0.5, mean over the 7 unseen generators:
+
+| Model | clean | jpeg90 | jpeg75 | jpeg50 | down50 | blur1 | blur2 | whatsapp |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A | 65.8 | 65.8 | 65.1 | 63.3 | 64.8 | 65.1 | 63.9 | 65.1 |
+| B | 75.1 | 73.0 | 73.9 | 67.4 | 70.6 | 66.4 | 63.7 | 73.9 |
+| C | 66.6 | 68.1 | 64.9 | 60.1 | 58.0 | 67.3 | 68.1 | 64.9 |
+
+TPR at 5% FPR (comparison only), mean over the 7 unseen generators:
+
+| Model | clean | jpeg90 | jpeg75 | jpeg50 | down50 | blur1 | blur2 | whatsapp |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A | 38.4 | 37.4 | 37.1 | 36.6 | 38.7 | 35.1 | 33.5 | 37.1 |
+| B | 55.9 | 56.6 | 59.9 | 55.9 | 50.9 | 36.9 | 34.1 | 59.8 |
+| C | 68.2 | 76.1 | 76.2 | 87.7 | 71.2 | 53.5 | 49.7 | 76.8 |
+
+AP, mean over the 7 unseen generators:
+
+| Model | clean | jpeg90 | jpeg75 | jpeg50 | down50 | blur1 | blur2 | whatsapp |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A | 69.7 | 66.9 | 66.7 | 66.9 | 70.7 | 66.1 | 66.0 | 66.7 |
+| B | 86.8 | 86.4 | 89.3 | 87.1 | 86.0 | 72.1 | 68.6 | 89.3 |
+| C | 90.9 | 94.2 | 94.5 | 97.1 | 93.8 | 88.1 | 86.8 | 94.6 |
+
+FPR that t_95 gives on the real test images, mean over the 7 unseen generators (5 on the clean holdout):
+
+| Model | clean | jpeg90 | jpeg75 | jpeg50 | down50 | blur1 | blur2 | whatsapp |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A | 4.5 | 4.7 | 2.8 | 1.5 | 3.9 | 13.2 | 11.3 | 2.8 |
+| B | 6.9 | 4.4 | 4.1 | 1.4 | 5.2 | 34.0 | 35.0 | 4.2 |
+| C | 4.6 | 2.9 | 5.0 | 5.2 | 5.4 | 16.4 | 32.5 | 4.8 |
+
+Model A: accuracy at t_95 per generator:
+
+| Condition | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean unseen (7) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| clean | 75.9 | 98.1 | 97.5 | 48.7 | 51.2 | 96.7 | 48.9 | 48.5 | 66.8 |
+| jpeg90 | 75.3 | 98.0 | 97.2 | 47.9 | 49.3 | 96.1 | 48.8 | 48.5 | 66.2 |
+| jpeg75 | 73.2 | 98.3 | 98.2 | 48.7 | 49.1 | 96.8 | 49.2 | 48.9 | 66.3 |
+| jpeg50 | 68.1 | 96.9 | 97.0 | 49.1 | 49.8 | 95.3 | 49.9 | 49.6 | 65.5 |
+| down50 | 75.2 | 97.6 | 97.6 | 48.2 | 50.9 | 95.8 | 49.0 | 50.0 | 66.7 |
+| blur1 | 74.0 | 94.2 | 91.8 | 44.6 | 48.4 | 92.7 | 46.9 | 48.9 | 63.9 |
+| blur2 | 72.0 | 93.8 | 93.2 | 47.5 | 48.1 | 91.6 | 47.2 | 46.2 | 63.7 |
+| whatsapp | 73.2 | 98.3 | 98.2 | 48.8 | 49.1 | 96.9 | 49.2 | 48.9 | 66.3 |
+
+Model B: accuracy at t_95 per generator:
+
+| Condition | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean unseen (7) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| clean | 87.2 | 96.5 | 96.4 | 62.2 | 83.6 | 92.2 | 59.8 | 59.8 | 77.3 |
+| jpeg90 | 88.9 | 97.5 | 97.0 | 56.8 | 75.8 | 92.7 | 57.1 | 57.2 | 75.1 |
+| jpeg75 | 89.5 | 97.0 | 96.9 | 57.0 | 75.1 | 91.8 | 62.4 | 61.5 | 76.3 |
+| jpeg50 | 90.5 | 94.5 | 93.1 | 51.6 | 60.5 | 85.9 | 54.1 | 50.6 | 69.5 |
+| down50 | 88.4 | 92.2 | 91.8 | 59.1 | 77.1 | 81.7 | 62.0 | 54.6 | 73.5 |
+| blur1 | 76.8 | 83.5 | 83.4 | 51.9 | 63.8 | 81.5 | 57.2 | 43.4 | 65.4 |
+| blur2 | 78.3 | 81.9 | 83.2 | 42.4 | 55.6 | 80.5 | 52.0 | 46.5 | 62.6 |
+| whatsapp | 89.4 | 97.0 | 96.9 | 57.0 | 75.1 | 91.7 | 62.4 | 61.5 | 76.3 |
+
+Model C: accuracy at t_95 per generator:
+
+| Condition | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean unseen (7) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| clean | 93.8 | 97.9 | 97.9 | 54.2 | 81.7 | 97.5 | 62.4 | 81.0 | 81.2 |
+| jpeg90 | 97.7 | 98.6 | 98.8 | 57.1 | 83.4 | 98.5 | 63.9 | 80.0 | 82.8 |
+| jpeg75 | 97.8 | 97.4 | 97.6 | 61.8 | 81.8 | 97.5 | 77.2 | 87.2 | 85.8 |
+| jpeg50 | 97.2 | 97.5 | 97.2 | 75.5 | 94.6 | 96.9 | 93.0 | 88.5 | 91.9 |
+| down50 | 97.1 | 95.5 | 95.4 | 64.8 | 86.4 | 91.8 | 77.3 | 74.1 | 83.8 |
+| blur1 | 90.2 | 91.1 | 91.5 | 74.0 | 86.8 | 91.5 | 79.1 | 86.4 | 85.6 |
+| blur2 | 83.5 | 83.2 | 83.7 | 79.8 | 82.5 | 84.4 | 80.7 | 83.9 | 82.7 |
+| whatsapp | 97.8 | 97.5 | 97.6 | 61.9 | 82.0 | 97.5 | 77.3 | 87.3 | 85.9 |
+
+Size test, arm R (real photos resized to the fake size): FPR at t_95 on the real photos, own size -> resized:
+
+| Model | Condition | midjourney (to 1024) | sdv14 (to 512) | sdv15 (to 512) | adm (to 256) | glide (to 256) | wukong (to 512) | vqdm (to 256) | biggan (to 128) | mean unseen (7) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| B | clean | 6.7 -> 15.5 | 6.2 -> 19.6 | 6.6 -> 19.1 | 7.0 -> 6.1 | 7.6 -> 7.0 | 7.5 -> 20.2 | 6.5 -> 6.0 | 6.1 -> 10.0 | 6.9 -> 12.0 |
+| B | jpeg50 | 1.3 -> 24.1 | 1.1 -> 8.1 | 1.5 -> 7.8 | 1.7 -> 0.1 | 1.4 -> 0.2 | 1.5 -> 8.7 | 1.5 -> 0.0 | 1.0 -> 0.5 | 1.4 -> 5.9 |
+| C | clean | 3.8 -> 26.9 | 4.3 -> 44.2 | 4.2 -> 43.7 | 5.0 -> 11.8 | 4.4 -> 10.3 | 5.1 -> 44.4 | 4.9 -> 10.7 | 4.7 -> 20.8 | 4.6 -> 24.1 |
+| C | jpeg50 | 4.7 -> 60.6 | 4.9 -> 35.2 | 5.2 -> 35.4 | 5.9 -> 24.3 | 5.0 -> 24.2 | 5.3 -> 35.1 | 4.3 -> 24.3 | 5.9 -> 47.7 | 5.2 -> 35.9 |
+
+Size test, arm F (fakes resized to 375 px): TPR at t_95 on the fakes, own size -> resized:
+
+| Model | Condition | midjourney (1024 to 375) | sdv14 (512 to 375) | sdv15 (512 to 375) | adm (256 to 375) | glide (256 to 375) | wukong (512 to 375) | vqdm (256 to 375) | biggan (128 to 375) | mean unseen (7) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| B | clean | 81.1 -> 68.2 | 99.2 -> 94.7 | 99.3 -> 93.6 | 31.3 -> 47.5 | 74.8 -> 81.2 | 91.8 -> 79.5 | 26.1 -> 46.3 | 25.6 -> 67.6 | 61.4 -> 69.1 |
+| B | jpeg50 | 82.2 -> 20.5 | 90.1 -> 42.8 | 87.7 -> 43.9 | 4.9 -> 5.4 | 22.4 -> 15.8 | 73.2 -> 27.1 | 9.7 -> 3.6 | 2.3 -> 1.0 | 40.3 -> 16.8 |
+| C | clean | 91.3 -> 30.1 | 100.0 -> 56.6 | 100.0 -> 53.5 | 13.4 -> 8.2 | 67.8 -> 15.5 | 100.0 -> 40.8 | 29.7 -> 9.1 | 66.6 -> 62.5 | 67.0 -> 31.4 |
+| C | jpeg50 | 99.1 -> 28.7 | 99.9 -> 45.3 | 99.7 -> 42.2 | 56.9 -> 2.9 | 94.2 -> 9.6 | 99.1 -> 32.5 | 90.4 -> 5.2 | 82.9 -> 13.6 | 88.9 -> 19.2 |
+
+Size test, arm R (real photos resized to the fake size): accuracy at t_95, own size -> resized:
+
+| Model | Condition | midjourney (to 1024) | sdv14 (to 512) | sdv15 (to 512) | adm (to 256) | glide (to 256) | wukong (to 512) | vqdm (to 256) | biggan (to 128) | mean unseen (7) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| B | clean | 87.2 -> 82.8 | 96.5 -> 89.8 | 96.4 -> 90.1 | 62.2 -> 62.6 | 83.6 -> 83.9 | 92.2 -> 85.8 | 59.8 -> 60.1 | 59.8 -> 57.8 | 77.3 -> 74.7 |
+| B | jpeg50 | 90.5 -> 79.0 | 94.5 -> 91.0 | 93.1 -> 90.0 | 51.6 -> 52.4 | 60.5 -> 61.1 | 85.9 -> 82.2 | 54.1 -> 54.9 | 50.6 -> 50.9 | 69.5 -> 67.2 |
+| C | clean | 93.8 -> 82.2 | 97.9 -> 77.9 | 97.9 -> 78.1 | 54.2 -> 50.8 | 81.7 -> 78.8 | 97.5 -> 77.8 | 62.4 -> 59.5 | 81.0 -> 72.9 | 81.2 -> 71.4 |
+| C | jpeg50 | 97.2 -> 69.2 | 97.5 -> 82.3 | 97.2 -> 82.2 | 75.5 -> 66.3 | 94.6 -> 85.0 | 96.9 -> 82.0 | 93.0 -> 83.0 | 88.5 -> 67.6 | 91.9 -> 76.5 |
+
+Size test, arm F (fakes resized to 375 px): accuracy at t_95, own size -> resized:
+
+| Model | Condition | midjourney (1024 to 375) | sdv14 (512 to 375) | sdv15 (512 to 375) | adm (256 to 375) | glide (256 to 375) | wukong (512 to 375) | vqdm (256 to 375) | biggan (128 to 375) | mean unseen (7) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| B | clean | 87.2 -> 80.8 | 96.5 -> 94.2 | 96.4 -> 93.5 | 62.2 -> 70.2 | 83.6 -> 86.8 | 92.2 -> 86.0 | 59.8 -> 69.9 | 59.8 -> 80.8 | 77.3 -> 81.1 |
+| B | jpeg50 | 90.5 -> 59.6 | 94.5 -> 70.9 | 93.1 -> 71.2 | 51.6 -> 51.8 | 60.5 -> 57.2 | 85.9 -> 62.8 | 54.1 -> 51.0 | 50.6 -> 50.0 | 69.5 -> 57.7 |
+| C | clean | 93.8 -> 63.1 | 97.9 -> 76.1 | 97.9 -> 74.7 | 54.2 -> 51.6 | 81.7 -> 55.5 | 97.5 -> 67.8 | 62.4 -> 52.1 | 81.0 -> 78.9 | 81.2 -> 63.4 |
+| C | jpeg50 | 97.2 -> 62.0 | 97.5 -> 70.2 | 97.2 -> 68.5 | 75.5 -> 48.5 | 94.6 -> 52.3 | 96.9 -> 63.6 | 93.0 -> 50.4 | 88.5 -> 53.8 | 91.9 -> 57.0 |
+
+## Table T10
+
+Training data size. Model B (one linear layer on the frozen CLIP ViT-L/14 features, `jpeg` protocol) trained on 1,000 to 18,000 images per class of the SD v1.4 training split, seeds 42, 43 and 44 (15 runs). Same settings as Model B (Adam, lr 1e-2, cosine schedule, early stopping with patience 10 on the holdout accuracy); the holdout (2,000 real + 2,000 fake SD v1.4 images) is the same in every run. For one seed the smaller sets are inside the larger ones; at 18,000 per class the three seeds use the same images and differ only in initialisation and batch order (seed 42 gives back Model B exactly). t_95 is set from each run's own 2,000 real holdout images. Mean over the 3 seeds, lowest to highest seed in brackets. 7 unseen = mean over the 7 test generators that are not SD v1.4 (1,000 real + 1,000 fake each). All numbers in %, except the image counts and epochs.
+
+Mean over the 3 seeds (lowest-highest):
+
+| Images per class | Training images | Holdout accuracy | 7 unseen: accuracy at 0.5 | 7 unseen: accuracy at t_95 | 7 unseen: AP | 7 unseen: FPR of t_95 on real test images | Best epoch (mean) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1,000 | 2,000 | 95.2 (95.0-95.5) | 72.5 (72.4-72.6) | 71.9 (71.7-72.3) | 79.8 (79.6-80.2) | 7.1 (7.1-7.2) | 69 |
+| 2,500 | 5,000 | 96.4 (96.1-96.5) | 73.8 (73.3-74.6) | 73.9 (73.2-74.7) | 82.7 (82.0-83.7) | 7.1 (6.9-7.2) | 57 |
+| 5,000 | 10,000 | 97.1 (97.0-97.2) | 74.7 (74.0-75.1) | 75.3 (74.5-76.0) | 84.7 (83.9-85.3) | 6.6 (6.1-6.8) | 56 |
+| 10,000 | 20,000 | 97.5 (97.5-97.5) | 74.9 (74.4-75.6) | 76.5 (76.2-77.0) | 85.9 (85.5-86.5) | 6.7 (6.5-6.9) | 46 |
+| 18,000 | 36,000 | 97.7 (97.7-97.8) | 74.8 (74.5-75.1) | 77.0 (76.8-77.3) | 86.3 (86.1-86.8) | 7.1 (6.9-7.3) | 32 |
+
+Accuracy at t_95 per generator, mean over the 3 seeds:
+
+| Images per class | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean unseen (7) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 86.1 | 94.6 | 93.8 | 58.1 | 76.8 | 86.4 | 51.5 | 50.7 | 71.9 |
+| 2,500 | 86.8 | 95.7 | 95.0 | 60.1 | 79.8 | 89.1 | 53.2 | 53.1 | 73.9 |
+| 5,000 | 87.4 | 96.2 | 95.9 | 61.1 | 81.6 | 90.0 | 55.8 | 55.5 | 75.3 |
+| 10,000 | 87.8 | 96.4 | 96.2 | 61.7 | 82.7 | 91.6 | 57.7 | 57.9 | 76.5 |
+| 18,000 | 87.5 | 96.2 | 96.1 | 62.3 | 83.1 | 92.0 | 58.9 | 59.0 | 77.0 |
+
+AP per generator, mean over the 3 seeds:
+
+| Images per class | midjourney | sdv14 | sdv15 | adm | glide | wukong | vqdm | biggan | mean unseen (7) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1,000 | 94.9 | 98.6 | 98.5 | 68.4 | 88.2 | 94.5 | 57.1 | 57.2 | 79.8 |
+| 2,500 | 95.5 | 99.1 | 99.0 | 72.4 | 90.3 | 96.0 | 62.2 | 63.3 | 82.7 |
+| 5,000 | 95.7 | 99.3 | 99.3 | 74.1 | 91.5 | 96.6 | 67.3 | 68.7 | 84.7 |
+| 10,000 | 95.8 | 99.4 | 99.4 | 74.6 | 92.0 | 97.0 | 70.2 | 72.3 | 85.9 |
+| 18,000 | 95.7 | 99.5 | 99.4 | 74.7 | 92.2 | 97.2 | 71.4 | 73.6 | 86.3 |
+
 ## Model D v1 (simplified): settings tried
 
 Kept dimensions = mask value above 0.5. Holdout = 4,000 SD v1.4 images (used to choose); the mean columns are the test results over 8 generators (not used to choose).

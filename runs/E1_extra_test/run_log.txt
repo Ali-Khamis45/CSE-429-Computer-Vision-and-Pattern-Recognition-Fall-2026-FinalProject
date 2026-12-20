@@ -1,0 +1,26 @@
+2026-12-20 07:54  device NVIDIA GeForce RTX 3050 Ti Laptop GPU
+  chatgpt      50 images read, 0 skipped, 0 with a rotation note; shorter side median 1024 px
+  gemini       50 images read, 0 skipped, 0 with a rotation note; shorter side median 1752 px
+  RealCOCO    200 images read, 0 skipped, 0 with a rotation note; shorter side median 428 px
+  RealCOCO_object  200 images read, 0 skipped, 0 with a rotation note; shorter side median 428 px
+  RealImageNet  200 images read, 0 skipped, 0 with a rotation note; shorter side median 375 px
+as_is: all 700 images already saved
+size_matched: all 700 images already saved
+
+as_is (images as they are), in %, at 0.5 / t_95 / t_99:
+  A          chatgpt 52/78/46   gemini 46/76/38   RealCOCO 1/8/1   RealCOCO_object 3/6/2   RealImageNet 2/6/2
+  B          chatgpt 98/100/92   gemini 92/96/76   RealCOCO 8/11/4   RealCOCO_object 2/5/1   RealImageNet 6/8/2
+  C          chatgpt 18/100/94   gemini 20/100/94   RealCOCO 0/12/5   RealCOCO_object 0/8/3   RealImageNet 0/3/1
+  D v1       chatgpt 100/100/96   gemini 88/96/72   RealCOCO 8/11/3   RealCOCO_object 3/6/2   RealImageNet 5/8/2
+  D v2       chatgpt 96/96/90   gemini 86/92/72   RealCOCO 8/14/3   RealCOCO_object 2/7/0   RealImageNet 2/7/2
+  D v2 + aug chatgpt 94/98/90   gemini 90/96/80   RealCOCO 4/14/2   RealCOCO_object 2/4/0   RealImageNet 4/8/2
+  B + aug    chatgpt 96/100/94   gemini 98/100/84   RealCOCO 6/12/2   RealCOCO_object 2/5/1   RealImageNet 6/10/2
+
+size_matched (shorter side reduced to 1024 px first (never enlarged)), in %, at 0.5 / t_95 / t_99:
+  A          chatgpt 50/78/46   gemini 40/74/36   RealCOCO 1/8/1   RealCOCO_object 3/6/2   RealImageNet 2/6/2
+  B          chatgpt 98/100/92   gemini 94/96/76   RealCOCO 8/11/4   RealCOCO_object 2/5/1   RealImageNet 6/8/2
+  C          chatgpt 16/100/94   gemini 34/100/94   RealCOCO 0/12/5   RealCOCO_object 0/8/3   RealImageNet 0/3/1
+  D v1       chatgpt 100/100/96   gemini 92/96/70   RealCOCO 8/11/3   RealCOCO_object 3/6/2   RealImageNet 5/8/2
+  D v2       chatgpt 96/96/90   gemini 88/92/76   RealCOCO 8/14/3   RealCOCO_object 2/7/0   RealImageNet 2/7/2
+  D v2 + aug chatgpt 94/98/88   gemini 90/96/80   RealCOCO 4/14/2   RealCOCO_object 2/4/0   RealImageNet 4/8/2
+  B + aug    chatgpt 96/100/92   gemini 96/100/86   RealCOCO 6/12/2   RealCOCO_object 2/5/1   RealImageNet 6/10/2
