@@ -1,7 +1,12 @@
 # Frontend (React + Vite)
 
-The web app of the demo: Detect, Compare, Results and How it works. It talks only to the
-backend in `app/backend/` through `/api`. Fully offline: no CDNs, the fonts are bundled.
+The web app of the demo: Detect, Compare, Results, How it works and the Sample library. It talks
+only to the backend in `app/backend/` through `/api`. Fully offline: no CDNs, the fonts
+(Instrument Serif, IBM Plex Sans, IBM Plex Mono) are bundled with `@fontsource`.
+
+The look: seven colours and three typefaces, all listed in `src/styles/tokens.css`. Teal means
+"real" and the things you can click; the warm colour is used only for an "AI-generated" verdict
+and for the heatmap. Screenshots of every page at 1920 x 1080 and 1366 x 768 are in `screenshots/`.
 
 ## Run the dev server
 
@@ -16,7 +21,7 @@ npm run dev        # http://localhost:5173
 
 | Setting | What happens |
 |---|---|
-| `VITE_USE_MOCK=true` | The dev server answers `/api` itself with fake responses that follow the API contract. The badge in the corner shows **MOCK**. |
+| `VITE_USE_MOCK=true` | The dev server answers `/api` itself with fake responses that follow the API contract. The status line at the bottom of the sidebar shows **MOCK**. |
 | `VITE_USE_MOCK=false` | The dev server forwards `/api` to the backend at `BACKEND_URL` (default `http://localhost:8000`). |
 
 To switch without editing `.env`, put the line in `.env.local` (not in git), or in PowerShell:
@@ -42,12 +47,14 @@ only needs to serve `dist/index.html` at `/` and the files in `dist/assets/`.
 
 ## Demo tips
 
-- `#/?img=<gallery id>` opens a gallery image on Detect, `#/?img=<id>&hm=1` also shows its heatmap,
-  `#/compare?img=<id>` opens it on Compare. Bookmark the examples you want to show.
-- The badge in the top right polls `/api/health` every 10 s (every 3 s while the backend is down): GPU
+- `#/?img=<gallery id>` opens a gallery image on Detect (the heatmap starts by itself after the
+  prediction), `#/compare?img=<id>` opens it on Compare. Bookmark the examples you want to show.
+  The Sample library (`#/library`) lists every gallery image; the switch at its top chooses whether
+  a picked image opens on Detect or on Compare.
+- The status line at the bottom of the sidebar polls `/api/health` every 10 s (every 3 s while the backend is down): GPU
   or CPU, and which of A, B, C are loaded. **MOCK** means the answers are fake (dev server with
   `VITE_USE_MOCK=true`).
-- If the backend stops, the page says so at once (red badge, "Can't reach the backend"), also for a
+- If the backend stops, the page says so at once (the status line turns into a dark block that says "Backend offline", and the page shows "Can't reach the backend"), also for a
   gallery image picked while it is down. When `/api/health` answers again, the page redoes what
   failed by itself (prediction, heatmap, gallery, tables): no need to click "Try again".
 - Paste works anywhere on Detect and Compare (`Ctrl+V`), for example a screenshot.
@@ -56,9 +63,9 @@ only needs to serve `dist/index.html` at `/` and the files in `dist/assets/`.
 
 | Symptom | Cause |
 |---|---|
-| "Can't reach the backend" and a red badge | The backend is not running on `BACKEND_URL`, or `VITE_USE_MOCK=false` was set before it started. Start it; the page recovers by itself within a few seconds. |
+| "Can't reach the backend" and "Backend offline" in the sidebar | The backend is not running on `BACKEND_URL`, or `VITE_USE_MOCK=false` was set before it started. Start it; the page recovers by itself within a few seconds. |
 | Port 5173 is already in use | Another dev server is running; the port is fixed (`strictPort`) so the proxy and bookmarks stay valid. |
-| Badge says MOCK during the demo | `VITE_USE_MOCK=true` in `.env` or `.env.local`; set it to `false` and restart `npm run dev`, or use the build served by the backend. |
+| The sidebar says MOCK during the demo | `VITE_USE_MOCK=true` in `.env` or `.env.local`; set it to `false` and restart `npm run dev`, or use the build served by the backend. |
 
 ## What the frontend expects from the backend
 
@@ -82,7 +89,10 @@ The contract is the one agreed for the project. Points the frontend relies on, b
 - **`GET /api/results`** tables: `columns` is a list of names, `rows` a list of lists in the same
   order (lists of objects keyed by column also work). Empty cells are `null`. Numbers can be numbers
   or strings; strings are shown as they are. If the first column is `Part` (T5, T6), rows are grouped
-  by it and columns that are empty in a whole group are hidden.
+  by it and columns that are empty in a whole group are hidden. The page shows one part at a time;
+  the numbered list above the table switches between them. The chart in step 5 of "How it works"
+  reads Model C's rows of the parts "Accuracy at the usual threshold 0.5 ..." and "Accuracy at t_95"
+  of T5; if they are missing, the chart is left out.
 
 ## API: /api/about shape
 
@@ -110,7 +120,7 @@ Percentages are in % (81.2, not 0.812).
 | 4 Models | `models[]` | object | One entry per model, A to D |
 | | `models[].id` | string | `"A"` |
 | | `models[].name` | string | Full label as in the project's tables (`"B: linear probe on frozen CLIP (UnivFD-style)"`): used in tables |
-| | `models[].short_name` | string | Name for the screen (`"C · CLIP + LoRA"`, the dot is U+00B7): used in sentences, on the Compare cards and above the Detect verdict |
+| | `models[].short_name` | string | Name for the screen (`"C · CLIP + LoRA"`, the dot is U+00B7): used in sentences, in the Compare rows and under the Detect result |
 | | `models[].input` | string | `"pixels"` or `"CLIP features"` |
 | | `models[].in_demo` | bool | Loaded in this demo |
 | | `models[].unseen_acc_05`, `.unseen_acc_t95` | number | Mean accuracy on the unseen generators at 0.5 and at t_95 |

@@ -1,0 +1,128 @@
+/* On the teal slab everything is drawn in the page ink: the only pair with enough contrast. */
+.side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 1.6rem 1.15rem 1.5rem;
+  background: var(--teal);
+  color: var(--ink);
+}
+
+.side__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.35rem;
+  font-family: var(--font-serif);
+  font-size: 2.2rem;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.side__mark { flex: none; width: 3.3rem; height: 1.95rem; overflow: visible; }
+.side__mark path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+
+.side__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: clamp(3rem, 11vh, 7.25rem);
+}
+.side__link {
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+  min-height: 4rem;
+  padding: 0 1.05rem;
+  border-radius: var(--radius);
+  font-size: 1.5rem;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 160ms ease;
+}
+.side__link svg { flex: none; width: 1.95rem; height: 1.95rem; }
+@media (hover: hover) and (pointer: fine) {
+  .side__link:hover { background: rgb(11 19 43 / 0.1); }
+}
+/* The page you are on is cut out of the slab: page ink, page text. */
+.side__link[aria-current='page'] {
+  background: var(--ink);
+  color: var(--text);
+  font-weight: 600;
+}
+.side__link[aria-current='page'] svg { color: var(--teal); }
+.side :focus-visible { outline-color: var(--ink); }
+
+.side__rule {
+  width: calc(100% - 2.1rem);
+  height: 1px;
+  margin: clamp(1.25rem, 5vh, 3.25rem) auto clamp(0.75rem, 2.5vh, 1.75rem);
+  border: 0;
+  background: var(--ink);
+  opacity: 0.55;
+}
+
+.side__foot {
+  margin-top: auto;
+  padding: 0 0.35rem;
+}
+.side__course {
+  margin-top: 0.9rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.side__course span { margin: 0 0.5em; opacity: 0.55; }
+
+/* ---------- backend status ---------- */
+.status { white-space: nowrap; }
+.status__line {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.2rem;
+  font-weight: 500;
+}
+.status__dot {
+  flex: none;
+  width: 0.72rem;
+  height: 0.72rem;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.status--up .status__dot { background: var(--ink); }
+.status__models {
+  display: flex;
+  gap: 0.55em;
+  margin-top: 0.3rem;
+  padding-left: 1.32rem; /* under the label, past the dot */
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: 500;
+}
+.status__models b { font-weight: 600; }
+.status__models .is-off { font-weight: 400; text-decoration: line-through; }
+.status__mock {
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+/* Offline is the one state that must be seen from across the room: an ink block, warm text. */
+.status--down,
+.status--warn {
+  margin: 0 -0.35rem;
+  padding: 0.6rem 0.7rem;
+  background: var(--ink);
+  color: var(--warm);
+}
+.status--down .status__dot,
+.status--warn .status__dot { border-color: var(--warm); }
+.status--warn .status__dot { background: var(--warm); }

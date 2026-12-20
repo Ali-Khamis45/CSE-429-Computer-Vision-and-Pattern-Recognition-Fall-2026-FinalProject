@@ -1,8 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, isAbort } from '../api/client.js'
+// Results: the tables and figures of the report, as GET /api/results sends them.
+// Nothing on this page is typed by hand except the page title and the lead.
+import { useEffect, useRef, useState } from 'react'
 import { DataTable } from '../components/DataTable.jsx'
 import { ErrorBanner } from '../components/ErrorBanner.jsx'
-import { useOnReconnect } from '../state/health.jsx'
+import { Headline } from '../components/Headline.jsx'
+import { Rich } from '../components/Rich.jsx'
+import { Serif } from '../components/Serif.jsx'
+import { scrollToId, splitShortName } from '../lib/format.js'
+import { useAbout } from '../state/about.js'
+import { useResults } from '../state/results.js'
 import './Results.css'
 
 const ORDER = ['T1', 'T2', 'T5', 'T6']
@@ -31,114 +37,150 @@ function splitCaption(key, caption = '') {
   return { title: title || `Table ${key}`, details }
 }
 
-let cached = null
+// "modelC_clip_lora_loss_curve.png" belongs to Model C. The caption starts with the model
+// ("C: CLIP ViT-L/14 + LoRA. Loss curve of the training."): the rest is what the figure shows.
+function splitFigure(f) {
+  const letter = /^model([A-Z])/.exec(f.name ?? '')?.[1] ?? ''
+  const m = /^(.*?)\.\s+(.+)$/.exec(f.caption ?? '')
+  const who = m ? m[1] : ''
+  const variant = /^([A-Z][^:]*):/.exec(who)?.[1] ?? ''
+  return { letter, who, variant, what: m ? m[2] : f.caption || f.name }
+}
 
 export function Results() {
-  const [data, setData] = useState(cached)
-  const [error, setError] = useState(null)
-  const [attempt, setAttempt] = useState(0)
+  const { data, error, retry } = useResults()
+  const about = useAbout()
   const [zoom, setZoom] = useState(null)
 
-  useEffect(() => {
-    if (cached && attempt === 0) return undefined
-    const ctrl = new AbortController()
-    setError(null)
-    api
-      .results({ signal: ctrl.signal })
-      .then((d) => {
-        if (!d || typeof d.tables !== 'object') throw new Error('bad results')
-        cached = d
-        setData(d)
-      })
-      .catch((err) => !isAbort(err) && setError(err))
-    return () => ctrl.abort()
-  }, [attempt])
-
-  const retry = useCallback(() => setAttempt((n) => n + 1), [])
-  useOnReconnect(() => {
-    if (error?.kind === 'offline') retry()
-  })
   const keys = data ? [...ORDER.filter((k) => data.tables[k]), ...Object.keys(data.tables).filter((k) => !ORDER.includes(k))] : []
+  const tables = keys.map((k) => ({ key: k, table: data.tables[k], ...splitCaption(k, data.tables[k].caption) }))
   const figures = Array.isArray(data?.figures) ? data.figures : []
 
-  const jump = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  // figures grouped by model letter, in the order they arrive
+  const byModel = []
+  for (const f of figures) {
+    const info = splitFigure(f)
+    let g = byModel.find((x) => x.letter === info.letter)
+    if (!g) byModel.push((g = { letter: info.letter, items: [] }))
+    g.items.push({ ...f, ...info })
+  }
+  // A figure of a variant of the model ("B + aug", "D v1", "... on the original files") says so
+  // above its caption; a figure of the model itself (variant = the letter alone) does not.
+  for (const g of byModel) {
+    const base = g.items.find((f) => f.variant === g.letter)?.who
+    for (const f of g.items) {
+      if (f.who === base) f.note = ''
+      else if (base && f.who.startsWith(base)) f.note = f.who.slice(base.length).replace(/^[\s,]+/, '')
+      else f.note = f.who
+    }
+  }
+  const modelName = (letter) => {
+    const m = (about?.models ?? []).find((x) => String(x.id).startsWith(letter))
+    return m?.short_name ? splitShortName(m.short_name, letter).name : ''
+  }
 
   return (
-    <div className="page results">
-      <header className="results__head">
-        <p className="micro">Results</p>
-        <h1 className="page-title">Tables and figures</h1>
-        <p className="page-lead">
-          Every number on this page comes from the backend (<span className="mono">GET /api/results</span>), which
-          reads the tables the report scripts rebuilt from the run folders.
-        </p>
+    <div className="doc results">
+      <header className="doc__top">
+        <div>
+          <Headline lead="Tables and" accent="figures." size="l" />
+          <p className="doc__lead">
+            Everything below is read from <code>GET /api/results</code>: the tables and plots that the report scripts
+            rebuilt from the run folders. Nothing is typed in by hand.
+          </p>
+        </div>
+        {data && (
+          <ul className="toc" aria-label="On this page">
+            {tables.map((t) => (
+              <li key={t.key}>
+                <button type="button" onClick={() => scrollToId(`table-${t.key}`)}>
+                  <span className="toc__key">{t.key}</span>
+                  <span className="toc__name">{shortTitle(t.title)}</span>
+                  <span />
+                </button>
+              </li>
+            ))}
+            {figures.length > 0 && (
+              <li>
+                <button type="button" onClick={() => scrollToId('figures')}>
+                  <span className="toc__key">Fig</span>
+                  <span className="toc__name">Figures</span>
+                  <span className="toc__n">{figures.length}</span>
+                </button>
+              </li>
+            )}
+          </ul>
+        )}
       </header>
 
       {error && <ErrorBanner error={error.kind ? error : { message: 'The results could not be read.' }} onRetry={retry} />}
-      {!data && !error && <p className="results__loading">Loading the results…</p>}
+      {!data && !error && <p className="doc__msg">Loading the results…</p>}
 
-      {data && (
-        <>
-          <nav className="results__nav" aria-label="Jump to">
-            {keys.map((k) => (
-              <button key={k} type="button" className="chip" onClick={() => jump(`table-${k}`)}>
-                {k}
-              </button>
-            ))}
-            {figures.length > 0 && (
-              <button type="button" className="chip" onClick={() => jump('figures')}>
-                Figures
-              </button>
+      {tables.map((t) => (
+        <section key={t.key} id={`table-${t.key}`} className="rsec">
+          <header className="rsec__head">
+            <span className="rsec__key" aria-hidden="true">
+              {t.key}
+            </span>
+            <h2>
+              <span className="visually-hidden">Table {t.key}: </span>
+              <Serif text={t.title} />
+            </h2>
+            {t.details && (
+              <details className="rsec__details">
+                <summary>How to read this table</summary>
+                <p>
+                  <Rich text={t.details} />
+                </p>
+              </details>
             )}
-          </nav>
+          </header>
+          <DataTable table={t.table} label={`Table ${t.key}`} />
+        </section>
+      ))}
 
-          {keys.map((k) => {
-            const table = data.tables[k]
-            const { title, details } = splitCaption(k, table.caption)
-            return (
-              <section key={k} id={`table-${k}`} className="results__section">
-                <div className="results__title">
-                  <span className="results__key mono">{k}</span>
-                  <h2>{title}</h2>
-                </div>
-                {details && (
-                  <details className="results__details">
-                    <summary>What this table shows</summary>
-                    <p>{details}</p>
-                  </details>
-                )}
-                <DataTable table={table} label={`Table ${k}`} />
-              </section>
-            )
-          })}
-
-          {figures.length > 0 && (
-            <section id="figures" className="results__section">
-              <div className="results__title">
-                <span className="results__key mono">Fig</span>
-                <h2>Figures</h2>
-              </div>
-              <ul className="results__figs">
-                {figures.map((f) => (
+      {figures.length > 0 && (
+        <section id="figures" className="rsec">
+          <header className="rsec__head">
+            <span className="rsec__key" aria-hidden="true">
+              Fig
+            </span>
+            <h2>Figures</h2>
+          </header>
+          {byModel.map((g) => (
+            <div key={g.letter} className="figs">
+              <p className="figs__who">
+                <span className="figs__letter">{g.letter}</span>
+                {modelName(g.letter) && <span className="figs__name">{modelName(g.letter)}</span>}
+              </p>
+              <ul className="figs__list">
+                {g.items.map((f) => (
                   <li key={f.name}>
-                    <button type="button" className="fig" onClick={() => setZoom(f)}>
-                      <span className="fig__frame">
-                        <img src={f.url} alt={f.caption || f.name} loading="lazy" />
+                    <button type="button" className="fig" onClick={() => setZoom(f)} aria-label={`Enlarge: ${f.caption || f.name}`}>
+                      <span className="fig__paper">
+                        <img src={f.url} alt="" loading="lazy" />
                       </span>
-                      <span className="fig__cap">{f.caption || f.name}</span>
+                      <span className="fig__cap">
+                        {f.note && <b>{f.note.charAt(0).toUpperCase() + f.note.slice(1)}</b>}
+                        {f.what}
+                      </span>
                     </button>
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
-        </>
+            </div>
+          ))}
+        </section>
       )}
 
       <Lightbox figure={zoom} onClose={() => setZoom(null)} />
     </div>
   )
 }
+
+// The contents list has little room: "Cross-generator accuracy (%) (threshold 0.5) of all models"
+// is cut before the first bracket.
+const shortTitle = (title) => title.replace(/\s*\(.*$/, '')
 
 function Lightbox({ figure, onClose }) {
   const ref = useRef(null)
@@ -161,7 +203,7 @@ function Lightbox({ figure, onClose }) {
           <img src={figure.url} alt={figure.caption || figure.name} />
           <figcaption>
             <span>{figure.caption || figure.name}</span>
-            <button type="button" className="btn btn--ghost" onClick={onClose}>
+            <button type="button" className="btn btn--line" onClick={onClose}>
               Close
             </button>
           </figcaption>

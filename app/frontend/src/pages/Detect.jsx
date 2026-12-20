@@ -1,23 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError } from '../api/client.js'
+// Detect: one image, Model C, one verdict.
+//   empty  -> headline, collage of two gallery photos, "Choose an image"
+//   result -> verdict headline, Original and Occlusion map side by side, the three numbers
+// The occlusion map starts by itself as soon as there is a verdict.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ApiError, MESSAGES } from '../api/client.js'
+import { COLLAGE, Collage } from '../components/Collage.jsx'
+import { useDropArea } from '../components/DropArea.jsx'
 import { ErrorBanner } from '../components/ErrorBanner.jsx'
-import { Gallery } from '../components/Gallery.jsx'
-import { Gauge, GaugeLegend } from '../components/Gauge.jsx'
-import { HeatmapControls, HeatmapOverlay } from '../components/Heatmap.jsx'
-import { ImageStage } from '../components/ImageStage.jsx'
-import { VERDICT_LABEL, fmtInt, generatorName } from '../lib/format.js'
-import { useHeatmapExpectedMs, useShortNames } from '../state/about.js'
+import { Headline } from '../components/Headline.jsx'
+import { HeatmapLegend, HeatmapOverlay, HeatmapProgress } from '../components/Heatmap.jsx'
+import { IconArrow, IconUpload } from '../components/icons.jsx'
+import { Sticker } from '../components/Sticker.jsx'
+import { ACCEPTED_EXTENSIONS, MAX_UPLOAD_MB } from '../config.js'
+import { fmtInt, fmtLogit, splitShortName } from '../lib/format.js'
+import { explainDecision, explainTruth } from '../lib/verdict.js'
+import { useAbout, useHeatmapExpectedMs, useShortNames } from '../state/about.js'
 import { useHealth, useOnReconnect } from '../state/health.jsx'
 import { useHeatmap, usePrediction, useSelection } from '../state/selection.jsx'
-import { hashQuery, useGalleryDeepLink, useImageInput } from '../state/useImageInput.js'
+import { useGalleryDeepLink, useImageInput } from '../state/useImageInput.js'
 import './Detect.css'
 
 const MODEL = 'C'
 
-function deepLink() {
-  const q = hashQuery()
-  return { img: q.img, heatmap: q.hm === '1' }
-}
+// "JPG PNG WEBP BMP", from the same list the file check uses.
+const FORMATS = [...new Set(ACCEPTED_EXTENSIONS.map((e) => e.slice(1).toUpperCase().replace('JPEG', 'JPG')))]
 
 export function Detect() {
   const { selection } = useSelection()
@@ -25,50 +31,21 @@ export function Detect() {
   const prediction = usePrediction(MODEL)
   const { takeFile, pick, inputError, clearInputError } = useImageInput()
 
-  // Deep link: #/?img=<gallery id> opens that gallery image, &hm=1 also shows its heatmap.
-  const link = useRef(deepLink())
+  // Deep link: #/?img=<gallery id> opens that gallery image.
   useGalleryDeepLink(pick)
 
   const fresh = prediction.key === selection?.key
   const data = fresh && prediction.status === 'done' ? prediction.data : null
   const result = data?.results.find((r) => r.model === MODEL)
-  const loading = fresh && prediction.status === 'loading'
   let error = inputError ?? (fresh && prediction.status === 'error' ? prediction.error : null)
   if (data && !result) error = new ApiError('bad_response')
   const offline = health.phase === 'down' && !error
 
-  // ---------- heatmap ----------
+  // ---------- occlusion map: starts by itself after a prediction ----------
   const heatmap = useHeatmap(result ? data.image_id : null, MODEL)
-  const heatmapMs = useHeatmapExpectedMs(MODEL)
-  const [visible, setVisible] = useState(true)
-  const [opacity, setOpacity] = useState(0.7)
-  const [smooth, setSmooth] = useState(true)
-  const showHeatmap = useCallback(() => {
-    setVisible(true)
-    heatmap.run()
-  }, [heatmap])
-
   useEffect(() => {
-    if (link.current.heatmap && result && heatmap.status === 'idle' && selection?.item?.id === link.current.img) {
-      link.current.heatmap = false
-      showHeatmap()
-    }
-  }, [result, heatmap.status, selection, showHeatmap])
-
-  const overlay =
-    heatmap.status === 'done' && visible && data
-      ? (frame) => (
-          <HeatmapOverlay
-            frame={frame}
-            imageWidth={data.width}
-            imageHeight={data.height}
-            heatmap={heatmap.data}
-            opacity={opacity}
-            smooth={smooth}
-          />
-        )
-      : undefined
-
+    if (result && heatmap.status === 'idle') heatmap.run()
+  }, [result, heatmap.status, heatmap.key]) // eslint-disable-line react-hooks/exhaustive-deps
   const hmError = heatmap.status === 'error' ? heatmap.error : null
 
   // When the backend answers again, redo what failed because it was unreachable.
@@ -77,131 +54,327 @@ export function Detect() {
     else if (hmError?.kind === 'offline') heatmap.run()
   })
 
+  // ---------- taking a file: button, drop anywhere on the page, paste (in useImageInput) ----------
+  const drop = useDropArea(takeFile)
+  const browse = drop.browse
+
+  const banner = (
+    <>
+      {offline && <ErrorBanner error={new ApiError('offline')} />}
+      {error && (
+        <ErrorBanner
+          error={error}
+          onRetry={!inputError && error.kind !== 'bad_request' ? prediction.retry : undefined}
+          onDismiss={inputError ? clearInputError : undefined}
+        />
+      )}
+    </>
+  )
+
   return (
-    <div className="detect">
-      <div className="detect__main">
-        <div className="detect__stage">
-          <div className="detect__stage-box">
-            <ImageStage
-              selection={selection}
-              onFile={takeFile}
-              busy={loading || heatmap.status === 'loading'}
-              overlay={overlay}
-            />
-          </div>
+    <div className={`detect droparea ${drop.dragging ? 'is-dragging' : ''}`} {...drop.dropProps}>
+      {selection ? (
+        <Result
+          selection={selection}
+          data={data}
+          result={result}
+          failed={Boolean(error) && !inputError}
+          banner={banner}
+          heatmap={heatmap}
+          hmError={hmError}
+          onRetryMap={hmError?.kind === 'not_found' ? prediction.retry : heatmap.run}
+          browse={browse}
+        />
+      ) : (
+        <Empty banner={banner} browse={browse} pick={pick} />
+      )}
 
-          {result && (
-            <div className="detect__heatmap">
-              {hmError && (
-                <ErrorBanner
-                  error={hmError}
-                  onRetry={hmError.kind === 'not_found' ? prediction.retry : heatmap.run}
-                  retryLabel={hmError.kind === 'not_found' ? 'Measure again' : 'Try again'}
-                />
-              )}
-              <HeatmapControls
-                state={heatmap}
-                expectedMs={heatmapMs}
-                visible={visible}
-                onShow={showHeatmap}
-                onToggle={() => setVisible((v) => !v)}
-                opacity={opacity}
-                onOpacity={setOpacity}
-                smooth={smooth}
-                onSmooth={setSmooth}
-              />
-            </div>
-          )}
-        </div>
-
-        <aside className="detect__panel" aria-live="polite">
-          {offline && <ErrorBanner error={new ApiError('offline')} />}
-          {error && (
-            <ErrorBanner
-              error={error}
-              onRetry={!inputError && error.kind !== 'bad_request' ? prediction.retry : undefined}
-              onDismiss={inputError ? clearInputError : undefined}
-            />
-          )}
-
-          <Readout result={result} data={data} selection={selection} loading={loading} />
-        </aside>
-      </div>
-
-      <div className="detect__gallery">
-        <Gallery selectedId={selection?.kind === 'gallery' ? selection.item.id : null} onPick={pick} />
-      </div>
+      {drop.hint}
+      {drop.input}
     </div>
   )
 }
 
-function Readout({ result, data, selection, loading }) {
-  const verdict = result?.verdict_at_t95
-  const differs = result && result.verdict_at_05 !== verdict
-  const truth = selection?.kind === 'gallery' ? selection.item : null
+/* ------------------------------------------------------------------ empty */
+
+function Empty({ banner, browse, pick }) {
+  const [collage, setCollage] = useState(null)
+  return (
+    <>
+      <header className="detect__head">
+        <Headline lead="Real or" accent="imagined?" size="xl" />
+        <p className="detect__sub">Check whether a photo was made with AI.</p>
+      </header>
+
+      <div className="detect__collage">
+        <Collage onPick={pick} onReady={setCollage} />
+      </div>
+
+      {banner}
+
+      <footer className="start">
+        <button type="button" className="btn btn--big" onClick={browse}>
+          <IconUpload />
+          Choose an image
+        </button>
+        <div className="start__how">
+          <p>
+            Drop a file here or paste with <kbd>Ctrl</kbd> + <kbd>V</kbd>
+          </p>
+          <p className="start__formats">
+            {FORMATS.map((f) => (
+              <span key={f}>{f}</span>
+            ))}
+            <span className="start__slash" aria-hidden="true">/</span>
+            <span>{MAX_UPLOAD_MB} MB max</span>
+          </p>
+        </div>
+        {collage?.shown && (
+          <p className="start__note">
+            <b aria-hidden="true">*</b>
+            One of these {collage.asPlanned ? COLLAGE.subject : 'photos'} is not real. Click a photo to check it.
+          </p>
+        )}
+      </footer>
+    </>
+  )
+}
+
+/* ------------------------------------------------------------------ result */
+
+function Result({ selection, data, result, failed, banner, heatmap, hmError, onRetryMap, browse }) {
   const names = useShortNames()
+  const verdict = result?.verdict_at_t95
+  const why = result ? explainDecision(result) : null
+  const truth = result ? explainTruth(selection, verdict) : null // null for uploads
 
   return (
-    <div className={`readout ${verdict ? `readout--${verdict}` : 'readout--empty'}`}>
-      <p className="micro readout__kicker">
-        Model {names[MODEL]} · threshold <span className="mono">t_95</span>
-      </p>
-
-      <div className="readout__verdict-box">
+    <>
+      <header className="detect__head detect__head--result">
         {result ? (
-          <p className="verdict" key={data.image_id}>
-            {VERDICT_LABEL[verdict]}
-          </p>
+          <Headline
+            key={data.image_id}
+            lead="Likely"
+            accent={verdict === 'fake' ? 'AI-generated.' : 'real.'}
+            tone={verdict === 'fake' ? 'warm' : 'teal'}
+            underline
+          />
+        ) : failed ? (
+          <Headline lead="No" accent="verdict." tone="quiet" />
         ) : (
-          <p className="verdict verdict--placeholder">{loading ? 'Measuring…' : selection ? '' : 'Real or AI?'}</p>
+          <Headline lead="Checking the" accent="image…" tone="quiet" />
         )}
-      </div>
+        <button type="button" className="btn btn--line detect__new" onClick={browse}>
+          <IconUpload />
+          New image
+        </button>
+      </header>
 
-      <p className="readout__alt">
-        {differs ? (
-          <>
-            At the usual threshold 0.5 it would say <b>{VERDICT_LABEL[result.verdict_at_05]}</b>.
-          </>
-        ) : result ? (
-          <>Both thresholds agree.</>
-        ) : (
-          <>The verdict of Model C appears here.</>
-        )}
-      </p>
+      {banner}
 
-      <div className="readout__gauge">
-        <div className="readout__gauge-head">
-          <span className="micro">Logit (raw model output)</span>
-        </div>
-        <Gauge logit={result?.logit} t95={result?.t_95} verdict={verdict} />
-        <GaugeLegend />
-      </div>
+      <Stage
+        selection={selection}
+        data={data}
+        result={result}
+        heatmap={heatmap}
+        hmError={hmError}
+        onRetryMap={onRetryMap}
+      />
 
-      {result && (
-        <dl className="readout__facts">
-          {truth && (
-            <div>
-              <dt className="micro">Ground truth</dt>
-              <dd>
-                {truth.label === 'real' ? 'Real photo' : `AI-generated · ${generatorName(truth.generator)}`}
-                <span className={`readout__check ${truth.label === verdict ? 'is-right' : 'is-wrong'}`}>
-                  {truth.label === verdict ? '✓ model is right' : '✗ model is wrong'}
-                </span>
-              </dd>
-            </div>
-          )}
+      <footer className="strip" aria-live="polite">
+        <dl className="strip__stats">
           <div>
-            <dt className="micro">Image</dt>
-            <dd className="mono">
-              {data.width} × {data.height} px
-            </dd>
+            <dt className="label">Model</dt>
+            <dd>{splitShortName(names[MODEL], MODEL).name}</dd>
           </div>
           <div>
-            <dt className="micro">Time</dt>
-            <dd className="mono">{fmtInt(data.time_ms)} ms</dd>
+            <dt className="label">Raw logit</dt>
+            <dd>{result ? fmtLogit(result.logit) : '…'}</dd>
+          </div>
+          <div>
+            <dt className="label">
+              Threshold{' '}
+              <span className="strip__t95">
+                t<sub>95</sub>
+              </span>
+            </dt>
+            <dd>{result ? fmtLogit(result.t_95) : '…'}</dd>
           </div>
         </dl>
-      )}
+        <a className="btn strip__go" href="#/compare">
+          Compare models
+          <IconArrow />
+        </a>
+        <p className="strip__why">
+          {why ? (
+            <>
+              <span className="strip__main">
+                {why.where} {why.at05}
+              </span>{' '}
+              {truth && <span className={truth.right ? '' : 'strip__wrong'}>{truth.text}</span>}
+            </>
+          ) : failed ? (
+            'The numbers appear once the model has answered.'
+          ) : (
+            'Model C is reading the image.'
+          )}
+        </p>
+      </footer>
+    </>
+  )
+}
+
+/* Size of the image inside each frame, in screen pixels, so both frames fit the space that is left.
+   The notes go either in the margin on the right (side) or in a row under the frames (below):
+   whichever leaves the larger picture. */
+function layout(box, natural, rem) {
+  const pad = 0.4 * rem // frame padding, each side
+  const gap = 1.6 * rem
+  const top = 0.9 * rem // the tag hangs over the top edge
+  const fit = (maxW, maxH) => {
+    const scale = Math.max(0, Math.min(maxW / natural.w, maxH / natural.h, 5))
+    return { w: Math.max(1, Math.floor(natural.w * scale)), h: Math.max(1, Math.floor(natural.h * scale)) }
+  }
+  const height = box.h - top - 2 * pad
+  const side = fit((box.w - 15 * rem - 2 * gap) / 2 - 2 * pad, height)
+  const below = fit((box.w - gap) / 2 - 2 * pad, height - 7.2 * rem)
+  return side.w >= below.w ? { ...side, side: true } : { ...below, side: false }
+}
+
+function Stage({ selection, data, result, heatmap, hmError, onRetryMap }) {
+  const ref = useRef(null)
+  const [box, setBox] = useState(null)
+  const [natural, setNatural] = useState(null)
+  const [broken, setBroken] = useState(false)
+  const [reload, setReload] = useState(0)
+  const [opacity, setOpacity] = useState(0.85)
+  const { recheck } = useHealth()
+  const about = useAbout()
+  const expectedMs = useHeatmapExpectedMs(MODEL)
+
+  // A gallery image comes from the backend, so if it does not load the backend is the likely
+  // cause (an upload is shown from memory and never needs it).
+  const fromBackend = selection.kind === 'gallery'
+  useOnReconnect(() => {
+    if (broken && fromBackend) {
+      setBroken(false)
+      setNatural(null)
+      setReload((n) => n + 1)
+    }
+  })
+
+  useLayoutEffect(() => {
+    const ro = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setBox({ w: width, h: height })
+    })
+    ro.observe(ref.current)
+    return () => ro.disconnect()
+  }, [])
+
+  useEffect(() => {
+    setNatural(null)
+    setBroken(false)
+  }, [selection.url])
+
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  const lay = natural && box ? layout(box, natural, rem) : null
+  const src = reload ? `${selection.url}${selection.url.includes('?') ? '&' : '?'}reload=${reload}` : selection.url
+  const alt = fromBackend ? `Gallery image ${selection.item.id}` : `Uploaded image ${selection.name}`
+
+  const positions = Number(about?.heatmap?.positions) || 225
+  const passed = Array.isArray(about?.heatmap?.passes_deletion_test) && about.heatmap.passes_deletion_test.includes(MODEL)
+  const mapDone = heatmap.status === 'done' && data
+
+  return (
+    <div className="plates" ref={ref}>
+      <div
+        className={`plates__inner ${lay?.side ? 'plates__inner--side' : 'plates__inner--below'}`}
+        style={lay ? { '--iw': `${lay.w}px`, '--ih': `${lay.h}px` } : { visibility: 'hidden' }}
+      >
+        <figure className="frame">
+          <figcaption className="tag">
+            <span>01</span>Original
+          </figcaption>
+          <div className="frame__img">
+            {broken ? (
+              <p className="frame__broken" role="status">
+                {fromBackend ? MESSAGES.offline : "This browser can't display the image. The models can still read it."}
+              </p>
+            ) : (
+              <img
+                key={src}
+                src={src}
+                alt={alt}
+                draggable={false}
+                onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
+                onError={() => {
+                  setBroken(true)
+                  setNatural({ w: 4, h: 3 })
+                  if (fromBackend) recheck()
+                }}
+              />
+            )}
+          </div>
+        </figure>
+
+        {result && !broken && (
+          <figure className="frame frame--map">
+            <figcaption className="tag">
+              <span>02</span>Occlusion map
+            </figcaption>
+            <div className="frame__img">
+              <img src={src} alt="" draggable={false} />
+              {mapDone && lay && (
+                <HeatmapOverlay
+                  frame={lay}
+                  imageWidth={data.width}
+                  imageHeight={data.height}
+                  heatmap={heatmap.data}
+                  opacity={opacity}
+                />
+              )}
+              {heatmap.status === 'loading' && (
+                <HeatmapProgress startedAt={heatmap.startedAt} expectedMs={expectedMs} positions={positions} />
+              )}
+            </div>
+            <Sticker className="frame__sticker" />
+          </figure>
+        )}
+
+        {result && !broken && (
+          <aside className="notes">
+            {hmError && (
+              <ErrorBanner
+                error={hmError}
+                onRetry={onRetryMap}
+                retryLabel={hmError.kind === 'not_found' ? 'Check again' : 'Try again'}
+              />
+            )}
+            {mapDone && <HeatmapLegend data={heatmap.data} opacity={opacity} onOpacity={setOpacity} />}
+            <p className="notes__foot">
+              <b aria-hidden="true">*</b>
+              The map comes from occlusion: {positions} patches are covered one at a time and the score is read
+              again.{passed && ' It is the method that passed our deletion test.'}
+            </p>
+            <dl className="notes__facts">
+              <dt>Image</dt>
+              <dd>
+                {data.width} × {data.height} px
+              </dd>
+              <dt>Prediction</dt>
+              <dd>{fmtInt(Math.round(data.time_ms))} ms</dd>
+              {mapDone && Number.isFinite(heatmap.data.time_ms) && (
+                <>
+                  <dt>Map</dt>
+                  <dd>{(heatmap.data.time_ms / 1000).toFixed(1)} s</dd>
+                </>
+              )}
+            </dl>
+          </aside>
+        )}
+      </div>
     </div>
   )
 }
+
