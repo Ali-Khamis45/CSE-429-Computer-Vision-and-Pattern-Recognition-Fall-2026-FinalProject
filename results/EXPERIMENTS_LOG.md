@@ -387,3 +387,20 @@ Scripts: `scripts/heatmaps.py`, `src/heatmaps.py`. Table: `results/tables/T6_fai
 - **Hypotheses:** 1 holds; 2 holds for A and C, B moves −2.2 (just over, within noise); 3 wrong (A on SD v1.4: −1.2 at JPEG 50, −4.3 at blur 2); 4 wrong (B loses the most); 5 wrong (C gains at `t_95`; by AP and TPR at 5% FPR it loses less than B under blur 2); 6 wrong for blur (FPR 11 to 35% for all three), holds for JPEG and down50; 7 holds; 8 mixed (holds for B at JPEG 50, wrong under blur).
 - **Something we did not expect, checked from the saved logits** (`scripts/robustness_size_check.py`, written after the run for this check; output `runs/E3_robustness/size_check.txt`): Model C's real-photo logits hardly move (median −9.0 clean, −8.9 JPEG 50); its fake logits follow image size. Halving 1024 px Midjourney fakes to 512 px: median −3.1 -> 5.5; halving 512 px SD v1.4 fakes to 256 px: 8.0 -> −4.2. JPEG 50 raises C's false alarms only on small real photos (shorter side under 300 px, 372 photos: 4.3% -> 17.2%; 375 px and more: 4.9% -> 4.4%). Median shorter side: real 375 px; fakes 1024 (Midjourney), 512 (SD v1.4, SD v1.5, Wukong), 256 (ADM, GLIDE, VQDM), 128 (BigGAN). Reading: C's gain is a size cue of GenImage, not robustness. Not tested directly; a run with real photos resized to each generator's fake size would test it (not done, needs a new plan).
 - **Outputs:** `runs/E3_robustness/` (without `parts/`), T9, F10, K12, `docs/experiments/E_robustness.md`, README step 15.
+
+## 2026-12-20: Size test for Model C (part of Experiment 3), plan and hypotheses, written before the run
+- **Why:** Experiment 3 suggested that Model C's scores follow image size (real photos about 375 px; fakes 1024 px Midjourney, 512 px SD v1.4, SD v1.5, Wukong, 256 px ADM, GLIDE, VQDM, 128 px BigGAN). Nadeen asked for a direct test.
+- **Plan:** `scripts/size_test.py`, Models B and C at their clean-holdout `t_95`, nothing chosen.
+  - Arm R: the 1,000 real test photos of each generator, shorter side resized (bicubic, shape kept) to the size of that generator's fakes, paired with the fakes at their own size.
+  - Arm F: the 1,000 fakes of each generator, shorter side resized to 375 px, paired with the real photos at their own size.
+  - Conditions clean and JPEG 50; order resize -> condition -> JPEG 95 -> model preprocess. Images at their own size come from the saved Experiment 3 logits; a check re-scores 32 images per generator without resize and compares them with those logits.
+  - Sample size, decided from the timing test alone, before any result: all 1,000 per generator and arm if the estimate is 15 minutes or less, otherwise 500 per generator and arm drawn with seed 42.
+- **Native values (Model C, accuracy at `t_95`, T9):** clean ADM 54.2, GLIDE 81.7, VQDM 62.4, BigGAN 81.0 (mean 69.8); JPEG 50 ADM 75.5, GLIDE 94.6, VQDM 93.0 (gain over clean: mean +21.6). C's FPR at `t_95` on the real photos is 3.6% to 4.9% at their own size.
+- **Hypotheses (what we expect if the size cue is real):**
+  1. Arm R, clean, C: real photos resized to 256 px (ADM, GLIDE, VQDM) and 128 px (BigGAN) are called fake more often: FPR at `t_95` at least 10% on each of the four.
+  2. Arm R, clean, C: the mean accuracy at `t_95` on ADM, GLIDE, VQDM and BigGAN falls by at least 5 points when the real photos have the fakes' size.
+  3. Arm R, JPEG 50, C: with real photos at the fakes' size, the JPEG 50 gain on ADM, GLIDE and VQDM (native mean +21.6) shrinks to less than half.
+  4. Arm F, C: with the fakes of ADM, GLIDE and VQDM at 375 px, the JPEG 50 gain in TPR at `t_95` shrinks to less than half of the gain at their own size.
+  5. Arm R, clean, C: real photos resized to 512 px (SD v1.4, SD v1.5, Wukong; the size of the training fakes) reach an FPR at `t_95` above 10%. Least sure of the five.
+  6. Model B depends less on size: its mean change in FPR at `t_95` in arm R (clean, 8 generators, in absolute points) is less than half of Model C's.
+  7. If 1 to 3 hold, Model C's gain from `t_95` on ADM, GLIDE, VQDM and BigGAN (F11, K7) partly rests on the size gap; a note goes into F11 and K7.

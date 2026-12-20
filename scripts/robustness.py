@@ -151,14 +151,15 @@ class Models:
         self.model_a.eval()
 
     @torch.no_grad()
-    def logits(self, clip_x, cnn_x):
-        """{A, B, C: logits} for a batch of model inputs (any number of images)."""
+    def logits(self, clip_x, cnn_x=None):
+        """{A, B, C: logits} for a batch of model inputs (any number of images); without cnn_x only B and C."""
         feats = self.clip.encode_image(clip_x.to("cuda").half()).float()
         feats = (feats / feats.norm(dim=-1, keepdim=True)).cpu()
         out = {"B": self.head_b(feats).numpy()}
         with torch.autocast("cuda", dtype=torch.float16):
             out["C"] = self.model_c(clip_x.to("cuda")).float().cpu().numpy()
-            out["A"] = self.model_a(resnet50.to_model_input(cnn_x)).squeeze(1).float().cpu().numpy()
+            if cnn_x is not None:
+                out["A"] = self.model_a(resnet50.to_model_input(cnn_x)).squeeze(1).float().cpu().numpy()
         return out
 
 
